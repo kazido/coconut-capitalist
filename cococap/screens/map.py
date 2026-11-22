@@ -6,6 +6,7 @@ from cococap.services import areas, market, smithing
 from cococap.services.stats import SKILL_PAGE_ICONS
 from cococap.screens.shop import BlackMarketPane, MerchantPane
 from cococap.ui import Page, Screen
+from cococap.ui.dialogue import DialogueScreen, talk
 from cococap.ui.components import button, gallery, row, section, select, sep, text
 from cococap.user import User
 
@@ -76,7 +77,7 @@ class MapScreen(Screen):
             if await market.is_here(self.user, shop, reg):
                 said = market.config(shop, reg).line
                 out.append(section(f"### {icon} {name}" + (f"\n*\"{said}\"*" if said else "") + "\n-# Smithing parts with set traits; restocks on a timer.",
-                                   accessory=button("Open", on_click=self._opener("shop", tab=shop))))
+                                   accessory=button("Open", on_click=self._greeter(shop))))
             elif shop == "merchant":
                 out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
         return out
@@ -111,6 +112,18 @@ class MapScreen(Screen):
         first = (await areas.state(self.user)).highest > before
         note = f"{area.emoji} You sail to **{area.name}**." + (f"\n*{area.arrival_text}*" if first and area.arrival_text else "")
         await self.refresh(interaction, note)
+
+    def _greeter(self, shop: str):
+        """Talk to the shopkeeper first (their dialogue in market.toml), then open their tab."""
+        async def go(interaction: discord.Interaction) -> None:
+            cfg = market.config(shop, get_registry())
+            if not cfg.dialogue:
+                await self.go(interaction, "shop", tab=shop)
+                return
+            then = self._opener("shop", tab=shop)
+            await talk(self, interaction, DialogueScreen(self.nav, cfg.name, shop, list(cfg.dialogue), then))
+
+        return go
 
     def _opener(self, screen_id: str, **state):
         async def go(interaction: discord.Interaction) -> None:
