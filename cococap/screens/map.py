@@ -2,8 +2,9 @@ import discord
 
 from cococap import emojis, map_runtime
 from cococap.registry import get_registry
-from cococap.services import areas, smithing
+from cococap.services import areas, market, smithing
 from cococap.services.stats import SKILL_PAGE_ICONS
+from cococap.screens.shop import BlackMarketPane, MerchantPane
 from cococap.ui import Page, Screen
 from cococap.ui.components import button, gallery, row, section, select, sep, text
 from cococap.user import User
@@ -38,6 +39,7 @@ class MapScreen(Screen):
             problem = await areas.gate_problem(self.user, "shop", reg)
             body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant\n-# {problem or 'Buys anything; ' + self._bonus_text(here)}",
                                 accessory=button("Open", disabled=problem is not None, on_click=self._opener("shop"))))
+        body += await self._part_shop_rows()
         body.append(sep())
         body.append(section(f"### {emojis.icon('ship', '🚢')} Ship\n-# Upgrade, craft fuel, overdrive. Each ship level: sail farther, +1% xp in every skill.",
                             accessory=button("Open", on_click=self._opener("ship"))))
@@ -60,6 +62,22 @@ class MapScreen(Screen):
             line = f"### {icon} {name.title()}  ·  Lv {User.xp_to_level(xp)}\n-# {problem or self._spot_text(name, area_index)}"
             out.append(section(line, accessory=button("Open", style=discord.ButtonStyle.primary, disabled=problem is not None,
                                                       on_click=self._opener(SKILL_SCREENS[name]))))
+        return out
+
+    async def _part_shop_rows(self) -> list:
+        """The Travelling Merchant (a different reached area each day) and the Black Market: a row where they stand, and for the
+        merchant a line saying where it is today when it is elsewhere."""
+        reg = get_registry()
+        out = []
+        for shop, icon in (("merchant", MerchantPane.emoji), ("black_market", BlackMarketPane.emoji)):
+            if not await market.unlocked(self.user, shop, reg):
+                continue
+            name = market.config(shop, reg).name
+            if await market.is_here(self.user, shop, reg):
+                out.append(section(f"### {icon} {name}\n-# Smithing parts with set traits; restocks on a timer.",
+                                   accessory=button("Open", on_click=self._opener("shop", tab=shop))))
+            elif shop == "merchant":
+                out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
         return out
 
     @staticmethod
@@ -93,8 +111,8 @@ class MapScreen(Screen):
         note = f"{area.emoji} You sail to **{area.name}**." + (f"\n*{area.arrival_text}*" if first and area.arrival_text else "")
         await self.refresh(interaction, note)
 
-    def _opener(self, screen_id: str):
+    def _opener(self, screen_id: str, **state):
         async def go(interaction: discord.Interaction) -> None:
-            await self.go(interaction, screen_id)
+            await self.go(interaction, screen_id, **state)
 
         return go

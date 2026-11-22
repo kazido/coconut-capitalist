@@ -49,21 +49,41 @@ async def test_the_same_stock_inside_one_window_and_new_stock_after_it(db):
     assert any(s != shape(first) for s in later)
 
 
-async def test_the_merchant_is_closed_until_rust_belt(db):
+@pytest.mark.world
+async def test_the_merchant_is_closed_until_its_gate_area(db):
     user = await rich()
+    gate = REG.areas.gate("traveling_merchant")
     assert not await market.unlocked(user, "merchant")
-    assert "Rust Belt" in market.unlock_text("merchant")
-    with pytest.raises(GameRuleError, match="Rust Belt"):
+    with pytest.raises(GameRuleError, match=REG.areas.areas[REG.areas.area_index(gate.area)].name):
         await market.buy(user, "merchant", 0, NOW)
-    await reach(user, "rust_belt")
+    await reach(user, gate.area)
     assert await market.unlocked(user, "merchant")
 
 
-async def test_the_black_market_needs_star_kingdom_and_rolls_rich_parts(db):
+@pytest.mark.world
+async def test_the_merchant_stands_in_one_reached_area_a_day_and_you_buy_there(db):
+    from cococap.services import areas, community
+
+    user = await rich()
+    await reach(user, "the_void")
+    first = REG.areas.area_index(REG.areas.gate("traveling_merchant").area)
+    days = {await market.area_of(user, "merchant", REG, NOW + d * 86400) for d in range(30)}
+    assert days <= set(range(first, len(REG.areas.areas))) and len(days) > 1  # it moves, never before its gate's area
+    where = await market.area_of(user, "merchant", REG, NOW)
+    away = first if where != first else first + 1
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=away))
+    with pytest.raises(GameRuleError, match="today"):
+        await market.buy(user, "merchant", 0, NOW)
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=where))
+    assert (await market.buy(user, "merchant", 0, NOW)).bought
+
+
+@pytest.mark.world
+async def test_the_black_market_needs_its_gate_area_and_rolls_rich_parts(db):
     user = await rich()
     await reach(user, "rust_belt")
     assert not await market.unlocked(user, "black_market")
-    await reach(user, "star_kingdom")
+    await reach(user, REG.areas.gate("black_market").area)
     assert await market.unlocked(user, "black_market")
     offers = await market.stock(user, "black_market", NOW)
     assert len(offers) == BLACK.slots
@@ -112,7 +132,7 @@ async def test_both_market_panes_show_the_offers_and_buy(db):
     assert "Bought" in all_text(nav)
     assert (await market.stock(user, "merchant", NOW))[2] is not None
     nav, _ = await hub("shop", tab="black_market")
-    assert "closed until you reach Star Kingdom" in all_text(nav)
+    assert "Restocks in" in all_text(nav)  # (the test world opens every shop; the gate is tested above)
 
 
 def test_markets_never_sell_end_game_parts():

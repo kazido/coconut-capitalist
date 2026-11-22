@@ -2151,3 +2151,21 @@ async def test_wiki_item_page_has_a_big_thumbnail_when_the_emoji_is_uploaded(db)
         assert any(isinstance(c, ui.Thumbnail) for c in nav.walk_children())
     finally:
         emojis.load([])
+
+
+@pytest.mark.world
+async def test_the_map_shows_the_travelling_merchant_where_it_stands_today(db):
+    from cococap.services import areas, community, market
+
+    reg = get_registry()
+    user = await User.get(1)
+    await go_to_area(user, len(reg.areas.areas) - 1)  # reached everywhere
+    where = await market.area_of(user, "merchant", reg)
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=where))
+    nav, inter = await hub("map")
+    await open_row(nav, inter, "Travelling Merchant")
+    assert nav.screen.id == "shop" and "Restocks in" in all_text(nav)
+    away = 0 if where else 1
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=away))
+    nav, _ = await hub("map")
+    assert f"is in {reg.areas.areas[where].emoji} {reg.areas.areas[where].name} today" in all_text(nav)

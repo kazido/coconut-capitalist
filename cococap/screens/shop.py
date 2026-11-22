@@ -228,8 +228,8 @@ class MarketPane(Screen):
     async def build(self) -> Page:
         reg = get_registry()
         body = [*self.note_block(), text(f"You have **{emojis.bits(self.user.purse)}**")]
-        if not await market.unlocked(self.user, self.shop, reg):
-            body.append(text(market.unlock_text(self.shop, reg)))
+        if (problem := await market.where_text(self.user, self.shop, reg)) is not None:
+            body.append(text(problem))
             return Page(self.label, body, accent=discord.Colour.gold().value)
         offers = await market.stock(self.user, self.shop, registry=reg)
         body.append(text(f"Restocks in {_restock_text(market.seconds_until_restock(self.shop, registry=reg))}"))

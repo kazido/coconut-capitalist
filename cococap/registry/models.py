@@ -2040,7 +2040,7 @@ class MarketShop(_Data):
     """One shop that sells smithing parts for bits. Its stock is rerolled every `refresh_seconds` (services/market.py)."""
 
     name: str
-    unlock_area: str  # area id; the shop stays closed until you have reached it
+    # (where and when it opens is its [[gate]] in areas.toml: traveling_merchant / black_market; services/market.py)
     refresh_seconds: int = Field(ge=60)
     slots: int = Field(ge=1, le=10)
     tier_weights: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # tiers 1..8

@@ -46,20 +46,40 @@ def _bought_key(shop: str, window: int, slot: int) -> str:
     return f"market_{shop}_{window}_{slot}"
 
 
+# Map world (docs/plans/map-world.md): each shop opens by its [[gate]] in areas.toml, and you buy IN the area where it stands.
+GATES = {"merchant": "traveling_merchant", "black_market": "black_market"}
+
+
 async def unlocked(user: User, shop: str, registry: Registry | None = None) -> bool:
-    reg = registry or get_registry()
-    cfg = config(shop, reg)
-    index = next((i for i, a in enumerate(reg.areas.areas) if a.id == cfg.unlock_area), None)
-    if index is None:
-        raise RuntimeError(f"market.toml: unknown unlock_area '{cfg.unlock_area}'")
-    return (await areas.state(user, reg)).highest >= index
+    return await areas.is_open(user, GATES[shop], registry)
 
 
-def unlock_text(shop: str, registry: Registry | None = None) -> str:
+async def area_of(user: User, shop: str, registry: Registry | None = None, now: float | None = None) -> int:
+    """The area (index) where this shop stands for you right now. The Black Market never moves (its gate's area). The Travelling
+    Merchant sets up in one of the areas you have reached (from its gate's area on), a new pick every UTC day, per player."""
     reg = registry or get_registry()
-    cfg = config(shop, reg)
-    area = next(a for a in reg.areas.areas if a.id == cfg.unlock_area)
-    return f"The {cfg.name} is closed until you reach {area.name}."
+    first = reg.areas.area_index(reg.areas.gate(GATES[shop]).area)
+    if shop == "black_market":
+        return first
+    highest = (await areas.state(user, reg)).highest
+    day = int((time.time() if now is None else now) // 86400)
+    return random.Random(f"merchant-area:{user.id}:{day}").randint(first, max(first, highest))
+
+
+async def is_here(user: User, shop: str, registry: Registry | None = None, now: float | None = None) -> bool:
+    reg = registry or get_registry()
+    return await unlocked(user, shop, reg) and (await areas.state(user, reg)).current == await area_of(user, shop, reg, now)
+
+
+async def where_text(user: User, shop: str, registry: Registry | None = None, now: float | None = None) -> str | None:
+    """Why you cannot buy from this shop here (shut, or it is in another area today), or None when you can."""
+    reg = registry or get_registry()
+    if (problem := await areas.gate_problem(user, GATES[shop], reg)) is not None:
+        return problem
+    if not await is_here(user, shop, reg, now):
+        area = reg.areas.areas[await area_of(user, shop, reg, now)]
+        return f"The {config(shop, reg).name} is in {area.emoji} {area.name}" + (" today." if shop == "merchant" else ".")
+    return None
 
 
 def seconds_until_restock(shop: str, now: float | None = None, registry: Registry | None = None) -> int:
@@ -94,8 +114,8 @@ async def buy(user: User, shop: str, slot: int, now: float | None = None, regist
     reg = registry or get_registry()
     cfg = config(shop, reg)
     now = time.time() if now is None else now
-    if not await unlocked(user, shop, reg):
-        raise GameRuleError(unlock_text(shop, reg))
+    if (problem := await where_text(user, shop, reg, now)) is not None:
+        raise GameRuleError(problem)
     offers = await stock(user, shop, now, reg)
     if not 0 <= slot < len(offers):
         raise GameRuleError("That offer is gone.")

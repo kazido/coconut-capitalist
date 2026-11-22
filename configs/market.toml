@@ -4,7 +4,7 @@
 
 [merchant]
 name = "Travelling Merchant"
-unlock_area = "rust_belt"          # open once you have reached this area
+# Opens and stands where its [[gate]] (traveling_merchant) in areas.toml says: one of your reached areas each day.
 refresh_seconds = 3600             # new stock every hour
 slots = 3
 tier_weights = [30, 40, 25, 5, 0, 0, 0, 0]       # chance of tier 1..8 per part (Celestial is never sold)
@@ -15,7 +15,7 @@ trait_premium = 0.25               # each trait adds 25% of the base price
 
 [black_market]
 name = "Black Market"
-unlock_area = "star_kingdom"       # open once you have reached this area
+# Opens where its [[gate]] (black_market) in areas.toml says, and never moves.
 refresh_seconds = 86400            # new stock once a day
 slots = 4
 tier_weights = [0, 0, 0, 50, 35, 15, 0, 0]        # only the rich tiers. Tier 7-8 are NEVER sold: drops only (owner)

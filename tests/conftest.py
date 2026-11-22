@@ -103,7 +103,7 @@ def _free_pickaxe(request, monkeypatch):
 def _open_world(request, monkeypatch):
     """The map (docs/plans/map-world.md) opens skills and sites by area, puts each skill's spots in only some areas and gives
     every area its own merchant. Most tests are about a skill or a page, not the map, so by default every skill and site is
-    open, every location of a skill is usable at its level wherever you are, and every merchant sells everything.
+    open, every location of a skill is usable at its level wherever you are, and every merchant (and part shop) sells everything, anywhere.
     Mark a test ``world`` to run the real map rules."""
     if request.node.get_closest_marker("world"):
         return
@@ -123,6 +123,12 @@ def _open_world(request, monkeypatch):
     monkeypatch.setattr(areas, "gate_problem", no_problem)
     monkeypatch.setattr(areas, "open_location_list", every_spot)
     monkeypatch.setattr(areas, "merchant_sells", sells_all)
+    from cococap.services import market
+
+    async def anywhere(user, shop, registry=None, now=None):
+        return None
+
+    monkeypatch.setattr(market, "where_text", anywhere)  # the part shops open wherever you are
 
 
 def with_signature_drops(reg):
