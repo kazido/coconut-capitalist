@@ -1,0 +1,6 @@
+# The Forge (plan: docs/plans/forge-imbuing.md). A place on the map: it opens at the Rust Belt (the "forge" [[gate]] in areas.toml) and you
+# have to be standing there to use it. Only the Forge can make the specialty weapon types below; the Smithing page makes the rest
+# (one basic weapon per class). Forging any weapon costs nits (configs/smithing.toml nit_cost).
+name = "The Forge"
+line = "Bring me two good parts and some nits, and I'll make you something that bites."
+kinds = ["battleaxe", "daggers", "crossbow", "sling", "wand", "orb", "mace", "gauntlets"]

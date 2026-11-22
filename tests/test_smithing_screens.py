@@ -34,7 +34,7 @@ async def test_smithing_tab_builds_a_tool_from_three_parts(db):
 
     nav, inter = await hub("smithing", tab="smithing")
     assert nav.screen.tab == "smithing"
-    await choose(nav, inter, select_named(nav, "Pick a tool or a class"), "pickaxe")
+    await choose(nav, inter, select_named(nav, "Pick a tool or a weapon"), "pickaxe")
     await click(nav, inter, "Pick")
     await choose(nav, inter, select_named(nav, "Base trait"), kind)
     await click(nav, inter, "Pick")
@@ -49,9 +49,8 @@ async def test_smithing_tab_builds_a_tool_from_three_parts(db):
     assert nav.screen.step == 0
 
 
-@pytest.mark.parametrize("kind", WEAPON_KINDS)
-async def test_smithing_tab_builds_every_weapon_type_from_two_parts(db, kind):
-    """A class on step 0 opens a second dropdown of its weapon types; each of the 12 can be smithed and joins its own class."""
+async def _forge_one(screen: str, kind: str, via_class: bool):
+    """Smith/forge one weapon of `kind` through the screens; returns the new weapon and the player."""
     user_1 = await User.get(1)
     trait = RULES.weapon_trait_pool[0].id
     await _give_part(user_1, "core", 1, [trait])
@@ -59,24 +58,44 @@ async def test_smithing_tab_builds_every_weapon_type_from_two_parts(db, kind):
     await _give_part(user_1, "base", 1)  # a tool part must not be asked for
     await user_1.add_item(RULES.extras.nit, 100_000)  # weapons cost nits
 
-    nav, inter = await hub("smithing", tab="smithing")
+    nav, inter = await (hub("smithing", tab="smithing") if screen == "smithing" else hub("forge"))
     klass = next(cid for cid, c in COMBAT.classes.items() if kind in c.weapons)
-    await choose(nav, inter, select_named(nav, "Pick a tool or a class"), f"class:{klass}")
-    assert nav.screen.step == 0 and len(_pane_selects(nav)) == 2  # the class dropdown and the weapon-type dropdown
-    assert all(COMBAT.weapons[k].name in all_text(nav) for k in COMBAT.classes[klass].weapons)
-    await choose(nav, inter, select_named(nav, "Pick a weapon type"), kind)
+    if via_class:  # the Forge: a class opens a second dropdown of its specialty weapon types
+        await choose(nav, inter, select_named(nav, "Pick a class"), f"class:{klass}")
+        assert nav.screen.step == 0 and len(_pane_selects(nav)) == 2
+        await choose(nav, inter, select_named(nav, "Pick a weapon type"), kind)
+    else:
+        await choose(nav, inter, select_named(nav, "Pick a tool or a weapon"), kind)
     assert "Step 1/2" in all_text(nav) and "Core" in all_text(nav)
     await click(nav, inter, "Pick")
     await choose(nav, inter, select_named(nav, "Core trait"), trait)
     await click(nav, inter, "Pick")
-    assert "Preview" in all_text(nav)
+    assert "Preview" in all_text(nav) and "nits" in all_text(nav)
     await click(nav, inter, "Smith")
-
     weapons = [i for i in await user_1.instances() if i.smith_id == user_1.id]
     assert len(weapons) == 1 and set(weapons[0].parts) == {"core", "binding"} and weapons[0].parts["core"]["trait"] == trait
     assert get_registry().item(weapons[0].template_id).tool.kind == kind
     assert combat.class_for(kind) is COMBAT.classes[klass]
     assert [i.template_id for i in await user_1.instances() if i.template_id.startswith("part_")] == ["part_base"]
+
+
+@pytest.mark.parametrize("kind", smithing.basic_kinds())
+async def test_smithing_tab_builds_each_basic_weapon_from_two_parts(db, kind):
+    await _forge_one("smithing", kind, via_class=False)
+
+
+@pytest.mark.parametrize("kind", smithing.forge_kinds())
+async def test_the_forge_builds_each_specialty_weapon_from_two_parts(db, kind):
+    await _forge_one("forge", kind, via_class=True)
+
+
+async def test_the_smithing_tab_lists_only_the_basic_weapons_and_points_to_the_forge(db):
+    user_1 = await User.get(1)
+    await _give_part(user_1, "core", 1)
+    nav, _ = await hub("smithing", tab="smithing")
+    values = {o.value for o in select_named(nav, "Pick a tool or a weapon").options}
+    assert set(smithing.basic_kinds()) <= values and not values & set(smithing.forge_kinds())
+    assert "Forge" in all_text(nav)
 
 
 async def test_no_smithing_step_shows_more_than_two_dropdowns(db):
@@ -88,7 +107,7 @@ async def test_no_smithing_step_shows_more_than_two_dropdowns(db):
 
     nav, inter = await hub("smithing", tab="smithing")
     assert len(_pane_selects(nav)) <= 2
-    await choose(nav, inter, select_named(nav, "Pick a tool or a class"), "pickaxe")
+    await choose(nav, inter, select_named(nav, "Pick a tool or a weapon"), "pickaxe")
     assert len(_pane_selects(nav)) <= 2
     assert len(_pane_selects(nav)) == 1
     await click(nav, inter, "Pick")
@@ -106,7 +125,7 @@ async def test_smithing_back_returns_to_previous_step_and_keeps_picks(db):
     await _give_part(user_1, "accent", 1)
 
     nav, inter = await hub("smithing", tab="smithing")
-    await choose(nav, inter, select_named(nav, "Pick a tool or a class"), "pickaxe")
+    await choose(nav, inter, select_named(nav, "Pick a tool or a weapon"), "pickaxe")
     await click(nav, inter, "Pick")
     await choose(nav, inter, select_named(nav, "Base trait"), kind)
     await click(nav, inter, "Back")
@@ -182,3 +201,4 @@ async def test_the_tools_page_shows_a_big_picture_of_a_smithed_tool(db, monkeypa
     nav, _ = await hub("tools")
     assert drawn == [("pickaxe", (4, 4, 4))]
     assert any(name == "tool.png" and data.startswith(b"\x89PNG") for name, data in nav._files)
+

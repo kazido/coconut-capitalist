@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .models import LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
+from .models import LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -97,6 +97,7 @@ class Registry:
         changelog: list[ChangelogEntry] | None = None,
         legacy_tools: dict[str, LegacyTool] | None = None,
         market: MarketRules | None = None,
+        forge: ForgeRules | None = None,
         accessories: AccessoryRules | None = None,
         levels: LevelRules | None = None,
     ):
@@ -124,6 +125,7 @@ class Registry:
         self.smithing = smithing
         self.legacy_tools: dict[str, LegacyTool] = legacy_tools or {}  # frozen old upgrade-chain tools (configs/legacy_tools.toml)
         self.accessories = accessories  # skill gear: 2 slots per skill (configs/accessories.toml)
+        self.forge = forge  # the Forge and the imbuing wizards (configs/forge.toml)
         self.market = market  # the Travelling Merchant and Black Market (configs/market.toml)
         self.levels = levels  # what every skill level pays (configs/levels.toml)
         self.scrolls = scrolls
@@ -557,6 +559,7 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     raw_legacy = _read(config_dir, "legacy_tools")
     legacy_tools = dict(zip(raw_legacy, _build(LegacyTool, "legacy_tools", raw_legacy.items()), strict=True))
     market = _build(MarketRules, "market", [("market", _read(config_dir, "market"))])[0]
+    forge = _build(ForgeRules, "forge", [("forge", _read(config_dir, "forge"))])[0]
     raw_levels = _read(config_dir, "levels")
     levels = _build(LevelRules, "levels", [("levels", {**{k: v for k, v in raw_levels.items() if k != "milestone"}, "milestones": raw_levels.get("milestone", [])})])[0]
     accessories = _build(AccessoryRules, "accessories", [("accessories", _read(config_dir, "accessories"))])[0]
@@ -570,7 +573,7 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     changelog = _build(ChangelogEntry, "changelog", ((f"entry {i + 1}", e) for i, e in enumerate(_read(config_dir, "changelog").get("entry", []))))
     return Registry(items, pets, enemies, ranks, enchants, mining, economy, farming, foraging, fishing, combat, drops, bestiary, mastery, tools,
                     shipments, scrolls, recipes, pet_score, areas, locations, notices=notices, changelog=changelog, smithing=smithing,
-                    legacy_tools=legacy_tools, market=market, accessories=accessories, levels=levels)
+                    legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels)
 
 
 def _name_waters(rules: FishingRules, locations: dict[str, list[Location]]) -> FishingRules:

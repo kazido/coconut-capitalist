@@ -46,7 +46,7 @@ async def test_every_weapon_type_can_be_smithed_from_weapon_parts(db, kind):
     core = await user.give_instance("part_core", rolled={"tier": 3})
     binding = await user.give_instance("part_binding", rolled={"tier": 3})
     await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
-    weapon = await smithing.smith_weapon(user, kind, core.id, binding.id, {}, random.Random(1), registry=REG)
+    weapon = await smithing.build_weapon(user, kind, core.id, binding.id, {}, random.Random(1), registry=REG)
     assert REG.item(weapon.template_id).tool.kind == kind and set(weapon.parts) == {"core", "binding"}
     assert smithing.weapon_tier(weapon) == 3
     await equipment.equip(user, "combat", weapon.id)

@@ -137,6 +137,12 @@ def _open_world(request, monkeypatch):
         return None
 
     monkeypatch.setattr(market, "where_text", anywhere)  # the part shops open wherever you are
+    from cococap.services import forge
+
+    async def forge_anywhere(user, registry=None):
+        return None
+
+    monkeypatch.setattr(forge, "where_text", forge_anywhere)  # the Forge works wherever you are
 
 
 @pytest.fixture(autouse=True)

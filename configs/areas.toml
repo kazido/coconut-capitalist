@@ -132,6 +132,11 @@ level = 5
 feature = "traveling_merchant"
 area = "rust_belt"
 
+# The Forge: opens at the Rust Belt and is used there (services/forge.py). Only it can make the specialty weapon types.
+[[gate]]
+feature = "forge"
+area = "rust_belt"
+
 [[gate]]
 feature = "farming"
 area = "cadrega_city"

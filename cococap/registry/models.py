@@ -1705,7 +1705,7 @@ class ShipTier(_Data):
 LOCATIONS_PER_AREA = 2
 LOCATION_SKILLS = ("mining", "fishing", "foraging", "farming", "combat")  # skills with locations (spots on the map)
 GATED_SKILLS = (*LOCATION_SKILLS, "smithing")
-SITES = ("shop", "traveling_merchant", "black_market")
+SITES = ("shop", "traveling_merchant", "black_market", "forge")
 
 
 class Gate(_Data):
@@ -2144,6 +2144,25 @@ class MarketRules(_Data):
     merchant: MarketShop
     black_market: MarketShop
     area_parts: AreaPartRules = AreaPartRules()
+
+
+# ---- The Forge (configs/forge.toml, services/forge.py; plan: docs/plans/forge-imbuing.md) ----------------------------------------------
+class ForgeRules(_Data):
+    """The Forge: a place in one area (its `forge` [[gate]] in areas.toml) that alone can make the specialty weapon types."""
+
+    name: str
+    line: str = ""  # what the smith says (Map row)
+    kinds: list[str] = Field(min_length=1)  # the weapon types only the Forge can make (the Smithing page makes the rest)
+
+    @model_validator(mode="after")
+    def _kinds(self):
+        from cococap.constants import WEAPON_KINDS
+
+        if bad := [k for k in self.kinds if k not in WEAPON_KINDS]:
+            raise ValueError(f"forge kinds {bad} are not weapon types")
+        if len(set(self.kinds)) != len(self.kinds):
+            raise ValueError("forge kinds must be distinct")
+        return self
 
 
 # ---- Level rewards (configs/levels.toml, services/levels.py) -----------------------------------------------------------------------------

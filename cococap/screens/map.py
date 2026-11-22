@@ -4,7 +4,7 @@ import discord
 
 from cococap import emojis, map_runtime
 from cococap.registry import get_registry
-from cococap.services import areas, market
+from cococap.services import areas, forge, market
 from cococap.services.stats import SKILL_PAGE_ICONS
 from cococap.screens.shop import BlackMarketPane, MerchantPane
 from cococap.ui import Page, Screen
@@ -24,7 +24,7 @@ class MapScreen(Screen):
     label = "Map"
     emoji = emojis.icon("ship", "🚢")  # (no map icon yet: ART TODO ui_map)
     description = "Where you are, what is here, and where to sail"
-    links = ("ship", "shop", *SKILL_SCREENS.values())
+    links = ("ship", "shop", "forge", *SKILL_SCREENS.values())
 
     async def build(self) -> Page:
         reg = get_registry()
@@ -39,6 +39,7 @@ class MapScreen(Screen):
         if here.shop and await areas.is_open(self.user, "shop", reg):  # (the area merchant has its own block; hidden until the shop opens)
             said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line else ""
             body += [sep(), section(f"### {emojis.icon('sell', '🛒')} Merchant{said}", accessory=button("Open", on_click=self._opener("shop")))]
+        body += await self._places(reg)
         events = await self._events(here, reg)  # rotating, area-specific things: the travelling merchant, the black market, today's bonus spot
         if events:
             body += [sep(), *events]
@@ -62,6 +63,16 @@ class MapScreen(Screen):
             out.append(section(f"### {icon} {name.title()}", accessory=button("Open", style=discord.ButtonStyle.primary,
                                                       on_click=self._opener(SKILL_SCREENS[name]))))
         return out
+
+    async def _places(self, reg) -> list:
+        """Fixed places that stand in this area: the Forge (and the wizards who imbue weapon parts). Shown only where you can use them."""
+        out = []
+        if await forge.is_here(self.user, reg):
+            cfg = forge.config(reg)
+            said = f"\n*\"{cfg.line}\"*" if cfg.line else ""
+            icon = emojis.ui("forge", "🔥")  # ART TODO: ui_forge
+            out.append(section(f"### {icon} {cfg.name}{said}", accessory=button("Open", on_click=self._opener("forge"))))
+        return [sep(), *out] if out else []
 
     async def _events(self, here, reg) -> list:
         """Rotating events: the Travelling Merchant (a different reached area each day) and the Black Market get a row where they

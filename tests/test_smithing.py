@@ -133,7 +133,7 @@ async def test_a_smithed_tool_is_named_by_its_part_tiers():
     assert instance_label(bow) == "2/5 Bow"
     core, binding = await give_part(user, "core", 5), await give_part(user, "binding", 7)
     await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
-    wand = await smithing.smith_weapon(user, "battleaxe", core.id, binding.id, {}, random.Random(0), registry=REG)
+    wand = await smithing.build_weapon(user, "battleaxe", core.id, binding.id, {}, random.Random(0), registry=REG)
     assert instance_label(wand) == "5/7 Battle Axe"
     starter = await user.give_instance("tool_pickaxe_rookie", parts={s: {"tier": 1, "trait": None} for s in PARTS})
     assert instance_label(starter) == REG.item("tool_pickaxe_rookie").name  # game-made: no smith, keeps its name

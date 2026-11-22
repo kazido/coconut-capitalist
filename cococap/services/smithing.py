@@ -320,7 +320,37 @@ async def smith_weapon(
     rng: random.Random,
     registry: Registry | None = None,
 ) -> ItemInstance:
-    """Build a WEAPON (any of the 12 weapon types) from a core part and a binding part. Phase 1: one trait per part."""
+    """Build a BASIC weapon (the Smithing page's one per class) from a core part and a binding part. The specialty types are made
+    only at the Forge (services/forge.py), which calls `build_weapon`."""
+    if kind not in WEAPON_KINDS:
+        raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
+    if kind in forge_kinds(registry):
+        raise GameRuleError(f"A {kind} can only be made at the Forge.")
+    return await build_weapon(user, kind, core_id, binding_id, picks, rng, registry)
+
+
+def forge_kinds(registry: Registry | None = None) -> tuple[str, ...]:
+    """The weapon types only the Forge can make (configs/forge.toml)."""
+    reg = registry or get_registry()
+    return tuple(reg.forge.kinds) if reg.forge else ()
+
+
+def basic_kinds(registry: Registry | None = None) -> tuple[str, ...]:
+    """The weapon types the Smithing page makes: every weapon type the Forge does not."""
+    forge = forge_kinds(registry)
+    return tuple(k for k in WEAPON_KINDS if k not in forge)
+
+
+async def build_weapon(
+    user: User,
+    kind: str,
+    core_id: int,
+    binding_id: int,
+    picks: dict[int, str | list[str] | None],
+    rng: random.Random,
+    registry: Registry | None = None,
+) -> ItemInstance:
+    """Build a weapon of any type with no location check (use `smith_weapon` or `forge.forge_weapon`). Costs nits."""
     if kind not in WEAPON_KINDS:
         raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
     return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry)
