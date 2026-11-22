@@ -11,7 +11,7 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 
 ## Plans still open (`docs/plans/`)
 - `tools-smithing.md`: APPROVED. Tools become 3 dropped parts (base + trim + accent), Smithing light skill, salvage, accessories, notices/changelog first.
-- `area-gating.md`: features need area + level. Written, NOT approved or built.
+- `map-world.md`: APPROVED, not built. Map replaces the Shop row and Skills page; per-area shops, skills unlock by area + level, ship XP bonus. Absorbs `area-gating.md`.
 - `foraging-materials-needed.md`: foraging has too few materials; needs designer input.
 - `starred-materials.md`: drops wired in all 4 skills; open: zone->forest text rename, late upgrade costs, UI check.
 - `pet-score-1000.md`: pet score out of 1000 + traits + Mythical/Celestial pets. Direction approved, not built.
