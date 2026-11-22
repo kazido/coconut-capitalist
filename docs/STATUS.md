@@ -15,6 +15,7 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 - `levelup-rewards.md`: BUILT. Every level gives bits + a small skill stat, milestones give food/parts/orbs, and a Level up! screen lists rewards, mastery points and unlocks. Open: balance pass, level 100, smithing.
 - `weapon-types.md`: phase 1 BUILT on a worktree branch (12 weapon types, per-type skill pools unlocked by weapon tier, smithing class menu), not merged. Next: art, balance, elements, chase weapons.
 - `weapon-parts.md`: BUILT on master (core + binding weapon parts, weapon traits in combat, shared tier table, 11 tool traits, no cap). Next: weapon part shops, balance of trait amounts and drop rates.
+- `forge-imbuing.md`: PROPOSED. The Forge (Rust Belt, specialty weapon types only there), nits (one material, every skill, forging costs them), 6 element spirits (any skill drops any), two wizard brothers imbue weapon parts (Twilight Desert: cores, Aerial Glades: bindings).
 - `foraging-materials-needed.md`: foraging has too few materials; needs designer input.
 - `starred-materials.md`: drops wired in all 4 skills; open: zone->forest text rename, late upgrade costs, UI check.
 - `pet-score-1000.md`: pet score out of 1000 + traits + Mythical/Celestial pets. Direction approved, not built.
