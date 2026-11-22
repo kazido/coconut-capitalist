@@ -16,6 +16,7 @@ class TabsScreen(Screen):
     # key -> pane class. Order is the dropdown order; the first is the default tab.
     panes: dict[str, type[Screen]] = {}
     tab_placeholder = "Choose a tab"
+    hidden_tabs: tuple[str, ...] = ()  # panes reached only by a direct link (a button elsewhere), never listed in the dropdown
     tab_menu = True  # False: the host switches panes itself (self.tab = ...) and shows no dropdown
 
     def __init__(self, nav):
@@ -81,10 +82,10 @@ class TabsScreen(Screen):
     # ---- drawing ---------------------------------------------------------------------------------
     async def build(self) -> Page:
         page = await self.pane.build()
-        if self.tab_menu and len(self.panes) > 1 and not self.pane.locked:  # (mid-action the page cannot be left: no point drawing a dead dropdown)
+        if self.tab_menu and len(self.panes) > len(self.hidden_tabs) + 1 and self._tab not in self.hidden_tabs and not self.pane.locked:  # (mid-action the page cannot be left: no point drawing a dead dropdown)
             options = [
                 discord.SelectOption(label=cls.label, value=key, emoji=cls.emoji or None, default=key == self._tab)
-                for key, cls in self.panes.items()
+                for key, cls in self.panes.items() if key not in self.hidden_tabs
             ]
             menu = select(self.tab_placeholder, options, self._pick)
             page.body.insert(0, discord.ui.ActionRow(menu))

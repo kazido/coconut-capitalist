@@ -5,7 +5,7 @@ import discord
 from cococap import emojis
 from cococap.constants import Rarities
 from cococap.registry import get_registry
-from cococap.services import areas, smithing
+from cococap.services import smithing
 from cococap.services.equipment import TOOL_FOR_SKILL, skill_for_tool
 from cococap.services.inventory import inventory_entries
 from cococap.ui import Page, Screen
@@ -23,7 +23,7 @@ class InventoryScreen(Screen):
     label = "Inventory"
     emoji = emojis.Lazy("ui_bag", "🎒")
     description = "Your items"
-    links = ("tools", "shop", "smithing")
+    links = ("tools", "shop")
 
     def __init__(self, nav):
         super().__init__(nav)
@@ -66,7 +66,6 @@ class InventoryScreen(Screen):
             body.append(row(select("Pick an item to inspect...", options, self._pick)))
         body += [sep(), row(button("Inspect", emoji=emojis.icon("search", "🔍"), style=discord.ButtonStyle.success, disabled=not lines, on_click=self._inspect),
                             button("Tools", emoji=emojis.icon("anvil", "🧰"), on_click=self._tools),
-                            button("Smithing", emoji=emojis.icon("anvil", "🔨"), disabled=not await areas.is_open(self.user, "smithing", get_registry()), on_click=self._smithing),
                             )]
         return Page("Inventory", body, accent=0x99B0A2)
 
@@ -131,7 +130,5 @@ class InventoryScreen(Screen):
     async def _tools(self, interaction: discord.Interaction) -> None:
         await self.go(interaction, "tools")
 
-    async def _smithing(self, interaction: discord.Interaction) -> None:
-        await self.go(interaction, "smithing")
 
 

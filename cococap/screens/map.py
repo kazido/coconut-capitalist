@@ -36,14 +36,14 @@ class MapScreen(Screen):
         head = f"### {here.emoji} {here.name}\n-# {here.description}"
         body = [*self.note_block(), gallery("attachment://map.png"), section_art(head, ship_art), sep()]  # (the ship's picture sits beside where you are)
         body += await self._skill_rows(st.current)
+        if here.shop and await areas.is_open(self.user, "shop", reg):  # (the area merchant has its own block; hidden until the shop opens)
+            said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line else ""
+            body += [sep(), section(f"### {emojis.icon('sell', '🛒')} Merchant{said}", accessory=button("Open", on_click=self._opener("shop")))]
+        events = await self._events(here, reg)  # rotating, area-specific things: the travelling merchant, the black market, today's bonus spot
+        if events:
+            body += [sep(), *events]
         body.append(sep())
         body.append(section(f"### {emojis.icon('ship', '🚢')} Ship\n{ship_name}", accessory=button("Open", on_click=self._opener("ship"))))
-        if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
-            body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
-        if here.shop and await areas.is_open(self.user, "shop", reg):  # (hidden until the shop opens: the level-up/arrival says when)
-            said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line else ""
-            body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant{said}", accessory=button("Open", on_click=self._opener("shop"))))
-        body += await self._part_shop_rows()
         if options := self._sail_options(st, reg):
             body.append(row(select("Sail to...", options, self._sail)))
         return Page("Map", body, accent=0x2E86C1, files=[("map.png", map_runtime.render_map(st.current, st.highest))])
@@ -63,10 +63,9 @@ class MapScreen(Screen):
                                                       on_click=self._opener(SKILL_SCREENS[name]))))
         return out
 
-    async def _part_shop_rows(self) -> list:
-        """The Travelling Merchant (a different reached area each day) and the Black Market: a row where they stand, and for the
-        merchant a line saying where it is today when it is elsewhere."""
-        reg = get_registry()
+    async def _events(self, here, reg) -> list:
+        """Rotating events: the Travelling Merchant (a different reached area each day) and the Black Market get a row where they
+        stand (the merchant a line saying where it is today when it is elsewhere), then today's bonus spot."""
         out = []
         for shop, icon in (("merchant", MerchantPane.emoji), ("black_market", BlackMarketPane.emoji)):
             if not await market.unlocked(self.user, shop, reg):
@@ -78,6 +77,8 @@ class MapScreen(Screen):
                                    accessory=button("Open", on_click=self._greeter(shop))))
             elif shop == "merchant":
                 out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
+        if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
+            out.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
         return out
 
     @staticmethod

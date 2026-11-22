@@ -340,7 +340,7 @@ class SmithingScreen(TabsScreen):
     """The Smithing skill page: smith tools from parts, craft at the Workbench, manage parts and salvage. Crafting and smithing level it up."""
 
     id = "smithing"
-    label = "Smithing"
+    label = "Crafting"
     emoji = emojis.Lazy("ui_anvil", "⚒️")
     description = "Smith tools, craft things, salvage parts"
     links = ("tools", "inventory")

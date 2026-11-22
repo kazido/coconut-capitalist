@@ -328,3 +328,4 @@ class ShopScreen(TabsScreen):
     emoji = emojis.Lazy("ui_shop", "🛒")
     description = "Buy seeds and supplies, or sell what you've gathered one item at a time"
     panes = {"buy": ShopPane, "parts": AreaPartsPane, "merchant": MerchantPane, "black_market": BlackMarketPane}
+    hidden_tabs = ("merchant", "black_market")  # opened from their own buttons on the Map of the area they stand in
