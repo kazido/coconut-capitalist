@@ -3,6 +3,9 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from cococap import constants
+from cococap.errors import GameRuleError
+from cococap.registry import get_registry
+from cococap.services import smithing
 from cococap.user import User
 from utils.custom_embeds import CustomEmbed, SuccessEmbed
 from enum import Enum
@@ -112,6 +115,59 @@ class DebuggingCommands(commands.Cog, name="Debugging Commands"):
             color=discord.Color.red(),
         )
         await interaction.response.send_message(embed=paid_embed)
+
+    # --- admin gear commands (testing): give any item, or a finished tool/weapon with chosen tier and traits ---------------------
+
+    async def _item_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+        reg = get_registry()
+        cur = current.lower()
+        hits = [i for i in reg.items.values() if cur in i.id.lower() or cur in i.name.lower()]
+        return [app_commands.Choice(name=f"{i.name} ({i.id})"[:100], value=i.id) for i in hits[:25]]
+
+    async def _trait_choices(self, interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+        """Traits that fit the kind picked so far in this command (Discord sends the filled-in arguments with the autocomplete)."""
+        rules = get_registry().smithing
+        kind = getattr(interaction.namespace, "kind", None)
+        pool = rules.traits_for(kind) if kind else rules.trait_pool
+        cur = current.lower()
+        return [app_commands.Choice(name=t.name, value=t.id) for t in pool if cur in t.id.lower() or cur in t.name.lower()][:25]
+
+    @app_commands.command(name="admin_give_item", description="Admin: Give any item (stackable items, or a part of a tier) to a user.")
+    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.describe(item="Item id or name", amount="How many", user="Who gets it (default: you)", tier="Parts only: the part's tier 1-8")
+    @app_commands.autocomplete(item=_item_choices)
+    async def admin_give_item(
+        self, interaction: discord.Interaction, item: str, amount: int = 1, user: discord.User | None = None, tier: int = 1
+    ):
+        reg = get_registry()
+        if reg.get_item(item) is None:
+            await interaction.response.send_message(f"No item with id `{item}`.", ephemeral=True)
+            return
+        target = await User.get((user or interaction.user).id)
+        if item.startswith("part_"):  # parts are unique instances with a tier, not stack counts
+            for _ in range(max(1, min(amount, 25))):
+                await target.give_instance(item, rolled={"tier": tier}, traits=[])
+        else:
+            await target.add_item(item, amount)
+        await interaction.response.send_message(f"Gave **{amount}x {reg.item(item).name}** to {(user or interaction.user).display_name}.")
+
+    @app_commands.command(name="admin_give_weapon", description="Admin: Give a finished tool or weapon with parts of one tier and chosen traits.")
+    @app_commands.checks.has_permissions(administrator=True)
+    @app_commands.describe(kind="Tool or weapon kind", tier="Tier of all its parts (1-8)", quality="Quality grade", user="Who gets it (default: you)")
+    @app_commands.choices(kind=[app_commands.Choice(name=k, value=k) for k in smithing.KINDS],
+                          quality=[app_commands.Choice(name=n, value=n) for n in ("Crude", "Fine", "Superb", "Masterwork")])
+    @app_commands.autocomplete(trait1=_trait_choices, trait2=_trait_choices, trait3=_trait_choices)
+    async def admin_give_weapon(
+        self, interaction: discord.Interaction, kind: str, tier: int = 5, quality: str = "Crude", trait1: str | None = None,
+        trait2: str | None = None, trait3: str | None = None, user: discord.User | None = None,
+    ):
+        target = await User.get((user or interaction.user).id)
+        try:
+            tool = await smithing.grant_tool(target, kind, tier, [t for t in (trait1, trait2, trait3) if t], quality)
+        except GameRuleError as e:
+            await interaction.response.send_message(str(e), ephemeral=True)
+            return
+        await interaction.response.send_message(f"Gave a **tier {tier} {quality} {kind}** (id {tool.id}) to {(user or interaction.user).display_name}.")
 
     async def report_bug_context(self, interaction: discord.Interaction, message: discord.Message):
         modal = ReportModal(report_type=ReportTypes.BUG, message=message)

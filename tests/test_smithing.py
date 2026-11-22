@@ -397,3 +397,30 @@ async def test_remove_enchant_is_gated_by_level_and_returns_the_scroll():
     await smithing.remove_enchant(user, tool.id, enchant, REG)
     assert not (await user.instance(tool.id)).enchants
     assert (await user.items()).get(sid) == 1
+
+
+async def test_grant_tool_gives_finished_tool_without_using_parts():
+    """Admin helper: a finished tool of one tier with chosen traits; fitting kinds only, distinct, within the cap."""
+    user = await player()
+    kind = "staff"
+    fit = traits_fitting(kind)[: RULES.max_traits]
+    tool = await smithing.grant_tool(user, kind, 5, fit, quality="Fine")
+    assert tool.quality == "Fine"
+    assert [tool.parts[s]["tier"] for s in PARTS] == [5, 5, 5]
+    assert [tool.parts[s]["trait"] for s in PARTS if tool.parts[s]["trait"]] == fit
+    assert smithing.tool_power(tool.parts, tool.quality, RULES) == RULES.tier_power(5) * 3 * RULES.quality("Fine").mult
+
+
+async def test_grant_tool_rejects_bad_input():
+    user = await player()
+    fit = traits_fitting("sword")
+    with pytest.raises(GameRuleError):
+        await smithing.grant_tool(user, "spoon", 5)
+    with pytest.raises(GameRuleError):
+        await smithing.grant_tool(user, "sword", PART_TIERS + 1)
+    with pytest.raises(GameRuleError):
+        await smithing.grant_tool(user, "sword", 5, [fit[0], fit[0]])
+    with pytest.raises(GameRuleError):
+        await smithing.grant_tool(user, "sword", 5, ["not_a_trait"])
+    with pytest.raises(GameRuleError):
+        await smithing.grant_tool(user, "sword", 5, quality="Shiny")

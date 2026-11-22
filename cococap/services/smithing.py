@@ -258,6 +258,34 @@ async def smith(
     return tool
 
 
+async def grant_tool(
+    user: User, kind: str, tier: int, traits: list[str] | None = None, quality: str = "Crude", registry: Registry | None = None
+) -> ItemInstance:
+    """ADMIN/testing: a finished tool of `kind` with three parts of `tier`, no parts used up. `traits` (distinct, each must
+    fit the kind, at most max_traits) go on the base, trim and accent parts in that order."""
+    rules = _rules(registry)
+    reg = registry or get_registry()
+    if kind not in KINDS:
+        raise GameRuleError("A tool can be a pickaxe, rod, axe, can, sword, bow, staff or shield.")
+    if not 1 <= tier <= PART_TIERS:
+        raise GameRuleError(f"Tier must be 1 to {PART_TIERS}.")
+    traits = list(traits or [])
+    if len(set(traits)) != len(traits):
+        raise GameRuleError("Each trait can be picked once.")
+    if len(traits) > rules.max_traits:
+        raise GameRuleError(f"A tool holds at most {rules.max_traits} traits.")
+    for t in traits:
+        if t not in {x.id for x in rules.trait_pool}:
+            raise GameRuleError(f"Unknown trait '{t}'.")
+        if not _fits(rules, t, kind):
+            raise GameRuleError(f"'{t}' does not fit a {kind}.")
+    if quality not in {q.name for q in rules.grades}:
+        raise GameRuleError("Unknown quality grade.")
+    parts = {slot: {"tier": tier, "trait": traits[i] if i < len(traits) else None} for i, slot in enumerate(PART_TYPES)}
+    template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
+    return await user.give_instance(template, smith_id=user.id, parts=parts, quality=quality, cosmetic={})
+
+
 async def _smithed_tool(user: User, tool_id: int, registry: Registry | None) -> tuple[ItemInstance, str]:
     """A tool this player owns that has smithing parts. Returns (tool, its kind)."""
     reg = registry or get_registry()
