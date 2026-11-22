@@ -101,7 +101,7 @@ async def test_smithing_back_returns_to_previous_step_and_keeps_picks(db):
 
     assert nav.screen.step == 1
     assert "Step 1/3" in all_text(nav)
-    assert nav.screen.chosen["base"] == base.id and nav.screen.picks[base.id] == kind
+    assert nav.screen.chosen["base"] == base.id and nav.screen.picks[base.id] == [kind]
     await click(nav, inter, "Back")
     assert nav.screen.step == 0 and nav.screen.kind == "pickaxe"
 

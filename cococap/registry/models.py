@@ -1898,7 +1898,8 @@ class SmithingRules(_Data):
     combat_part_drop_chance: float = Field(0.0, ge=0, le=1)  # a won fight drops a weapon part
     weapon_trickle: float = Field(0.0, ge=0, le=1)  # gathering drops weapon parts at this share of part_drop_chance
     weapon_fresh_traits: list[tuple[int, int]] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # [min, max] rolled by tier
-    weapon_kept: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # kept per part by tier (phase 2)
+    weapon_kept: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # traits a weapon part gives the weapon, by tier
+    violent_cap: float = Field(0.30, ge=0, le=1)  # total Violent (act again at once) a weapon can reach
     weapon_trait_pool: list[SmithTrait] = Field(alias="weapon_trait", min_length=1)
     area_cap: int = Field(ge=0)
     max_traits: int = Field(ge=1)
@@ -1963,6 +1964,9 @@ class SmithingRules(_Data):
         row = next(w for w in self.area_weights if w.area == area)
         cap = self.max_tier_for_area(area)
         return [w if i + 1 <= cap else 0 for i, w in enumerate(row.weights)]
+
+    def weapon_kept_for(self, tier: int) -> int:
+        return self.weapon_kept[tier - 1]
 
     def fresh_weapon_trait_range(self, tier: int) -> tuple[int, int]:
         return self.weapon_fresh_traits[tier - 1]

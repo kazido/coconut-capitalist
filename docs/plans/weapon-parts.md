@@ -1,4 +1,4 @@
-Status: PHASE 1 BUILT (2026-11-22). Phase 2 + art + tool traits still to do.
+Status: PHASE 1 + 2a BUILT (2026-11-22). 2b (tool trait rework), art and balance still to do.
 
 ## Phase 1 (built)
 Weapon parts exist and weapons are smithed only from them: items `part_core` / `part_binding`, `smithing.smith_weapon` (two parts; `smith` refuses weapon kinds),
@@ -6,14 +6,15 @@ tool traits no longer list weapon kinds, 9 `[[weapon_trait]]` rows in `configs/s
 `weapon_fresh_traits` (min-max per tier). Drops: `maybe_drop_weapon_part` after a won fight (`combat_part_drop_chance`, also dungeon fights) and a gathering trickle
 (`weapon_trickle` x `part_drop_chance`). Smithing tab asks for core + binding for weapon kinds, Parts tab / inventory / tool detail show both families.
 Salvage and swap work on whatever parts the tool holds.
-## Phase 2 (not built)
-- Engine hooks for the 9 weapon traits in `combat.build_player` (today a weapon trait only adds its stat to `effective_stats`; nothing reads it) and the Violent 30% cap.
-- Keep several traits per part by tier (`weapon_kept` exists in config but is unused; parts still store ONE `trait`; phase 1 weapons hold at most 2 traits).
-- Tool parts following the same rolled/kept tier table; the 11 tool traits (3 generic + 2 per kind).
+## Phase 2a (built)
+- Combat hooks for the 9 weapon traits in `combat.build_player` / `Battle` (crit chance and damage, speed, Violent bonus move that cannot chain and is capped by
+  `violent_cap` = 30%, max hp, defense, Thorns, Leech, Second Wind). Trait stats are `*_pct` where they would clash with power-derived stats.
+- A weapon part gives up to `weapon_kept[tier]` traits (parts store `traits` when more than one; `smithing.part_traits` reads either shape); the Smithing tab uses a
+  multi-select for those parts. Stacking the same trait on both parts adds up. Combat part drop is 2% per won fight (owner trying it).
+## Phase 2b (not built)
+- Tool parts following the same rolled/kept tier table, and the 11 tool traits (3 generic + 2 per kind) described below (needs a decision on the total-trait cap, `max_traits` is 3 today).
 - Art: 16 icons `part_core_t1..t8`, `part_binding_t1..t8` (make-emoji, owner approves). Until then they fall back to the 🧩 emoji.
-- Weapon part shops (area shops sell tool parts only), the `/admin_give_item` weapon parts work already.
-
-# Separate weapon parts and tool parts
+- Weapon part shops (area shops sell tool parts only). Balance pass on all weapon trait amounts (`scripts/balance.py` row).
 
 ## Decided
 - **Weapon parts are 2: Core + Binding** (core = blade / limbs / crystal / face; binding = grip / string / handle / strap). Tools keep Base / Trim / Accent. Weapons are smithed from weapon parts only, tools from tool parts only.

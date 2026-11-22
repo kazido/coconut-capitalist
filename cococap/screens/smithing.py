@@ -58,7 +58,7 @@ class SmithingPane(Screen):
         self.chosen: dict[str, int | None] = {slot: None for slot in smithing.ALL_PART_TYPES}
         self.sub = "browse"  # "browse" parts of the slot, then "trait" to pick one of the picked part's traits
         self.idx: dict[str, int] = {slot: 0 for slot in smithing.ALL_PART_TYPES}
-        self.picks: dict[int, str | None] = {}  # part id -> trait taken from it (None = no trait)
+        self.picks: dict[int, list[str]] = {}  # part id -> traits taken from it (a tool part gives one, a weapon part up to its tier's limit)
 
     @property
     def slots(self) -> tuple[str, ...]:
@@ -91,7 +91,7 @@ class SmithingPane(Screen):
         for slot in smithing.ALL_PART_TYPES:
             if self.chosen[slot] not in {i.id for i in parts[slot]}:
                 self.chosen[slot] = None
-        self.picks = {pid: self.picks.get(pid) for pid in self.chosen.values() if pid is not None}
+        self.picks = {pid: self.picks.get(pid, []) for pid in self.chosen.values() if pid is not None}
         # A preview needs every part of the kind; fall back to the first missing slot.
         if self.step == self.preview_step and not all(self.chosen[s] for s in self.slots):
             self.step = 1 + next(n for n, s in enumerate(self.slots) if self.chosen[s] is None)
@@ -124,17 +124,24 @@ class SmithingPane(Screen):
         if self.sub == "trait":
             body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part))}\n"
                                     "Choose the trait this part gives the tool:", _thumb(slot, part)))
-            trait_options = [discord.SelectOption(label="No trait", value="none", emoji=emojis.icon("cross", "🚫"), default=self.picks.get(part.id) is None)]
+            keep = smithing.kept_for(rules, self.kind or "", _tier(part))
+            chosen = self.picks.get(part.id, [])
+            trait_options = [] if keep > 1 else [discord.SelectOption(label="No trait", value="none", emoji=emojis.icon("cross", "🚫"), default=not chosen)]
             for t in part.traits:
                 if t in fitting:
                     tr = rules.trait(t)
                     glyph = smithing.TRAIT_GLYPHS.get(tr.stat, "✨")
                     body.append(text(f"· {smithing.trait_icons([t], rules)} **{tr.name}**: {smithing.trait_effect(t, rules)}"))
                     trait_options.append(discord.SelectOption(
-                        label=tr.name[:100], value=t, default=self.picks.get(part.id) == t,
+                        label=tr.name[:100], value=t, default=t in chosen,
                         description=smithing.trait_effect(t, rules)[:100],
                         emoji=emojis.ui(f"trait_{tr.stat}", glyph)))
-            body.append(row(select(f"{slot.title()} trait...", trait_options, self._trait_handler(part.id))))
+            if keep > 1:
+                body.append(text(f"-# This part gives up to {keep} traits."))
+                body.append(row(select(f"{slot.title()} traits...", trait_options, self._trait_handler(part.id), min_values=0,
+                                       max_values=min(keep, len(trait_options)))))
+            else:
+                body.append(row(select(f"{slot.title()} trait...", trait_options, self._trait_handler(part.id))))
             body.append(row(button("Back", on_click=self._back)))
             return Page("Smithing", body, accent=0xB8860B)
 
@@ -163,8 +170,8 @@ class SmithingPane(Screen):
         inst = next((i for i in parts[slot] if i.id == self.chosen[slot]), None)
         if inst is None:
             return "-"
-        trait = self.picks.get(inst.id)
-        return f"T{_tier(inst)}" + (f" {smithing.trait_icons([trait], rules)}" if trait else "")
+        traits = self.picks.get(inst.id, [])
+        return f"T{_tier(inst)}" + (f" {smithing.trait_icons(traits, rules)}" if traits else "")
 
     def _preview(self, body: list, parts: dict, rules) -> Page:
         picked = {slot: next(i for i in parts[slot] if i.id == self.chosen[slot]) for slot in self.slots}
@@ -172,8 +179,7 @@ class SmithingPane(Screen):
         body.append(text("**Preview**"))
         for slot in self.slots:
             inst = picked[slot]
-            trait = self.picks.get(inst.id)
-            icon = smithing.trait_icons([trait] if trait else [], rules)
+            icon = smithing.trait_icons(self.picks.get(inst.id, []), rules)
             body.append(text(f"{smithing.part_label(slot, _tier(inst), smithing.is_restricted(inst))} {icon}"))
         kind = self.kind.title() if self.kind else "-"
         body.append(text(f"Kind **{kind}** · power **{power:g}** before quality"))
@@ -218,7 +224,7 @@ class SmithingPane(Screen):
 
     def _trait_handler(self, part_id: int):
         async def handler(interaction: discord.Interaction, values: list[str]) -> None:
-            self.picks[part_id] = None if values[0] == "none" else values[0]
+            self.picks[part_id] = [v for v in values if v != "none"]
             self.sub = "browse"
             self.step += 1
             await self.refresh(interaction)
@@ -237,7 +243,7 @@ class SmithingPane(Screen):
             await self.refresh(interaction, "Pick a kind and all its parts first.")
             return
         ids = [self.chosen[s] for s in self.slots]
-        picks = {pid: self.picks.get(pid) for pid in ids}
+        picks = {pid: self.picks.get(pid, []) for pid in ids}
         if self.kind in smithing.WEAPON_KINDS:
             tool = await smithing.smith_weapon(self.user, self.kind, *ids, picks, random.Random())
         else:

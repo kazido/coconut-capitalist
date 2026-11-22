@@ -89,6 +89,15 @@ TRAIT_WORDS = {
     "appraise": ("sell price", "items of this tool's skill sell for more in the Shop."),
     "rare_luck": ("rare drop luck", "a missed rare drop may get a second roll (fishing: rare fish bite more)."),
     "drop_amount": ("bigger drops", "more ore, wood, fish or crops per drop."),
+    "crit_chance": ("crit chance", "your hits crit more often."),
+    "crit_damage": ("crit damage", "your crits hit harder."),
+    "speed_pct": ("speed", "your turn comes around sooner."),
+    "extra_turn": ("chance to act again", "after you use a skill, a chance to act again at once (no chain; capped in total)."),
+    "max_hp_pct": ("max hp", "more hit points in a fight."),
+    "defense_pct": ("defense", "enemy hits land softer."),
+    "thorns": ("damage reflected", "a share of the damage you take is hurled back at the attacker."),
+    "leech": ("damage healed back", "heal a share of the damage you deal."),
+    "regen": ("max hp regained a turn", "recover some hit points at the start of each of your turns."),
 }
 
 
@@ -109,6 +118,26 @@ def is_restricted(part) -> bool:
     """A part instance (rolled flag) or a tool's part dict (key) that is restricted."""
     data = part.rolled if isinstance(part, ItemInstance) else part
     return bool(data.get("restricted"))
+
+
+def part_traits(info: dict) -> list[str]:
+    """The traits a smithed tool's part gives it: `traits` (weapon parts can give several), else the single old-style `trait`."""
+    if info.get("traits") is not None:
+        return list(info["traits"])
+    return [info["trait"]] if info.get("trait") else []
+
+
+def _part_info(tier: int, traits: list[str], flag: dict) -> dict:
+    """A tool's stored part. One trait keeps the old `{"trait": id}` shape; several add `traits` (and `trait` = the first)."""
+    info = {"tier": tier, "trait": traits[0] if traits else None, **flag}
+    if len(traits) > 1:
+        info["traits"] = list(traits)
+    return info
+
+
+def kept_for(rules: SmithingRules, kind: str, tier: int) -> int:
+    """How many traits a part of this tier may give a tool/weapon of `kind` (tools: one each, weapons by the tier table)."""
+    return rules.weapon_kept_for(tier) if kind in WEAPON_KINDS else 1
 
 
 def _flag(part) -> dict:
@@ -279,35 +308,37 @@ async def _build(
     if sum(1 for p in parts.values() if is_restricted(p)) > 1:
         raise RestrictedPartError("A tool can hold only one restricted part.")
 
-    slot_trait: dict[str, str | None] = {slot: None for slot in slots}
+    slot_traits: dict[str, list[str]] = {slot: [] for slot in slots}
     slot_of = {pid: slot for slot, pid in ids.items()}
     for pid, value in picks.items():
         if pid not in slot_of:
             raise GameRuleError("That trait is not on this tool's parts.")
-        if isinstance(value, list) and len(value) > 1:
-            raise GameRuleError("Each part gives at most one trait.")
-        trait = value[0] if isinstance(value, list) and value else value
-        if trait is None:
-            continue
+        wanted = [] if value is None else [value] if isinstance(value, str) else list(value)
         slot = slot_of[pid]
-        if trait not in parts[slot].traits:
-            raise GameRuleError("That trait is not on that part.")
-        if not _fits(rules, trait, kind):
-            raise GameRuleError("That trait does not fit this kind of tool.")
-        slot_trait[slot] = trait
-    if sum(1 for t in slot_trait.values() if t) > rules.max_traits:
+        limit = kept_for(rules, kind, _part_tier(parts[slot]))
+        if len(set(wanted)) != len(wanted):
+            raise GameRuleError("Pick each trait once.")
+        if len(wanted) > limit:
+            raise GameRuleError("Each part gives at most one trait." if limit == 1 else f"This part gives at most {limit} traits.")
+        for trait in wanted:
+            if trait not in parts[slot].traits:
+                raise GameRuleError("That trait is not on that part.")
+            if not _fits(rules, trait, kind):
+                raise GameRuleError("That trait does not fit this kind of tool.")
+        slot_traits[slot] = wanted
+    if kind not in WEAPON_KINDS and sum(len(t) for t in slot_traits.values()) > rules.max_traits:
         raise GameRuleError("A tool holds at most three traits.")
 
     # A bonus trait sometimes lands on a free slot when fewer than max_traits were picked (tools only: a weapon's
     # traits are all its own parts' picks).
-    picked = {t for t in slot_trait.values() if t}
+    picked = {t for ts in slot_traits.values() for t in ts}
     if kind not in WEAPON_KINDS and len(picked) < rules.max_traits and rng.random() < rules.bonus_trait_chance:
-        open_slots = [s for s in slots if slot_trait[s] is None]
+        open_slots = [s for s in slots if not slot_traits[s]]
         candidates = [t.id for t in rules.traits_for(kind) if t.id not in picked]
         if open_slots and candidates:
-            slot_trait[rng.choice(open_slots)] = rng.choice(candidates)
+            slot_traits[rng.choice(open_slots)] = [rng.choice(candidates)]
 
-    tool_parts = {slot: {"tier": _part_tier(parts[slot]), "trait": slot_trait[slot], **_flag(parts[slot])} for slot in slots}
+    tool_parts = {slot: _part_info(_part_tier(parts[slot]), slot_traits[slot], _flag(parts[slot])) for slot in slots}
     quality = _roll_quality(rules, level, rng)
     cosmetic = {"rolled": True} if rng.random() < rules.cosmetic_chance else {}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
@@ -336,8 +367,9 @@ async def grant_tool(
     if len(set(traits)) != len(traits):
         raise GameRuleError("Each trait can be picked once.")
     slots = slots_for(kind)
-    if len(traits) > min(rules.max_traits, len(slots)):
-        raise GameRuleError(f"A {kind} holds at most {min(rules.max_traits, len(slots))} traits.")
+    room = sum(kept_for(rules, kind, tier) for _ in slots) if kind in WEAPON_KINDS else min(rules.max_traits, len(slots))
+    if len(traits) > room:
+        raise GameRuleError(f"A {kind} of tier {tier} holds at most {room} traits.")
     for t in traits:
         if t not in {x.id for x in (*rules.trait_pool, *rules.weapon_trait_pool)}:
             raise GameRuleError(f"Unknown trait '{t}'.")
@@ -345,7 +377,8 @@ async def grant_tool(
             raise GameRuleError(f"'{t}' does not fit a {kind}.")
     if quality not in {q.name for q in rules.grades}:
         raise GameRuleError("Unknown quality grade.")
-    parts = {slot: {"tier": tier, "trait": traits[i] if i < len(traits) else None} for i, slot in enumerate(slots)}
+    keep = kept_for(rules, kind, tier)  # traits go on the parts in order, each part up to its limit
+    parts = {slot: _part_info(tier, traits[i * keep:(i + 1) * keep], {}) for i, slot in enumerate(slots)}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
     return await user.give_instance(template, smith_id=user.id, parts=parts, quality=quality, cosmetic={})
 
@@ -379,11 +412,8 @@ async def salvage(user: User, tool_id: int, registry: Registry | None = None) ->
     given: list[ItemInstance] = []
     for slot in tool.parts:
         info = tool.parts[slot]
-        trait = info.get("trait")
         given.append(
-            await user.give_instance(
-                f"part_{slot}", rolled={"tier": info["tier"], **_flag(info)}, traits=[trait] if trait else []
-            )
+            await user.give_instance(f"part_{slot}", rolled={"tier": info["tier"], **_flag(info)}, traits=part_traits(info))
         )
     reg = registry or get_registry()
     for enchant_id, lvl in tool.enchants.items():
@@ -398,7 +428,7 @@ async def swap_part(
     tool_id: int,
     slot: str,
     part_id: int,
-    trait_id: str | None = None,
+    trait_id: str | list[str] | None = None,
     registry: Registry | None = None,
 ) -> ItemInstance:
     """Swap one part of a smithed tool for one of yours. The old part comes back as a part (with its picked
@@ -415,24 +445,27 @@ async def swap_part(
     new_part = await _owned_part(user, part_id, slot)
 
     parts = {s: dict(p) for s, p in tool.parts.items()}
-    others = sum(1 for s in parts if s != slot and parts[s].get("trait"))
-    if trait_id is not None:
-        if trait_id not in new_part.traits:
+    others = sum(len(part_traits(parts[s])) for s in parts if s != slot)
+    wanted = [] if trait_id is None else [trait_id] if isinstance(trait_id, str) else list(trait_id)
+    limit = kept_for(rules, kind, _part_tier(new_part))
+    if len(set(wanted)) != len(wanted) or len(wanted) > limit:
+        raise GameRuleError(f"This part gives at most {limit} trait(s), each once.")
+    for t in wanted:
+        if t not in new_part.traits:
             raise GameRuleError("That trait is not on that part.")
-        if not _fits(rules, trait_id, kind):
+        if not _fits(rules, t, kind):
             raise GameRuleError("That trait does not fit this kind of tool.")
-        if others + 1 > rules.max_traits:
-            raise GameRuleError("A tool holds at most three traits.")
+    if kind not in WEAPON_KINDS and others + len(wanted) > rules.max_traits:
+        raise GameRuleError("A tool holds at most three traits.")
 
     old = parts[slot]
     if is_restricted(new_part) and any(is_restricted(p) for s, p in parts.items() if s != slot):
         raise RestrictedPartError("A tool can hold only one restricted part.")
-    old_trait = old.get("trait")
     returned = await user.give_instance(
-        f"part_{slot}", rolled={"tier": old["tier"], **_flag(old)}, traits=[old_trait] if old_trait else []
+        f"part_{slot}", rolled={"tier": old["tier"], **_flag(old)}, traits=part_traits(old)
     )
     await user.delete_instance(new_part.id)
-    parts[slot] = {"tier": _part_tier(new_part), "trait": trait_id, **_flag(new_part)}
+    parts[slot] = _part_info(_part_tier(new_part), wanted, _flag(new_part))
     await user.set_instance_parts(tool.id, parts)
     # Losing the restricted part loses the extra enchant slot: the oldest enchant over the cap comes off.
     reg = registry or get_registry()

@@ -13,7 +13,7 @@ max_traits = 3
 bonus_trait_chance = 0.25                 # TODO(balance)
 cosmetic_chance = 0.10                    # chance a smithed tool gets a cosmetic look (palette/frame/overlay)
 # Combat is the main source of weapon parts: chance that a WON fight drops one (tier from the area you are in).
-combat_part_drop_chance = 0.05            # TODO(balance)
+combat_part_drop_chance = 0.02            # TODO(balance): owner tries 2% (5% felt too common)
 # Gathering actions drop weapon parts too, at this share of part_drop_chance, so non-fighters can build a weapon.
 weapon_trickle = 0.1
 # Chance that ONE skill action (a mine banked, a fish landed, a tree felled, a crop harvested) also drops a part.
@@ -32,9 +32,10 @@ legacy_scroll_cap = 2
 fresh_traits = [1, 2, 2, 2, 3, 3, 3, 3]   # TODO(balance). Dropped parts beat shop parts (1 trait) from T2 up.
 
 # Weapon parts: traits rolled per fresh part by tier 1..8, as [min, max] (T5 is where 4 starts). Kept per part: weapon_kept.
-# PHASE 1 keeps one trait per part (weapon_kept is phase 2). TODO(balance)
+# Phase 2: a weapon part gives the weapon up to weapon_kept[tier] of its traits (picked at smithing). TODO(balance)
 weapon_fresh_traits = [[1, 2], [1, 2], [3, 3], [3, 3], [3, 4], [3, 4], [3, 4], [4, 4]]
-weapon_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # NOT USED YET (phase 2): traits a part gives the weapon, by tier
+violent_cap = 0.30                        # most chance to act again at once that Violent stacks to
+weapon_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # traits a weapon part gives the weapon, by the part's tier (2 parts: 2/2/2/4/4/4/6/8 in total)
 
 [tiers]
 # Power a part gives at tier 1..8 (index 0 = tier 1). Three tier-1 parts ~ today's starter tool power (3).
@@ -103,8 +104,8 @@ amounts = [0.03, 0.05, 0.07, 0.10]        # TODO(balance)
 kinds = ["pickaxe", "rod", "axe", "can"]
 
 
-# WEAPON traits (plan: weapon-parts.md). PHASE 1: parts roll and carry them, but the combat engine does not read the stats
-# yet (phase 2 adds the hooks; Violent is capped at 30% total). Amounts are fractions per quality grade. TODO(balance) all.
+# WEAPON traits (plan: weapon-parts.md). The combat engine reads these stats (services/combat.py build_player); Violent is capped at
+# `violent_cap` in total. Amounts are fractions per quality grade. TODO(balance) all.
 [[weapon_trait]]
 id = "keen_edge"
 name = "Keen Edge"
@@ -120,7 +121,7 @@ kinds = ["sword", "bow", "staff", "shield"]
 [[weapon_trait]]
 id = "swift"
 name = "Swift"
-stat = "speed"
+stat = "speed_pct"
 amounts = [0.02, 0.03, 0.04, 0.06]
 kinds = ["sword", "bow", "staff", "shield"]
 [[weapon_trait]]
@@ -132,13 +133,13 @@ kinds = ["sword", "bow", "staff", "shield"]
 [[weapon_trait]]
 id = "vital"
 name = "Vital"
-stat = "max_hp"
+stat = "max_hp_pct"
 amounts = [0.03, 0.05, 0.07, 0.10]
 kinds = ["sword", "bow", "staff", "shield"]
 [[weapon_trait]]
 id = "bulwark"
 name = "Bulwark"
-stat = "defense"
+stat = "defense_pct"
 amounts = [0.03, 0.05, 0.07, 0.10]
 kinds = ["sword", "bow", "staff", "shield"]
 [[weapon_trait]]

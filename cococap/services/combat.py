@@ -96,6 +96,15 @@ class Unit:
     resource: int = 0
     resource_max: int = 0
     hurt: bool = False  # a foe's hit landed since this unit's last turn (focus only builds while unhurt)
+    # Weapon traits (players; smithed weapons, configs/smithing.toml [[weapon_trait]]). All 0 for enemies and bare hands.
+    crit_bonus: float = 0.0  # added crit chance, in percent points
+    crit_dmg_bonus: float = 0.0  # added to the crit damage multiplier
+    extra_turn: float = 0.0  # Violent: chance to act again at once after using a skill (already capped)
+    thorns: float = 0.0  # share of damage taken that is hurled back at the attacker
+    leech: float = 0.0  # share of damage dealt that heals the attacker
+    regen: float = 0.0  # share of max hp regained at the start of each own turn
+    used_skill: bool = False  # set by a skill use, read (and cleared) when the turn ends: Violent only rolls after a skill
+    bonus_turn: bool = False  # the turn about to be taken is a Violent bonus move: it cannot chain into another
 
     def __post_init__(self):
         if not self.hp:
@@ -328,6 +337,10 @@ class Battle:
             self.log.append(f"{emojis.icon('skull', '💀')} {actor.name} {how}.")
             actor.meter = 0
             return False
+        if actor.regen and actor.hp < actor.max_hp:
+            gained = min(actor.max_hp - actor.hp, max(1, round(actor.max_hp * actor.regen)))
+            actor.hp += gained
+            self.log.append(f"　{emojis.icon('heart_green', '💚')} {actor.name} recovers **{gained}**.")
         if actor.resource_kind:
             res = self._resource_rules(actor)
             self._gain(actor, res.per_turn + (0 if actor.hurt else res.per_unhurt_turn))
@@ -354,6 +367,14 @@ class Battle:
         if actor.side == "enemy" and actor.alive:
             actor.next_skill = self._choose_skill(actor)
         self._check_end()
+        used, actor.used_skill = actor.used_skill, False
+        if used and actor.extra_turn:
+            if actor.bonus_turn:  # this was the bonus move: no chain
+                actor.bonus_turn = False
+            elif not self.outcome and actor.alive and self.rng.random() < actor.extra_turn:
+                actor.meter = self.rules.meter_full * 1000.0  # the fullest meter acts next
+                actor.bonus_turn = True
+                self.log.append(f"　{emojis.icon('bolt', '⚡')} {actor.name} acts again at once!")
 
     def _choose_skill(self, unit: Unit) -> str:
         return next((s for s in unit.skills if unit.ready(s)), unit.skills[0])
@@ -423,6 +444,7 @@ class Battle:
                 self.log.append(f"　{emojis.icon('bolt', '⚡')} The lightning arcs to {jump.name}!")
                 self._hit(actor, jump, power * self.rules.elements.chain)
         self._gain(actor, skill.gain)
+        actor.used_skill = True
         self._check_end()
 
     # --- elements --------------------------------------------------------------------------------
@@ -455,10 +477,10 @@ class Battle:
     def _hit(self, actor: Unit, target: Unit, power: float, reactive: bool = False) -> None:
         """One hit. `reactive` = a counter-attack: it can't itself be countered or reflected (no ping-pong)."""
         raw = actor.eff_attack * power * self.rules.defense_scale / (self.rules.defense_scale + target.eff_defense)
-        crit_chance = self.rules.crit_chance + actor.resource * self._resource_rules(actor).crit_per_point
+        crit_chance = self.rules.crit_chance + actor.crit_bonus + actor.resource * self._resource_rules(actor).crit_per_point
         crit = self.rng.random() * 100 < crit_chance
         if crit:
-            raw *= self.rules.crit_damage
+            raw *= self.rules.crit_damage + actor.crit_dmg_bonus
         damage = max(1, round(raw))
         absorbed = min(target.shield, damage)
         target.shield -= absorbed
@@ -466,6 +488,11 @@ class Battle:
         shield = f" ({absorbed} absorbed)" if absorbed else ""
         self.log.append(f"　{emojis.icon('heart', '❤️') if target.side == 'player' else emojis.icon('next', '→')} {target.name} takes **{damage}**{shield}{tag}.")
         self._lose_hp(target, damage - absorbed)
+        if actor.leech and actor.alive and actor.side != target.side and damage - absorbed > 0:
+            healed = min(actor.max_hp - actor.hp, max(1, round((damage - absorbed) * actor.leech)))
+            if healed > 0:
+                actor.hp += healed
+                self.log.append(f"　{emojis.icon('heart_green', '💚')} {actor.name} drains **{healed}**.")
         if actor.side == target.side:
             return
         target.hurt = True
@@ -476,6 +503,10 @@ class Battle:
         if reflect:
             back = max(1, round(damage * reflect.value))
             self.log.append(f"　{emojis.icon('mirror', '🪞')} {target.name} reflects **{back}** back at {actor.name}.")
+            self._lose_hp(actor, back)
+        if target.thorns and actor.alive:
+            back = max(1, round(damage * target.thorns))
+            self.log.append(f"　{emojis.icon('mirror', '🪞')} Thorns hurl **{back}** back at {actor.name}.")
             self._lose_hp(actor, back)
         counter = next((e for e in target.effects if e.kind == "counter"), None)
         if counter and target.alive and actor.alive:
@@ -614,18 +645,27 @@ async def build_player(user: User, registry: Registry | None = None, uid: str = 
     kind = reg.item(instance.template_id).tool.kind if instance is not None else None
     cls = class_for(kind, reg)
     skills = await loadout(user, reg) if cls else list(reg.combat.kits["default"])
-    w = tool_effects.power_stats(kind, equipment.effective_stats(instance, reg).power, reg) if cls else {}
+    eff = equipment.effective_stats(instance, reg) if cls else None
+    w = tool_effects.power_stats(kind, eff.power, reg) if cls else {}
+    t = eff.stats if eff else {}  # the weapon's trait stats (fractions)
+    violent_cap = reg.smithing.violent_cap if reg.smithing else 1.0
     return Unit(
         id=uid,
         name=user.name,
         side="player",
-        max_hp=rules.base_hp + rules.hp_per_level * level + round(w.get("hp", 0)),
+        max_hp=round((rules.base_hp + rules.hp_per_level * level + round(w.get("hp", 0))) * (1 + t.get("max_hp_pct", 0))),
         attack=rules.base_attack + round(w.get("attack", 0)) + rules.attack_per_level * level,
-        defense=round(rules.base_defense + rules.defense_per_level * level + w.get("defense", 0)),
-        speed=rules.speed + round(w.get("speed", 0)),
+        defense=round((rules.base_defense + rules.defense_per_level * level + w.get("defense", 0)) * (1 + t.get("defense_pct", 0))),
+        speed=round((rules.speed + round(w.get("speed", 0))) * (1 + t.get("speed_pct", 0))),
         skills=skills,
         resource_kind=cls.resource if cls else None,
         resource_max=cls.resource_max if cls else 0,
+        crit_bonus=t.get("crit_chance", 0) * 100,
+        crit_dmg_bonus=t.get("crit_damage", 0),
+        extra_turn=min(t.get("extra_turn", 0), violent_cap),
+        thorns=t.get("thorns", 0),
+        leech=t.get("leech", 0),
+        regen=t.get("regen", 0),
     )
 
 

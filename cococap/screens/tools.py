@@ -22,6 +22,9 @@ STAT_WORDS = {
     "boss_luck": ("more bosses", "pct"), "braces": ("extra brace(s)", "int"),
     "power": ("tool power", "int"), "scholar": ("skill xp", "pct"), "appraise": ("sell price", "pct"), "drop_amount": ("bigger drops", "pct"),
     "rich_chance": ("richer lodes", "pct"),
+    "crit_chance": ("crit chance", "pct"), "crit_damage": ("crit damage", "pct"), "speed_pct": ("speed", "pct"),
+    "extra_turn": ("chance to act again", "pct"), "max_hp_pct": ("max hp", "pct"), "defense_pct": ("defense", "pct"),
+    "thorns": ("damage reflected", "pct"), "leech": ("damage healed back", "pct"), "regen": ("max hp regained a turn", "pct"),
 }
 
 
@@ -138,9 +141,8 @@ class ToolsPane(Screen):
             lines = ["**Parts**"]
             for slot in inst.parts:
                 part = inst.parts.get(slot, {})
-                trait = part.get("trait")
                 lines.append(f"{smithing.part_label(slot, int(part.get('tier', 1)), smithing.is_restricted(part))} "
-                             + smithing.trait_names([trait] if trait else [], reg.smithing))
+                             + smithing.trait_names(smithing.part_traits(part), reg.smithing))
             body.append(text("\n".join(lines)))
         extra = []
         if tool.ability_name:
@@ -169,8 +171,7 @@ class ToolsPane(Screen):
             lines.append(f"{inst.quality} quality: x{grade.mult:g} on its power and on every trait's amount")
             idx = [q.name for q in rules.grades].index(inst.quality)
             for slot in inst.parts:
-                trait_id = (inst.parts.get(slot) or {}).get("trait")
-                if trait_id:
+                for trait_id in smithing.part_traits(inst.parts.get(slot) or {}):
                     trait = rules.trait(trait_id)
                     lines.append(f"{smithing.trait_icons([trait_id], rules)} {trait.name}: "
                                  + describe_stats({trait.stat: trait.amounts[idx] * grade.mult}))

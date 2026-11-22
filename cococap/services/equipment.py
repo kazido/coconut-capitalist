@@ -58,8 +58,7 @@ def effective_stats(instance: ItemInstance, registry: Registry | None = None) ->
         grade = [q.name for q in rules.grades].index(instance.quality)
         mult = rules.quality(instance.quality).mult
         for slot in instance.parts:  # each picked trait adds its amount for this grade, times the grade's mult
-            trait_id = (instance.parts.get(slot) or {}).get("trait")
-            if trait_id:
+            for trait_id in smithing.part_traits(instance.parts.get(slot) or {}):  # stacking is allowed: the same trait on two parts adds up
                 trait = rules.trait(trait_id)
                 stats[trait.stat] = stats.get(trait.stat, 0.0) + trait.amounts[grade] * mult
     for stat, bonus in instance.rolled.items():
