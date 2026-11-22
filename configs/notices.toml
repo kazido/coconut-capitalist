@@ -11,6 +11,12 @@
 #   body  = the message (Discord markdown, at most 1500 characters)
 
 [[notice]]
+id = "forge_imbuing_2026_11"
+date = "2026-11-22"
+title = "The Forge, nits and imbuing"
+body = "Weapons now cost **nits**, a new material every skill action and won fight drops. The specialty weapons (Battle Axe, Daggers, Crossbow, Sling, Wand, Orb, Mace, Gauntlets) are made only at **the Forge** in the Rust Belt; the Smithing page keeps the tools and one basic weapon per class.\n\nTrade an **element spirit** to the **Dune Wizard** (Twilight Desert, cores) or his brother in the **Aerial Glades** (bindings) to imbue a part. Imbued weapons apply their element on their hits, and two matching or special elements make a named bonus."
+
+[[notice]]
 id = "element_spirits_2026_11"
 date = "2026-11-22"
 title = "Your spirits became element spirits"
