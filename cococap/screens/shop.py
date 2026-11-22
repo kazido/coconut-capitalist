@@ -43,7 +43,7 @@ class ShopPane(Screen):
         self.page = 0
         self.mode = "buy"
         self.selected: str | None = None
-        self.category: str | None = None  # None = everything; otherwise a skill name or "general"
+        self.category: str | None = None  # a skill name or "general"; None until the first build picks the first one
 
     async def _entries(self):
         reg = get_registry()
@@ -64,8 +64,8 @@ class ShopPane(Screen):
         all_entries = await self._entries()
         categories = sorted({self._category_of(i) for i, _ in all_entries}, key=lambda c: (c == "general", c))
         if self.category not in categories:
-            self.category = None
-        entries = [(i, q) for i, q in all_entries if self.category in (None, self._category_of(i))]
+            self.category = categories[0] if categories else None  # (no "All": the first tab is the default)
+        entries = [(i, q) for i, q in all_entries if self.category == self._category_of(i)]
         pages = max(1, -(-len(entries) // PER_PAGE))
         self.page = min(self.page, pages - 1)
         body = [
@@ -136,10 +136,10 @@ class ShopPane(Screen):
         await self.refresh(interaction)
 
     def _category_rows(self, categories: list[str]) -> list:
-        """Buttons to filter the list: All, then one per skill that has something to show."""
+        """Buttons to filter the list: one per skill that has something to show."""
         if len(categories) < 2:
             return []
-        buttons = [button("All", style=discord.ButtonStyle.primary if self.category is None else discord.ButtonStyle.secondary, on_click=self._set_category(None))]
+        buttons = []
         for c in categories:
             buttons.append(
                 button(
@@ -151,7 +151,7 @@ class ShopPane(Screen):
             )
         return [row(*buttons[i : i + 5]) for i in range(0, len(buttons), 5)]
 
-    def _set_category(self, category: str | None):
+    def _set_category(self, category: str):
         async def pick(interaction: discord.Interaction) -> None:
             self.category, self.page = category, 0
             await self.refresh(interaction)

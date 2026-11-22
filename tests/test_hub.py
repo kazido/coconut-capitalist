@@ -681,7 +681,7 @@ async def test_shop_has_a_section_per_skill_and_filters(db):
     reg = get_registry()
     await set_columns(await User.get(1), purse=50_000_000)
     nav, inter = await hub("shop")
-    assert find_button(nav, "All")
+    assert not any(b.label == "All" for b in buttons(nav))  # (no All filter: the first skill tab is the default)
     for emoji, skill in (("🌽", "farming"), ("🌳", "foraging"), ("⛏️", "mining")):
         if not any(i.skill == skill for i in reg.shop_items()):
             continue  # (a skill with nothing in the shop gets no section: mining's Scarab Bomb is crafted now)
@@ -692,7 +692,6 @@ async def test_shop_has_a_section_per_skill_and_filters(db):
         assert expected and all(i.name in shown for i in expected[:4]), skill
         others = [i for i in reg.shop_items() if i.skill != skill]
         assert not any(f"### {i.name}" in shown for i in others), skill
-    await click(nav, inter, "All")
     assert "Tin Watering Can" not in all_text(nav)
 
 
