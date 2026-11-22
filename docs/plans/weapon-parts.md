@@ -1,4 +1,4 @@
-Status: BUILT on master (phases 1, 2a, 2b; 2026-11-22), not pushed. Next: 16 part icons (owner approves), weapon part shops, balance pass. Not pushed.
+Status: BUILT on master (phases 1, 2a, 2b; 2026-11-22), not pushed. Next: weapon part shops, balance pass. Not pushed.
 
 ## Built so far
 - Commits on `master` (checkout `/Users/ellalbrys/Coding/coconut-capitalist`): `4ec974c` phase 1 (core + binding parts, weapons smithed only from them, drops),
@@ -16,7 +16,6 @@ Status: BUILT on master (phases 1, 2a, 2b; 2026-11-22), not pushed. Next: 16 par
 
 ## Open notes
 - TODO(balance): every trait amount, `combat_part_drop_chance`, `weapon_trickle`, weapon power (2 parts vs 3), `part_rolled` / `part_kept`. No sim row in `scripts/balance.py` yet.
-- ART: `part_core_t1..t8` and `part_binding_t1..t8` do not exist (🧩 fallback); make with `make-emoji`, owner approves.
 - Area shops and part shops (`services/market.py`) sell tool parts only.
 - Accessory traits share names (Vein Sense, Steady Hold, ...) with the tool traits; the accessories redesign (`docs/plans/accessories.md`) is separate.
 - Full suite on 2026-11-22: 34 failures, none from this work (16 fail at a clean HEAD: extract, glyph, flair, popup, reward screen; 18 came from another session's uncommitted level-rewards work).

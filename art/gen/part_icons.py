@@ -6,6 +6,8 @@ sits in the rarity frame (art/rarity_style.py) of its rarity, and a part's tier 
   base    an ingot block: the working end a tool is forged from
   trim    a wrapped grip: what you hold
   accent  a cut gem: the small finishing piece
+  core    a bare blade blank: the working end of a weapon (blade / limbs / crystal / face)
+  binding a bladeless hilt: what holds a weapon together (grip / string / strap)
 Run: python art/gen/part_icons.py art/sprites/parts.toml
 """
 import math
@@ -60,7 +62,70 @@ def drawings():
         c.put(x, 7, "Q" if x > 8 else "q")  # the girdle line between crown and pavilion
     c.put(7, 5, "P")
     out["accent"] = grab(c)
+
+    # Core: a broad bare blade blank, point to the top-right, a thin tang at the bottom-left, no hilt (that is the binding's job).
+    # Much wider than the trim grip and with a sharp point, so the two never read alike. Lit edge top-left, a dark fuller
+    # down the middle, the far edge in shadow.
+    for y in range(16):
+        for x in range(16):
+            u = (x - 7.5 - (y - 7.5)) * r
+            w = (x - 7.5 + (y - 7.5)) * r
+            if u < -6.2 or u > 7.2:
+                continue
+            if u < -3.4:  # the tang
+                if abs(w) <= 0.5:
+                    c.put(x, y, "q")
+                continue
+            half = 2.4 if u < 3.0 else 2.4 * (7.2 - u) / 4.2  # straight edges, then a long point
+            if abs(w) > half:
+                continue
+            if u < -2.6:
+                ch = "Q"  # the shoulder where the blade meets the tang
+            elif w < -1.2:
+                ch = "P"  # the lit cutting edge
+            elif w < -0.3:
+                ch = "p"
+            elif w <= 0.5 and u < 3.5:
+                ch = "q"  # the fuller
+            elif w <= 1.4:
+                ch = "p"
+            else:
+                ch = "Q"
+            c.put(x, y, ch)
+    out["core"] = keep_edge(grab(c))
+
+    # Binding: a hilt with no blade: a crossguard at the top-right, a wrapped grip, a round pommel at the bottom-left.
+    # Core + binding together make the weapon; the guard and pommel keep it from reading as the plain trim grip.
+    for y in range(16):
+        for x in range(16):
+            u = (x - 7.5 - (y - 7.5)) * r
+            w = (x - 7.5 + (y - 7.5)) * r
+            ch = None
+            if 1.8 <= u <= 3.2 and abs(w) <= 3.9:  # the crossguard, across the grip
+                ch = "P" if u > 2.5 and w < 0 else ("p" if w < 1.8 else "Q")
+                if abs(w) > 3.1:
+                    ch = "p" if w < 0 else "Q"  # the guard tips
+            elif 3.2 < u <= 4.6 and abs(w) <= 0.8:
+                ch = "q"  # the stub of the tang socket, where the core slots in
+            elif -3.6 <= u < 1.8 and abs(w) <= 1.1:  # the grip, wrapped in bands
+                band = int(math.floor((u + 6) / 1.4)) % 2
+                ch = ("p" if w < 0 else "q") if band == 0 else ("q" if w < 0 else "Q")
+            elif math.hypot(u + 5.0, w) <= 1.75:  # the pommel
+                ch = "P" if (u + 5.0 + w) < -0.6 else ("p" if (u + 5.0 + w) < 0.8 else "Q")
+            if ch:
+                c.put(x, y, ch)
+    out["binding"] = keep_edge(grab(c))
     return out
+
+
+def keep_edge(g):
+    """Swap the darkest tone (Q) for q on the sprite's outer edge. The framed-item build strips near-black edge pixels as a
+    baked-in outline (art/rarity_style.strip_dark_edge), and Q is near-black in tiers 1-3, 6 and 7 but not 4, 5 and 8,
+    so without this the same drawing came out a different shape per tier."""
+    def empty(x, y):
+        return not (0 <= x < 16 and 0 <= y < 16) or g[y][x] == "."
+    return [[("q" if ch == "Q" and any(empty(x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) else ch)
+             for x, ch in enumerate(row)] for y, row in enumerate(g)]
 
 
 def toml(sprites):
