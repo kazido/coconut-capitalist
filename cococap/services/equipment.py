@@ -136,7 +136,12 @@ async def equipped_stats(user: User, skill: str, registry: Registry | None = Non
     base = effective_stats(instance, registry)
     from cococap.services import mastery  # (mastery only needs the user, so there is no cycle at run time)
 
-    extra = dict(mastery.stats((await user.skill(skill)).mastery, registry))
+    from cococap.services import levels  # (levels needs equipment's neighbours, so import it here)
+
+    data = await user.skill(skill)
+    extra = dict(mastery.stats(data.mastery, registry))
+    for stat, amount in levels.level_stats(skill, user.xp_to_level(data.xp), registry).items():  # every level adds a small stat
+        extra[stat] = extra.get(stat, 0.0) + amount
     for stat, amount in (await accessories.bonus(user, skill, registry)).items():  # worn accessories add to the tool's stats
         extra[stat] = extra.get(stat, 0.0) + amount
     from cococap.services import areas  # (imported here: areas pulls in the registry models like this module)

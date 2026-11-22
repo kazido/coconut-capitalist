@@ -1,18 +1,14 @@
-"""The level-up popup (one per click): an embed with the skill icon, the new level and an XP bar, sent only to the player with Share and Close
-buttons (`ui/popup.py`). The navigator calls `check` after every click, so no skill screen has to know about it."""
+"""Level-ups. After every click the navigator compares levels (`snapshot`) and, when one went up, pays its rewards (`rewards`,
+services/levels.py) and shows the Level up! screen (`nav.LevelUpScreen`, lines from `reward_lines`), so no skill screen has to know."""
 
-import logging
 
-import discord
 
 from cococap import emojis
-from cococap.ui import popup
 from cococap.registry import get_registry
 from cococap.services import pets
 from cococap.ui.components import xp_bar
 from cococap.user import User
 
-log = logging.getLogger(__name__)
 
 SKILLS = tuple(emojis.SKILL_ICONS)
 
@@ -51,22 +47,6 @@ def pet_message(pet_id: str, old: int, new: int, xp: int, registry=None) -> str:
     return f"{emojis.icon('pet', '🐾')} {pet.emoji} **{pet.name}** level up! **{old} -> {new}**  {xp_bar(fraction, 6)} {tail}"
 
 
-async def collect(user: User, seen: dict[str, int] | None) -> tuple[list[str], dict[str, int]]:
-    """The level-up lines since `seen` (skills and the active pet, one line each) and the levels to remember. No popup: a result screen shows them itself."""
-    now = await snapshot(user)
-    if seen is None:
-        return [], now
-    blocks = []
-    for name, level in now.items():
-        if level <= seen.get(name, level):
-            continue
-        if name.startswith(PET):
-            blocks.append(pet_message(name[len(PET):], seen[name], level, user.pethouse.pets[name[len(PET):]].xp))
-        else:
-            blocks.append(message(name, seen[name], level, (await user.skill(name)).xp))
-    return blocks, now
-
-
 # The skill a screen belongs to (for the "you and your pet" progress line on its result screens).
 SCREEN_SKILL = {"mining": "mining", "mine": "mining", "reactor": "mining", "fish": "fishing", "fishlog": "fishing", "fishpots": "fishing",
                 "forage": "foraging", "trees": "foraging", "farm": "farming", "fight": "combat", "combat": "combat"}
@@ -103,25 +83,46 @@ async def progress_line(user: User, screen_id: str) -> str | None:
     return "-# " + "   ".join(parts)
 
 
-async def check(interaction: discord.Interaction, user: User, seen: dict[str, int] | None) -> dict[str, int]:
-    """Compare levels with the last look and send ONE notice (one block per skill that went up, old -> new level). Returns the new levels to
-    remember. A failure here must never break the click that caused it."""
-    try:
-        now = await snapshot(user)
-        if seen is None:
-            return now
-        blocks = []
-        for name, level in now.items():
-            if level <= seen.get(name, level):
-                continue
-            if name.startswith(PET):
-                blocks.append(pet_message(name[len(PET):], seen[name], level, user.pethouse.pets[name[len(PET):]].xp))
-            else:
-                blocks.append(message(name, seen[name], level, (await user.skill(name)).xp))
-        if blocks:
-            # Not ephemeral: the level-up notice is public so others can see it (rare drops stay private).
-            await popup.send(interaction, discord.Embed(title="Level up!", description="\n\n".join(blocks), colour=discord.Colour.gold()), ephemeral=False)
-        return now
-    except Exception:  # a missing notification is better than a broken click
-        log.exception("level-up check failed")
-        return seen or {}
+# ---- the level-up screen (docs/plans/levelup-rewards.md) ---------------------------------------------------------------------------------
+def _stat_name(stat: str) -> str:
+    return stat.removesuffix("_pct").replace("_", " ")
+
+
+async def rewards(user: User, seen: dict[str, int] | None):
+    """Pay the rewards of every skill that went up since `seen` (services/levels.grant: once per level) and return
+    (rewards, pet lines, the levels to remember). Nothing when this is the first look."""
+    from cococap.services import levels
+
+    now = await snapshot(user)
+    if seen is None:
+        return [], [], now
+    out, pet_lines = [], []
+    for name, level in now.items():
+        old = seen.get(name, level)
+        if level <= old:
+            continue
+        if name.startswith(PET):
+            pet_lines.append(pet_message(name[len(PET):], old, level, user.pethouse.pets[name[len(PET):]].xp))
+        else:
+            out.append(await levels.grant(user, name, old, level))
+    return out, pet_lines, now
+
+
+async def reward_lines(user: User, reward) -> list[str]:
+    """One skill's block on the level-up screen: the level, bits, stats, items and parts, mastery points and what opened."""
+    from cococap.services import smithing
+
+    reg = get_registry()
+    lines = [message(reward.skill, reward.old, reward.new, (await user.skill(reward.skill)).xp)]
+    if reward.bits:
+        lines.append(f"{emojis.currency('bits')} **+{reward.bits:,}** bits")
+    for stat, amount in reward.stats.items():
+        lines.append(f"{emojis.icon('milestone', '📈')} **+{amount:.1%}** {_stat_name(stat)} (now +{reward.totals.get(stat, amount):.1%})")
+    for item_id, qty in reward.items.items():
+        item = reg.item(item_id)
+        lines.append(f"{emojis.icon('gift', '🎁')} **{qty}x** {item.display}")
+    lines += [smithing.part_line(part, reg) for part in reward.parts]
+    if reward.mastery_points:
+        lines.append(f"{emojis.icon('star', '🌟')} **+{reward.mastery_points}** mastery point{'s' if reward.mastery_points > 1 else ''} to spend")
+    lines += [f"{emojis.icon('sparkle', '✨')} **New!** {what}" for what in reward.unlocks]
+    return lines

@@ -108,7 +108,6 @@ class Result:
     actions: list[tuple[str, str, Handler]] = field(default_factory=list)  # extra buttons: (label, emoji, handler of the origin screen)
     again_locked: bool = False  # Again greyed out until a timed event on this screen (the scarab) is dealt with
     rare: list = field(default_factory=list)  # rare finds (popup.sorted_finds): listed on this screen (and shared with its Share button)
-    levelups: list[str] = field(default_factory=list)  # level-up lines (skills and the pet) since the last screen, filled in by the navigator
     progress: str | None = None  # the "you and your pet" level and bar line, filled in by the navigator
 
 
@@ -289,10 +288,7 @@ class Navigator(ui.LayoutView):
         by editing the message directly instead of leaving the player staring at a stale one."""
         try:
             await interaction.response.edit_message(view=self, attachments=self._attachments())
-            self._unsent = None
-            from .levelup import check  # local import: levelup needs the finished ui package
-
-            self._levels = await check(interaction, self.user, self._levels)
+            self._unsent = None  # (level-ups are not a popup any more: _render opens the Level up! screen)
         except (discord.NotFound, discord.InteractionResponded) as error:
             log.warning("interaction response failed (%s); editing the message directly", error)
             if self.message is None:
@@ -437,13 +433,19 @@ class Navigator(ui.LayoutView):
         if screen.result is not None:  # a win or a loss: show what happened on a page of its own first
             result, screen.result = screen.result, None
             self._unsent = result
-            from .levelup import collect, progress_line, tag_pet_xp  # local import: levelup needs the finished ui package
+            from .levelup import progress_line, tag_pet_xp  # local import: levelup needs the finished ui package
 
-            result.levelups, self._levels = await collect(self.user, self._levels)  # shown on the result itself, not as a popup
             result.lines = await tag_pet_xp(self.user, screen.id, result.lines)
             result.progress = await progress_line(self.user, screen.id)
             screen = self.screen = ResultScreen(self, result, screen)
             page = await screen.build()
+        if not isinstance(screen, LevelUpScreen):  # a level went up: its own screen first, then Continue shows this one
+            from .levelup import rewards
+
+            gained, pets_up, self._levels = await rewards(self.user, self._levels)
+            if gained or pets_up:
+                screen = self.screen = LevelUpScreen(self, gained, pets_up, screen)
+                page = await screen.build()
         self._files = list(page.files)  # a page without pictures clears the last one on the next edit
         self._swap_items()
         controls = [] if getattr(screen, "hides_nav", False) else [self._controls()]
@@ -518,6 +520,57 @@ class Navigator(ui.LayoutView):
                 pass
 
 
+class LevelUpScreen(Screen):
+    """Every level-up gets a page of its own (docs/plans/levelup-rewards.md): each skill that went up with what it paid (bits, stats,
+    items, parts, mastery points) and what it opened, plus the active pet. Continue shows the page the click led to."""
+
+    id = "levelup"
+    label = "Level up!"
+
+    def __init__(self, nav: "Navigator", gained: list, pet_lines: list[str], origin: Screen):
+        super().__init__(nav)
+        self.gained, self.pet_lines, self.origin = gained, pet_lines, origin
+        self.emoji = emojis.ui("star", "🎉")
+
+    @property
+    def locked(self) -> bool:
+        return True
+
+    async def on_abandon(self) -> None:
+        await self.origin.on_abandon()
+
+    async def build(self) -> Page:
+        from .levelup import reward_lines
+
+        body = []
+        for reward in self.gained:
+            body.append(text("\n".join(await reward_lines(self.user, reward))))
+            body.append(sep())
+        if self.pet_lines:
+            body.append(text("\n".join(self.pet_lines)))
+        body.append(row(button("Continue", emoji=emojis.icon("next", "➡️"), style=discord.ButtonStyle.primary, on_click=self._continue),
+                        button("Share", emoji=emojis.icon("sparkle", "✨"), on_click=self._share)))
+        return Page("Level up!", body, accent=discord.Colour.gold().value)
+
+    async def _continue(self, interaction: discord.Interaction) -> None:
+        self.nav.screen = self.origin
+        await self.origin.refresh(interaction)
+
+    async def _share(self, interaction: discord.Interaction) -> None:
+        """Post the level-ups (one line per skill and the pet) in the channel, with the player's name on it."""
+        from .levelup import message
+
+        lines = [message(r.skill, r.old, r.new, (await self.user.skill(r.skill)).xp) for r in self.gained] + self.pet_lines
+        embed = discord.Embed(title="Level up!", description="\n".join(lines), colour=discord.Colour.gold())
+        embed.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url if interaction.user.display_avatar else None)
+        try:
+            await interaction.channel.send(embed=embed)
+            note = "Shared in this channel."
+        except (discord.Forbidden, discord.HTTPException, AttributeError):
+            note = "I can't post in this channel."
+        await interaction.response.send_message(note, ephemeral=True)
+
+
 class ResultScreen(Screen):
     """A win or a loss, on a page of its own. "Again" runs the handler of the screen it came from; "Continue" returns to
     that screen. Home/Back are locked so the result is seen, not skipped."""
@@ -550,8 +603,6 @@ class ResultScreen(Screen):
             extra, self._ticking = r.live()
             lines += extra
         body = [text(line) for line in lines]  # (the panel header already shows the title)
-        if r.levelups:
-            body.append(text("\n".join(r.levelups)))
         if r.rare:
             from .popup import rare_lines
 
@@ -562,18 +613,17 @@ class ResultScreen(Screen):
         if r.again is not None:
             buttons.append(button(r.again_label, emoji=emojis.icon('again', '🔁'), style=discord.ButtonStyle.primary, on_click=self._again, disabled=r.again_locked))
         buttons.append(button(r.back_label, emoji=emojis.icon('next', '➡️'), on_click=self._back))
-        if r.levelups or r.rare:
+        if r.rare:
             buttons.append(button("Share", emoji=emojis.icon('sparkle', '✨'), on_click=self._share))
         body.append(row(*buttons))
         return Page(r.title, body, accent=r.accent)
 
     async def _share(self, interaction: discord.Interaction) -> None:
-        """Post this screen's level-ups and rare finds in the channel, with the player's name on it."""
+        """Post this screen's rare finds in the channel, with the player's name on it (level-ups share from their own screen)."""
         from .popup import rare_lines
 
         r = self.shown
-        parts = [*r.levelups, *([rare_lines(r.rare)] if r.rare else [])]
-        embed = discord.Embed(title="Level up!" if r.levelups else "A rare find!", description="\n".join(parts), colour=discord.Colour.gold())
+        embed = discord.Embed(title="A rare find!", description=rare_lines(r.rare), colour=discord.Colour.gold())
         embed.set_author(name=interaction.user.display_name, icon_url=interaction.user.display_avatar.url if interaction.user.display_avatar else None)
         try:
             await interaction.channel.send(embed=embed)

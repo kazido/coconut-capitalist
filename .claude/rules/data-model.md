@@ -27,6 +27,8 @@ paths:
   Map world: buying is from the area you are in (`[area].shop`), selling needs the `shop` gate and pays the area's `sell_bonus`.
 - **Map rules in tests**: tests run in an "open world" by default (every gate open, every location usable at its level anywhere, every
   merchant sells everything; `tests/conftest.py::_open_world`). Mark a test `@pytest.mark.world` to run the real map rules.
+- **Level rewards in tests**: level-ups pay nothing and show no Level up! screen by default (`_quiet_levelups`); mark a test
+  `@pytest.mark.levelups` for the real thing (configs/levels.toml, services/levels.py).
 - **Rare-drop banners**: `cococap/ui/flair.py` (level 1 = rarity 4+ and 1-in-100 or rarer; level 2 = rarity 5+ or 1-in-700+). Call
   `flair.banner(drops)` wherever a screen lists drops.
 - Fishing radar, mastery, shipments, trading all have DESIGN.md sections: before changing them, `Grep -n "^#" docs/DESIGN.md` for headers,

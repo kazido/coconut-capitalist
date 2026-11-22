@@ -119,8 +119,12 @@ async def test_owned_nodes_change_the_tool_stats_the_game_reads(db):
     assert stats.stats["reactor_cool"] == pytest.approx(0.004) and stats.stats["auto_speed"] == pytest.approx(0.25) and stats.power == REG.item("tool_pickaxe_rookie").tool.power
 
 
-async def test_mastery_changes_how_a_mine_run_starts(db):
+async def test_mastery_changes_how_a_mine_run_starts(db, monkeypatch):
     from random import Random
+
+    from cococap.services import levels
+
+    monkeypatch.setattr(levels, "level_stats", lambda *a, **k: {})  # (mastery alone: the small per-level stats are tested in test_levels.py)
 
     from cococap.services import mining
 
@@ -151,8 +155,12 @@ async def test_mastery_changes_how_a_mine_run_starts(db):
     assert careful.growth_factor == pytest.approx(same_reactor.growth_factor - 0.004 * 5) and careful.braces == same_reactor.braces + 1  # (Coolant Loop and Efficient Magnet)
 
 
-async def test_fishing_mastery_changes_bites_boss_odds_and_luck(db):
+async def test_fishing_mastery_changes_bites_boss_odds_and_luck(db, monkeypatch):
     from random import Random
+
+    from cococap.services import levels
+
+    monkeypatch.setattr(levels, "level_stats", lambda *a, **k: {})  # (mastery alone: the small per-level stats are tested in test_levels.py)
 
     from cococap.services import fishing
 

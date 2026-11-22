@@ -12,7 +12,7 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 ## Plans still open (`docs/plans/`)
 - `tools-smithing.md`: APPROVED. Tools become 3 dropped parts (base + trim + accent), Smithing light skill, salvage, accessories, notices/changelog first.
 - `map-world.md`: APPROVED, phases 1-4 built (Map page, gates, spots per area, area shops + tier parts, part shops on the map, NPC lines, 28 spots renamed + migration 0016). Open: phase 5 ideas, balance pass, combat zone enemies for moved zones. ART TODO: re-upload the 28 renamed `location_*` emoji and a `ui_map` icon.
-- `levelup-rewards.md`: PROPOSED. Every level gives bits + a small skill stat, milestones give food/parts/orbs, and a level-up is its own screen listing rewards and unlocks.
+- `levelup-rewards.md`: BUILT. Every level gives bits + a small skill stat, milestones give food/parts/orbs, and a Level up! screen lists rewards, mastery points and unlocks. Open: balance pass, level 100, smithing.
 - `weapon-parts.md`: built (core + binding weapon parts, weapon traits in combat, shared tier table, 11 tool traits, no tool trait cap). Left: 16 part icons (owner approves), weapon part shops, balance of all trait amounts and drop rates.
 - `foraging-materials-needed.md`: foraging has too few materials; needs designer input.
 - `starred-materials.md`: drops wired in all 4 skills; open: zone->forest text rename, late upgrade costs, UI check.

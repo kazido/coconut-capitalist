@@ -1,0 +1,35 @@
+# Level rewards (docs/plans/levelup-rewards.md, services/levels.py). Every level in a skill pays bits and a small stat; some levels
+# (milestones) add items, a tool part and more bits. Each level-up opens its own screen that lists all of it, plus mastery points
+# and anything the level unlocked. Rewards are paid once per level (a per-skill stat remembers the highest level paid).
+# TODO(balance): every number here is a first guess.
+
+bits_per_level = 100     # a level pays level x this x (the area you are in, 1-based) bits
+stat_step = 0.005        # each level adds this to the next stat of the skill's cycle (+0.5%)
+
+# Each skill's stat cycle: level 2 gives the first stat, level 3 the second, ... and round again. Only stats the engines read.
+[stats]
+mining = ["ore_yield", "rich_chance", "rare_luck", "drop_amount"]
+fishing = ["bite_speed", "rare_luck", "double_hook", "drop_amount"]
+foraging = ["drop_amount", "rare_luck", "final_cut"]
+farming = ["crop_yield", "seed_back", "drop_luck"]
+combat = ["max_hp_pct", "defense_pct", "crit_chance", "crit_damage"]
+
+# Milestones: `every` N levels or `at` listed levels. `items` are given, `bits_mult` multiplies that level's bits, `part` gives
+# one smithing part rolled for the area you are in (like a drop). Several milestones can land on one level: they add up.
+[[milestone]]
+every = 5
+items = { food_pet_biscuit = 3 }
+
+[[milestone]]
+every = 10
+bits_mult = 10
+part = true
+
+[[milestone]]
+at = [25, 50, 75]
+items = { key_orb_familiar = 1 }
+
+[[milestone]]
+at = [100]
+bits_mult = 100
+items = { key_orb_greater = 1 }

@@ -1,6 +1,6 @@
 # Level-up screen and level rewards
 
-Status: PROPOSED (2026-11-22), waiting for the owner's approval.
+Status: BUILT (2026-11-22). Open: balance pass (bits per level vs income), level 100 reward, smithing level rewards.
 
 ## Why
 Owner: every level should give something you can see, and a level-up should be its own screen that lists all of it, including
@@ -31,7 +31,7 @@ where the player learns something new opened.
 - **Screen**: the navigator already notices level changes after each click (`ui/levelup.py: collect/check`). Instead of a line +
   popup it opens a **Level up!** screen (one per click, all skills that rose, pet included) with: old -> new level, xp bar, bits,
   each stat line ("+0.5% rare luck (now +3.0%)"), items/parts, and a "New!" block for unlocks. Continue goes back to where you were.
-  The public popup stays, short (one line per skill), so the channel still sees level-ups.
+  The automatic public popup is gone: the screen has a Share button (like rare finds) that posts one line per skill.
 - **Smithing** (light skill, its own xp): included if it has level-ups; same rewards, its own stat cycle (quality shift).
 - Old players: no back-pay (the owner may reset the live DB). `levelreward_<skill>` starts at the current level for anyone above 1.
 
@@ -44,3 +44,12 @@ where the player learns something new opened.
 ## Open (ask while building)
 - Exact stat cycles per skill (first guesses above) and combat's stats.
 - What level 100 gives.
+
+## Built
+- `configs/levels.toml` + `LevelRules` (registry `levels`), `services/levels.py` (`level_stats`, `level_bits`, `grant`, `feature_levels`).
+- Level stats join `equipment.equipped_stats` (gathering skills) and `combat.build_player` (combat).
+- `nav.LevelUpScreen` opens after any click that raised a level (skills and the active pet): level, bits, stats with totals,
+  items, parts, mastery points, "New!" unlocks; Continue shows the page the click led to; Share posts it. Mastery points show.
+- Tests: `tests/test_levels.py`, `tests/test_levelup.py`. Tests skip rewards and the screen by default (`_quiet_levelups`);
+  mark `@pytest.mark.levelups` for the real thing.
+- Not done: smithing (a light skill with its own xp) has no level rewards yet.

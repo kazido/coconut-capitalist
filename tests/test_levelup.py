@@ -1,3 +1,5 @@
+import pytest
+
 from cococap.ui import levelup
 from cococap.user import User
 
@@ -12,7 +14,8 @@ def test_every_skill_with_an_icon_is_watched():
     assert set(levelup.SKILLS) == {"mining", "fishing", "foraging", "farming", "combat"}
 
 
-async def test_a_click_that_levels_you_up_sends_the_notification(db, monkeypatch):
+@pytest.mark.levelups
+async def test_a_click_that_levels_you_up_opens_the_level_up_screen_then_continue_shows_the_loot(db, monkeypatch):
     from cococap.services import foraging
     from tests.test_hub import all_text, chop, click, find_button, freeze_time, hub, with_axe
 
@@ -27,28 +30,37 @@ async def test_a_click_that_levels_you_up_sends_the_notification(db, monkeypatch
     await click(nav, inter, "Chop a tree")
     nav.screen.tree = foraging.Tree(1, 1, 1)
     await chop(nav, inter)
-    assert "level up!" in all_text(nav) and find_button(nav, "Share") is not None  # on the loot screen itself, no popup
-    assert inter.followup.send.await_count == 0
+    assert nav.screen.id == "levelup" and "level up!" in all_text(nav) and "bits" in all_text(nav)
+    assert find_button(nav, "Share") is not None and inter.followup.send.await_count == 0  # its own screen, no popup
+    await click(nav, inter, "Continue")
+    assert nav.screen.id == "result"  # the loot of the click that levelled you up
 
 
-async def test_jumping_several_levels_in_one_click_is_one_notice_old_to_new(db):
-    from unittest.mock import AsyncMock, MagicMock
+@pytest.mark.levelups
+async def test_jumping_several_levels_in_one_click_is_one_screen_old_to_new_and_pays_every_level_once(db):
+    from cococap.services import levels
 
     user = await User.get(1)
     seen = await levelup.snapshot(user)
+    start = user.purse
     await user.update_skill("mining", lambda s: setattr(s, "xp", User.level_to_xp(seen["mining"] + 5)))
-    inter = MagicMock(followup=MagicMock(send=AsyncMock()))
-    await levelup.check(inter, user, seen)
-    assert inter.followup.send.await_count == 1
-    new = (await levelup.snapshot(user))["mining"]
-    assert new > seen["mining"] + 1  # a real multi-level jump
-    assert f"{seen['mining']} -> {new}" in inter.followup.send.await_args.kwargs["embed"].description
-    assert inter.followup.send.await_args.kwargs["view"] is not None  # Share + Close
+    gained, pets_up, now = await levelup.rewards(user, seen)
+    assert [r.skill for r in gained] == ["mining"] and not pets_up
+    r = gained[0]
+    assert r.old == seen["mining"] and r.new == now["mining"] > r.old + 1
+    assert r.bits == sum(levels.level_bits(lv, 0) for lv in range(r.old + 1, r.new + 1))  # every level in the jump, in area 1
+    await user.refresh()
+    assert user.purse - start == r.bits
+    before = user.purse
+    again, _, _ = await levelup.rewards(user, seen)  # the same jump seen again (a double check) pays nothing more
+    await user.refresh()
+    assert again[0].bits == 0 and user.purse == before
+    text = "\n".join(await levelup.reward_lines(user, r))
+    assert f"{r.old} -> {r.new}" in text and "bits" in text
 
 
-async def test_the_active_pet_levelling_up_rides_in_the_same_notice(db):
-    from unittest.mock import AsyncMock, MagicMock
-
+@pytest.mark.levelups
+async def test_the_active_pet_levelling_up_rides_on_the_same_screen(db):
     from cococap.registry import get_registry
     from cococap.services import pets
 
@@ -65,10 +77,8 @@ async def test_the_active_pet_levelling_up_rides_in_the_same_notice(db):
     seen = await levelup.snapshot(user)
     assert seen["pet:drizzle"] == 1
     await user.update_pethouse(lambda h: setattr(h.pets["drizzle"], "xp", pets.level_xp(3, reg.pets["drizzle"].rarity, reg)))
-    inter = MagicMock(followup=MagicMock(send=AsyncMock()))
-    await levelup.check(inter, user, seen)
-    assert inter.followup.send.await_count == 1
-    assert "Drizzle" in inter.followup.send.await_args.kwargs["embed"].description and "1 -> 3" in inter.followup.send.await_args.kwargs["embed"].description
+    _, pet_lines, _ = await levelup.rewards(user, seen)
+    assert len(pet_lines) == 1 and "Drizzle" in pet_lines[0] and "1 -> 3" in pet_lines[0]
 
 
 async def test_the_pets_xp_bonus_sits_next_to_the_xp_in_the_totals_line(db):

@@ -131,6 +131,21 @@ def _open_world(request, monkeypatch):
     monkeypatch.setattr(market, "where_text", anywhere)  # the part shops open wherever you are
 
 
+@pytest.fixture(autouse=True)
+def _quiet_levelups(request, monkeypatch):
+    """A level-up pays rewards (bits, items, parts) and opens its own Level up! screen (docs/plans/levelup-rewards.md). Most tests are
+    about the click itself, not the level it happens to cross, so by default levels are tracked but nothing is paid or shown.
+    Mark a test ``levelups`` for the real thing."""
+    if request.node.get_closest_marker("levelups"):
+        return
+    from cococap.ui import levelup
+
+    async def nothing(user, seen):
+        return [], [], await levelup.snapshot(user)
+
+    monkeypatch.setattr(levelup, "rewards", nothing)
+
+
 def with_signature_drops(reg):
     """A copy of the registry whose tree species have two signature drops each (the shipped data has none, since the old species
     materials were removed). Lets the tests keep covering the mechanic: birch drops clay/sapphire, every other species coal/emerald."""

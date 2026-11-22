@@ -647,7 +647,11 @@ async def build_player(user: User, registry: Registry | None = None, uid: str = 
     skills = await loadout(user, reg) if cls else list(reg.combat.kits["default"])
     eff = equipment.effective_stats(instance, reg) if cls else None
     w = tool_effects.power_stats(kind, eff.power, reg) if cls else {}
-    t = eff.stats if eff else {}  # the weapon's trait stats (fractions)
+    t = dict(eff.stats) if eff else {}  # the weapon's trait stats (fractions)
+    from cococap.services import levels  # (combat levels add small stats too, weapon or not)
+
+    for stat, amount in levels.level_stats("combat", level, reg).items():
+        t[stat] = t.get(stat, 0.0) + amount
     violent_cap = reg.smithing.violent_cap if reg.smithing else 1.0
     return Unit(
         id=uid,
