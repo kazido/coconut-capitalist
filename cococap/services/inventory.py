@@ -38,8 +38,27 @@ def inventory_lines(items: dict[str, int], filter: str | None = None) -> list[st
     return [line for _, _, line in _stack_rows(items, filter)]
 
 
+# How a kind reads in a smithed tool's name when its id alone is not enough ("can" -> "Watering Can").
+KIND_NAMES = {"can": "Watering Can"}
+
+
+def kind_name(kind: str) -> str:
+    return KIND_NAMES.get(kind, kind.replace("_", " ").title())
+
+
+def tier_name(instance: ItemInstance, kind: str) -> str | None:
+    """A smithed tool is named by its parts' tiers in slot order, e.g. "8/8/8 Pickaxe" or "5/7 Wand", so the name says what it is
+    (the template's "Starter Sword" name would stay on a maxed weapon). None for the game's free starters (no smith) and old tools
+    without parts: those keep the template name."""
+    if not instance.parts or instance.smith_id is None:
+        return None
+    order = [s for s in smithing.slots_for(kind) if s in instance.parts] or list(instance.parts)
+    tiers = "/".join(str(int(instance.parts[s].get("tier", 1))) for s in order)
+    return f"{tiers} {kind_name(kind)}"
+
+
 def instance_label(instance: ItemInstance) -> str:
-    """e.g. "Starter Axe [Soloist]". (You own one tool of each kind, so there is nothing to tell apart by number.)"""
+    """e.g. "3/3/1 Pickaxe [Soloist]" for a smithed tool, or the template name for anything else."""
     reg = get_registry()
     template = reg.item(instance.template_id)
     enchants = ", ".join(
@@ -47,7 +66,8 @@ def instance_label(instance: ItemInstance) -> str:
         + (f" {lvl}" if lvl > 1 else "")
         for e, lvl in sorted(instance.enchants.items())
     )
-    return template.name + (f" [{enchants}]" if enchants else "")
+    name = (tier_name(instance, template.tool.kind) if template.tool else None) or template.name
+    return name + (f" [{enchants}]" if enchants else "")
 
 
 def instance_lines(instances: list[ItemInstance], equipped_ids: set[int], filter: str | None = None) -> list[str]:

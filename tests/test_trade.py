@@ -209,10 +209,7 @@ class Member:
         self.id, self.bot = id, bot
 
 
-async def test_the_trade_page_is_reachable_from_inventory_and_more(db):
-    nav, inter = await hub("inventory")
-    await find_button(nav, "Trade").callback(inter)
-    assert nav.screen.id == "trade"
+async def test_the_trade_page_is_reachable_from_more(db):
     nav, inter = await hub("more")  # Trade lives on the More page (the Home page has no room for it)
     sections = [c for c in nav.walk_children() if isinstance(c, ui.Section) and "Trade" in " ".join(getattr(t, "content", "") for t in c.children)]
     await sections[0].accessory.callback(inter)

@@ -1972,7 +1972,7 @@ async def test_home_has_no_level_no_progress_button_and_no_picture(db):
     assert "tester" in text and "Check-in" in text  # your name, rank, balances and check-in are still there
 
 
-async def test_the_map_shows_only_the_skills_this_area_has_each_with_its_level(db):
+async def test_the_map_shows_only_the_skills_this_area_has(db):
     reg = get_registry()
     user = await User.get(1)
     for index, area in enumerate(reg.areas.areas):
@@ -1980,8 +1980,8 @@ async def test_the_map_shows_only_the_skills_this_area_has_each_with_its_level(d
         nav, _ = await hub("map")
         text = all_text(nav)
         for skill in ("mining", "fishing", "foraging", "farming", "combat"):
-            assert (f"{skill.title()}  ·  Lv" in text) == (skill in area.skills), (area.id, skill)
-        assert "Smithing" in text  # the forge (open in the test world) is on every area's map
+            assert ("### " in text and skill.title() in text) == (skill in area.skills), (area.id, skill)
+        assert "Smithing" not in text  # the forge lives on the Inventory page
 
 
 async def test_a_scarab_can_turn_up_after_any_mine_and_never_says_level_six(db, monkeypatch):

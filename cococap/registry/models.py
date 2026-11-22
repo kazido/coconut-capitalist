@@ -1960,6 +1960,10 @@ class SmithingRules(_Data):
             raise ValueError("weapon_part_types must be exactly core, binding")
         if any(lo < 0 or hi < lo for lo, hi in self.part_rolled):
             raise ValueError("part_rolled must be [min, max] pairs with 0 <= min <= max")
+        # A fresh part never rolls fewer traits than it can give the tool (owner: a T8 part keeps 4, so it always comes with 4).
+        for tier, (kept, (lo, _hi), fresh) in enumerate(zip(self.part_kept, self.part_rolled, self.fresh_traits, strict=True), 1):
+            if lo < kept or fresh < kept:
+                raise ValueError(f"tier {tier} parts must roll at least part_kept ({kept}) traits (part_rolled min and fresh_traits)")
         weapon_ids = [t.id for t in self.weapon_trait_pool]
         if len(set(ids_ := [t.id for t in self.trait_pool] + weapon_ids)) != len(ids_):
             raise ValueError("trait ids must be unique across tool and weapon traits")

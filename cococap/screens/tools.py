@@ -2,7 +2,7 @@ from datetime import timezone
 
 import discord
 
-from cococap import emojis
+from cococap import art_runtime, emojis
 from cococap.constants import STARTER_TOOLS, WEAPON_KINDS
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
@@ -11,7 +11,7 @@ from cococap.services.equipment import TOOL_FOR_SKILL, effective_stats, skill_fo
 from cococap.services import accessories, equipment, shop, smithing, tool_effects
 from cococap.services.inventory import instance_label
 from cococap.ui import Page, Screen
-from cococap.ui.components import button, row, select, sep, text
+from cococap.ui.components import button, gallery, row, select, sep, text
 from cococap.screens.enchant import EnchantPane
 from cococap.ui.tabs import TabsScreen
 
@@ -94,6 +94,7 @@ class ToolsPane(Screen):
         by_skill = {skill: await self._mine(skill) for skill in TOOL_FOR_SKILL}
         have = [skill for skill, tools in by_skill.items() if tools]
         body = [*self.note_block()]
+        files: list[tuple[str, bytes]] = []
         if not have:
             body.append(text("You have no tools yet. Claim your free starter tools below."))
         else:
@@ -107,6 +108,9 @@ class ToolsPane(Screen):
             body.append(row(select("Switch skill...", [
                 discord.SelectOption(label=skill.title(), value=skill, default=skill == self.skill, emoji=emojis.skill(skill) or None)
                 for skill in have], self._pick_skill)))
+            if (png := self._picture(inst)) is not None:
+                files.append(("tool.png", png))
+                body.append(gallery("attachment://tool.png"))
             body += await self._detail(inst, inst.id in equipped, self.idx + 1, len(tools))
             controls = []
             if len(tools) > 1:
@@ -121,11 +125,21 @@ class ToolsPane(Screen):
         if await self._unclaimed():
             body += [sep(), row(button("Claim free starter tools", emoji=emojis.icon("gift", "🎁"), style=discord.ButtonStyle.success, on_click=self._claim))]
         body += [sep(), row(button("Inventory", emoji=emojis.icon("bag", "🎒"), on_click=self._inventory))]
-        return Page("Tools", body, accent=0xB8860B)
+        return Page("Tools", body, accent=0xB8860B, files=files)
+
+    @staticmethod
+    def _picture(inst) -> bytes | None:
+        """The big picture of a smithed tool: its pixel art with each part in its own tier's colour (cococap/art_runtime.py,
+        cached on disk). None for tools without parts and for kinds with no layered art yet (weapons)."""
+        kind = get_registry().item(inst.template_id).tool.kind
+        if not inst.parts or not art_runtime.has_kind(kind):
+            return None
+        tiers = [int((inst.parts.get(slot) or {}).get("tier", 1)) for slot in smithing.PART_TYPES]
+        return art_runtime.render_tool(kind, *tiers, scale=12)
 
     async def _detail(self, inst, equipped: bool, n: int, total: int) -> list:
         """Everything about one tool: its numbers, when and by whom it was smithed, each part with its tier and the trait picked from it,
-        its enchants and (for skills that have them) accessories. The big Pillow picture comes with the cosmetics step."""
+        its enchants and (for skills that have them) accessories. The big picture above it is drawn in build (_picture)."""
         reg = get_registry()
         item = reg.item(inst.template_id)
         tool = item.tool

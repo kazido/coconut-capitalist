@@ -167,3 +167,17 @@ async def test_empty_parts_tab_says_only_others_tools_can_be_salvaged(db):
     nav, _ = await hub("smithing", tab="parts")
     assert "Only tools smithed by someone else" in all_text(nav)
     assert "Salvage" not in [b.label for b in buttons(nav)]
+
+
+async def test_the_tools_page_shows_a_big_picture_of_a_smithed_tool(db, monkeypatch):
+    """Each part is drawn in its own tier's colour (art_runtime); a weapon has no layered art yet, so it shows no picture."""
+    from cococap import art_runtime
+
+    drawn = []
+    real = art_runtime.render_tool
+    monkeypatch.setattr(art_runtime, "render_tool", lambda kind, *t, **kw: drawn.append((kind, t)) or real(kind, *t, scale=2, cache_dir=None))
+    user = await User.get(1)
+    await smithing.grant_tool(user, "pickaxe", 4)
+    nav, _ = await hub("tools")
+    assert drawn == [("pickaxe", (4, 4, 4))]
+    assert any(name == "tool.png" and data.startswith(b"\x89PNG") for name, data in nav._files)

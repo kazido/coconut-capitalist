@@ -118,6 +118,29 @@ async def test_a_bow_is_smithed_from_a_core_and_a_binding():
     assert not [i for i in await user.instances() if i.template_id.startswith("part_")]  # both parts used up
 
 
+async def test_a_smithed_tool_is_named_by_its_part_tiers():
+    """Owner: a maxed weapon must not read "Starter Sword". A player's tool is "2/3/1 Pickaxe", a weapon "2/5 Bow"; the game's free
+    starters (no smith) keep their template names."""
+    from cococap.services.inventory import instance_label
+
+    user = await player(level=10)
+    tool = await smith_with(user, await three_parts(user, tiers=(2, 3, 1)))
+    assert instance_label(tool) == "2/3/1 Pickaxe"
+    core, binding = await give_part(user, "core", 2), await give_part(user, "binding", 5)
+    bow = await smithing.smith_weapon(user, "bow", core.id, binding.id, {}, random.Random(0), registry=REG)
+    assert instance_label(bow) == "2/5 Bow"
+    starter = await user.give_instance("tool_pickaxe_rookie", parts={s: {"tier": 1, "trait": None} for s in PARTS})
+    assert instance_label(starter) == REG.item("tool_pickaxe_rookie").name  # game-made: no smith, keeps its name
+
+
+def test_a_part_always_rolls_at_least_the_traits_it_can_keep():
+    """Owner: a T8 part keeps 4 traits, so it always comes with 4, whether dropped, bought or granted."""
+    for tier in range(1, PART_TIERS + 1):
+        kept = RULES.kept_count(tier)
+        assert RULES.rolled_range(tier)[0] >= kept and RULES.fresh_trait_count(tier) >= kept
+    assert RULES.rolled_range(PART_TIERS) == (4, 4) and RULES.fresh_trait_count(PART_TIERS) == 4 == RULES.kept_count(PART_TIERS)
+
+
 async def test_weapons_and_tools_do_not_share_parts():
     user = await player(level=10)
     ids = await three_parts(user)

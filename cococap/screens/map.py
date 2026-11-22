@@ -1,17 +1,18 @@
+import re
+
 import discord
 
 from cococap import emojis, map_runtime
 from cococap.registry import get_registry
-from cococap.services import areas, market, smithing
+from cococap.services import areas, market
 from cococap.services.stats import SKILL_PAGE_ICONS
 from cococap.screens.shop import BlackMarketPane, MerchantPane
 from cococap.ui import Page, Screen
 from cococap.ui.dialogue import DialogueScreen, talk
-from cococap.ui.components import button, gallery, row, section, select, sep, text
-from cococap.user import User
+from cococap.ui.components import button, gallery, row, section, section_art, select, sep, text
 
 # skill -> the screen that plays it
-SKILL_SCREENS = {"fishing": "fish", "combat": "combat", "mining": "mining", "smithing": "smithing", "farming": "farm", "foraging": "forage"}
+SKILL_SCREENS = {"fishing": "fish", "combat": "combat", "mining": "mining", "farming": "farm", "foraging": "forage"}
 
 
 class MapScreen(Screen):
@@ -30,38 +31,38 @@ class MapScreen(Screen):
         st = await areas.state(self.user, reg)
         here = reg.areas.areas[st.current]
         built = reg.areas.ship_tiers[st.tier - 1] if st.tier else None
-        lines = [f"### {here.emoji} {here.name}", f"-# {here.description}",
-                 f"Ship: {built.emoji + ' ' + built.name if built else 'none yet'}"]
+        lines = [f"### {here.emoji} {here.name}", f"-# {here.description}"]
         body = [*self.note_block(), gallery("attachment://map.png"), text("\n".join(lines)), sep()]
         body += await self._skill_rows(st.current)
+        body.append(sep())
+        ship_name = f"{built.emoji} {built.name}" if built else "none yet"
+        ship_art = emojis.image_url("ship", re.sub(r"[^a-z0-9]+", "_", built.name.lower()).strip("_")) if built else None
+        body.append(section_art(f"### {emojis.icon('ship', '🚢')} Ship\n{ship_name}", ship_art,
+                                fallback=button("Open", on_click=self._opener("ship"))))
+        if ship_art:  # (a picture takes the accessory slot, so the button goes under it)
+            body.append(row(button("Open Ship", emoji=emojis.icon("ship", "🚢"), on_click=self._opener("ship"))))
         if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
             body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
         if here.shop and await areas.is_open(self.user, "shop", reg):  # (hidden until the shop opens: the level-up/arrival says when)
             said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line else ""
-            body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant{said}\n-# Buys anything; {self._bonus_text(here)}",
-                                accessory=button("Open", on_click=self._opener("shop"))))
+            body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant{said}", accessory=button("Open", on_click=self._opener("shop"))))
         body += await self._part_shop_rows()
-        body.append(sep())
-        body.append(section(f"### {emojis.icon('ship', '🚢')} Ship\n-# Upgrade, craft fuel, overdrive. Each ship level: sail farther, +1% xp in every skill.",
-                            accessory=button("Open", on_click=self._opener("ship"))))
         if options := self._sail_options(st, reg):
             body.append(row(select("Sail to...", options, self._sail)))
         return Page("Map", body, accent=0x2E86C1, files=[("map.png", map_runtime.render_map(st.current, st.highest))])
 
     async def _skill_rows(self, area_index: int) -> list:
-        """One row per OPEN skill this area has: its level, spots and Open. A skill that is still shut is hidden (owner): the
+        """One row per OPEN skill this area has, with an Open button. A skill that is still shut is hidden (owner): the
         level-up or arrival that opens it says so."""
         reg = get_registry()
         here = reg.areas.areas[area_index]
-        names = [s for s in SKILL_SCREENS if s in here.skills or s == "smithing"]  # (smithing is the forge: every area once it opens)
+        names = [s for s in SKILL_SCREENS if s in here.skills]
         out = []
         for name in names:
             if not await areas.is_open(self.user, name, reg):
                 continue
-            xp = await smithing.smithing_xp(self.user) if name == "smithing" else (await self.user.skill(name)).xp
             icon = emojis.skill(name, SKILL_PAGE_ICONS[name])
-            line = f"### {icon} {name.title()}  ·  Lv {User.xp_to_level(xp)}\n-# {self._spot_text(name, area_index)}"
-            out.append(section(line, accessory=button("Open", style=discord.ButtonStyle.primary,
+            out.append(section(f"### {icon} {name.title()}", accessory=button("Open", style=discord.ButtonStyle.primary,
                                                       on_click=self._opener(SKILL_SCREENS[name]))))
         return out
 
@@ -76,24 +77,11 @@ class MapScreen(Screen):
             name = market.config(shop, reg).name
             if await market.is_here(self.user, shop, reg):
                 said = market.config(shop, reg).line
-                out.append(section(f"### {icon} {name}" + (f"\n*\"{said}\"*" if said else "") + "\n-# Smithing parts with set traits; restocks on a timer.",
+                out.append(section(f"### {icon} {name}" + (f"\n*\"{said}\"*" if said else ""),
                                    accessory=button("Open", on_click=self._greeter(shop))))
             elif shop == "merchant":
                 out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
         return out
-
-    @staticmethod
-    def _spot_text(skill: str, area_index: int) -> str:
-        if skill == "smithing":
-            return "The forge: smith parts into tools. *\"Bring me three parts and I'll bring you a tool.\"*"
-        spots = areas.spots_at(area_index, skill)
-        return ", ".join(f"{loc.emoji} {loc.name} (Lv {loc.min_level})" for loc in spots)[:200]
-
-    @staticmethod
-    def _bonus_text(area) -> str:
-        if not area.sell_bonus:
-            return "no special prices here."
-        return "pays more for " + ", ".join(f"{cat} (x{mult:g})" for cat, mult in area.sell_bonus.items()) + "."
 
     @staticmethod
     def _sail_options(st, reg) -> list[discord.SelectOption]:
