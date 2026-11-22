@@ -40,9 +40,21 @@ def test_every_location_is_numbered_in_unlock_order():
 def test_each_location_sits_in_its_area_and_opens_at_its_scheduled_level(skill):
     for index, loc in enumerate(REG.locations[skill]):
         assert loc.skill == skill
-        assert loc.area == RULES.areas[(loc.n - 1) // LOCATIONS_PER_AREA].id
-        assert loc.min_level == RULES.location_levels[loc.n - 1]
+        hosts = RULES.host_areas(skill)
+        assert loc.fixed == (loc.n <= LOCATIONS_PER_AREA * len(hosts))
+        if loc.fixed:  # spots go in order to the host areas, two each
+            assert loc.area == RULES.areas[hosts[(loc.n - 1) // LOCATIONS_PER_AREA]].id
+        else:  # the rotating pool shows in its themed area and keeps the ladder level of its n
+            assert loc.area == RULES.areas[(loc.n - 1) // LOCATIONS_PER_AREA].id
+            assert loc.min_level == RULES.location_levels[loc.n - 1]
         assert loc.n == index + 1
+
+
+@pytest.mark.parametrize("skill", SKILLS)
+def test_a_skills_fixed_spots_climb_the_whole_ladder_from_level_1(skill):
+    # so a skill that opens late (mining in Rust Belt) still starts at level 1, and its last fixed spot is the top of the ladder
+    levels = [loc.min_level for loc in REG.locations[skill] if loc.fixed]
+    assert levels[0] == 1 and levels[-1] == RULES.location_levels[-1] and levels == sorted(set(levels))
 
 
 def test_fishing_starts_with_the_ids_saved_in_player_state():
@@ -64,43 +76,61 @@ def test_an_unknown_location_id_raises_area_error():
         areas.location("mining", REG.locations["fishing"][0].id)  # a fishing id is not a mining one
 
 
-# ---- what the player can use -------------------------------------------------------------------------------------------------------------
-async def test_a_new_player_can_use_only_the_first_location(db):
+# ---- what the player can use (the real map rules) ---------------------------------------------------------------------------------------
+async def go_to(user, index):
+    await community.update(f"ship:{user.id}", {}, lambda d: d.update(tier=len(RULES.ship_tiers), current=index, highest=max(index, d.get("highest", 0))))
+
+
+def quiet_day(skill):
+    """A day whose rotating spot is NOT of `skill`, so only fixed spots show."""
+    return next(d for d in range(1000) if areas.rotating_location(REG, d).skill != skill)
+
+
+@pytest.mark.world
+async def test_a_new_player_can_only_fish_and_only_at_the_first_spot(db):
     user = await User.get(1)
     for skill in SKILLS:
-        opened = await areas.open_location_list(user, skill)
-        assert [loc.id for loc in opened] == [REG.locations[skill][0].id]
+        opened = await areas.open_location_list(user, skill, day=quiet_day(skill))
+        first_fixed = next(loc for loc in REG.locations[skill] if loc.fixed)
+        assert [loc.id for loc in opened] == ([first_fixed.id] if skill == "fishing" else [])
+    assert "Mining opens when you reach Rust Belt" in await areas.next_location_hint(user, "mining")
 
 
-async def test_high_skill_xp_is_still_capped_by_the_first_area(db):
+@pytest.mark.world
+async def test_a_skill_only_has_spots_in_the_areas_that_host_it(db):
     user = await User.get(1)
     await level_all(user, 50)
+    await go_to(user, len(RULES.areas) - 1)  # reached everywhere, so every skill is open
     for skill in SKILLS:
-        opened = await areas.open_location_list(user, skill)
-        assert len(opened) == LOCATIONS_PER_AREA
-        assert [loc.id for loc in opened] == [loc.id for loc in REG.locations[skill][:LOCATIONS_PER_AREA]]
+        day = quiet_day(skill)
+        for index, area in enumerate(RULES.areas):
+            await go_to(user, index)
+            ids = [loc.id for loc in await areas.open_location_list(user, skill, day=day)]
+            assert ids == [loc.id for loc in REG.locations[skill] if loc.fixed and loc.area == area.id], (skill, area.id)
+            if not ids:
+                assert f"No {skill} here" in await areas.next_location_hint(user, skill, day=day)
 
 
-async def test_the_list_is_always_as_long_as_open_locations(db):
+@pytest.mark.world
+async def test_the_rotating_spot_opens_at_its_own_area_on_its_day(db):
     user = await User.get(1)
-    for level in (1, 8, 50):
-        await level_all(user, level)
-        for skill in SKILLS:
-            assert len(await areas.open_location_list(user, skill)) == await areas.open_locations(user, skill)
-    await community.update(f"ship:{user.id}", {}, lambda d: d.update(
-        tier=len(RULES.ship_tiers), current=len(RULES.areas) - 1, highest=len(RULES.areas) - 1))
-    for skill in SKILLS:
-        opened = await areas.open_location_list(user, skill)
-        assert len(opened) == await areas.open_locations(user, skill) == len(REG.locations[skill])
-
-
-async def test_at_the_last_area_and_max_level_every_location_is_listed(db):
-    user = await User.get(1)
-    await community.update(f"ship:{user.id}", {}, lambda d: d.update(
-        tier=len(RULES.ship_tiers), current=len(RULES.areas) - 1, highest=len(RULES.areas) - 1))
     await level_all(user, 50)
-    for skill in SKILLS:
-        assert [loc.id for loc in await areas.open_location_list(user, skill)] == [loc.id for loc in REG.locations[skill]]
+    await go_to(user, len(RULES.areas) - 1)
+    bonus = areas.rotating_location(REG, 3)
+    assert not bonus.fixed
+    await go_to(user, RULES.area_index(bonus.area))
+    assert bonus.id in [loc.id for loc in await areas.open_location_list(user, bonus.skill, day=3)]
+    other = next(d for d in range(1000) if areas.rotating_location(REG, d).id != bonus.id)
+    assert bonus.id not in [loc.id for loc in await areas.open_location_list(user, bonus.skill, day=other)]
+
+
+@pytest.mark.world
+async def test_the_second_skill_of_an_area_waits_on_a_level_in_the_first(db):
+    user = await User.get(1)
+    gate = RULES.gate("combat")
+    assert await areas.gate_problem(user, "combat") == f"Combat opens when you {gate.skill} level {gate.level}."
+    await user.update_skill(gate.skill, lambda s: setattr(s, "xp", User.level_to_xp(gate.level + 1)))
+    assert await areas.is_open(user, "combat")
 
 
 # ---- registry validation -----------------------------------------------------------------------------------------------------------------

@@ -235,11 +235,12 @@ async def sync(user: User, now: float | None = None, registry: Registry | None =
 
 
 async def locked_seeds(user: User, registry: Registry | None = None) -> dict[str, str]:
-    """Seeds the shop will not sell you yet, as {seed id: the field that opens it}. Fields open by farming level and the farthest area reached."""
+    """Seeds you may not buy yet, as {seed id: the field that opens it}: a field's seed needs farming open and the field's level.
+    (Which area sells it is the area shop's rule.)"""
     reg = registry or get_registry()
-    opened = await areas.reached_locations(user, "farming", reg)
     fields = reg.locations["farming"]
-    return {seed: fields[n].name for n, seed in enumerate(reg.farming.field_seeds) if n >= opened}
+    level = await areas.skill_level(user, "farming") if await areas.is_open(user, "farming", reg) else 0
+    return {seed: fields[n].name for n, seed in enumerate(reg.farming.field_seeds) if fields[n].min_level > level}
 
 
 def seed_zone(seed_id: str, rules) -> int:
@@ -258,18 +259,21 @@ def zone_materials(zone: int, registry: Registry) -> list:
     return [registry.item(i) for i in tables[min(max(zone, 1), len(tables)) - 1]]
 
 
-async def open_zones(user: User, registry: Registry | None = None) -> int:
-    """How many farm zones you can work right now (always at least the first): zone N is field N, opened by farming level and area."""
-    return max(1, await areas.open_locations(user, "farming", registry))
+async def open_zones(user: User, registry: Registry | None = None) -> list[int]:
+    """The farm zones you can work right now (zone N is field N): the fields in the area you are in that your level opens.
+    Empty in an area with no farming."""
+    return [loc.n for loc in await areas.open_location_list(user, "farming", registry)]
 
 
 async def current_zone(user: User, registry: Registry | None = None) -> int:
-    """The zone you are working, never past the ones that are open."""
-    return min((await user.skill("farming")).zone, await open_zones(user, registry))
+    """The zone you are working: your chosen one if it is open here, else the best one open here. 0 = no farming here."""
+    zones = await open_zones(user, registry)
+    chosen = (await user.skill("farming")).zone
+    return chosen if chosen in zones else max(zones, default=0)
 
 
 async def set_zone(user: User, zone: int, registry: Registry | None = None) -> None:
-    if not 1 <= zone <= await open_zones(user, registry):
+    if zone not in await open_zones(user, registry):
         raise FarmingError("That zone isn't open to you yet.")
     await user.update_skill("farming", lambda m: setattr(m, "zone", zone))
 
@@ -380,6 +384,8 @@ async def plant(
     if not 1 <= number <= PLOTS:
         raise FarmingError("There is no such plot.")
     zone = await current_zone(user, reg)
+    if zone == 0:
+        raise FarmingError((await areas.next_location_hint(user, "farming", reg)) or "There is no farming here.")
     if seed_zone(seed_id, reg.farming) > zone:
         raise FarmingError(f"{seed.name} grows in zone {seed_zone(seed_id, reg.farming)} and up: you are working zone {zone}.")
     try:

@@ -183,9 +183,9 @@ async def test_a_bee_gives_free_extra_harvests_and_more_often_with_strength(db):
 async def test_a_bee_always_giving_an_extra_harvest_doubles_the_crop(db, monkeypatch):
     from cococap.services import farming
 
-    monkeypatch.setattr(farming.pets, "bonuses", lambda user, reg=None: _constant({"extra_harvest": 1.0}))
-    twice = await _harvests(await User.get(1), 50, 3)
-    monkeypatch.undo()
+    with monkeypatch.context() as patch:  # (a context, so undoing it leaves the test world's other patches alone)
+        patch.setattr(farming.pets, "bonuses", lambda user, reg=None: _constant({"extra_harvest": 1.0}))
+        twice = await _harvests(await User.get(1), 50, 3)
     assert twice > await _harvests(await User.get(2), 50, 3) * 1.6
 
 

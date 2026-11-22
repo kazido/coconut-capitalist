@@ -1145,10 +1145,17 @@ async def test_settling_a_community_tree_pays_its_species_drops(db):
     assert paid.drops  # (its signature items come from the tree's own species: see the shares test above for the rates)
 
 
-async def test_a_high_level_in_the_first_area_only_offers_its_first_forests(db, monkeypatch):
+@pytest.mark.world
+async def test_a_high_level_only_offers_the_forests_of_the_area_you_are_in(db, monkeypatch):
     freeze_time(monkeypatch)
+    from cococap.services import areas, community
+
+    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
     user = await with_axe()
     await user.add_xp("foraging", User.level_to_xp(REG.areas.location_levels[-1]) + 1)  # every forest's level is met
-    nav, _ = await hub("forage")  # ...but the player has not left the first area
+    first = REG.areas.host_areas("foraging")[0]  # the area where foraging opens
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(tier=first, current=first, highest=first))
+    nav, _ = await hub("forage")
     menu = select_named(nav, "Where to chop")
-    assert [o.value for o in menu.options] == [str(n) for n in range(1, LOCATIONS_PER_AREA + 1)]
+    here = REG.areas.areas[first].id
+    assert [o.value for o in menu.options] == [str(loc.n) for loc in REG.locations["foraging"] if loc.fixed and loc.area == here]

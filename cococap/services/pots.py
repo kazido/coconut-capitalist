@@ -82,8 +82,11 @@ async def craft(user: User, now: float | None = None, registry: Registry | None 
     if len(pots) >= slots_for(level, rules):
         nxt = next((n for n in rules.pots.slot_levels if n > level), None)
         raise PotError("You have all the pots you can look after" + (f" until fishing level {nxt}." if nxt else "."))
+    here = await areas.open_location_list(user, "fishing", reg)
+    if not here:  # (checked before paying: a pot needs a water here)
+        raise PotError((await areas.next_location_hint(user, "fishing", reg)) or "There is no fishing here.")
     await _pay(user, rules.pots.craft_bits, rules.pots.craft_items, reg)
-    water = (await areas.open_location_list(user, "fishing", reg))[-1].id  # the newest water you can fish
+    water = here[-1].id  # the best water you can fish here
     pot = Pot(level=1, water=water)
 
     def add(skill) -> None:

@@ -3,7 +3,7 @@ import discord
 from cococap import emojis
 from cococap.errors import CustomError
 from cococap.registry import get_registry
-from cococap.services import farming, market, shop, smithing
+from cococap.services import areas, farming, market, shop, smithing
 from cococap.ui import Page, Screen, PromptModal
 from cococap.ui.components import bits, button, row, section_art, select, sep, text
 from cococap.ui.tabs import TabsScreen
@@ -49,7 +49,8 @@ class ShopPane(Screen):
         reg = get_registry()
         if self.mode == "buy":
             locked = await farming.locked_seeds(self.user, reg)
-            items = sorted((i for i in reg.shop_items() if i.id not in locked), key=lambda i: (i.skill or "", i.price, i.name))
+            items = [i for i in reg.shop_items() if i.id not in locked and await areas.merchant_sells(self.user, i.id, reg)]
+            items = sorted(items, key=lambda i: (i.skill or "", i.price, i.name))
             return [(i, None) for i in items]
         owned = await self.user.items()
         sellable = [(reg.find_item(k), q) for k, q in owned.items()]

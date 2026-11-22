@@ -1633,8 +1633,8 @@ class Area(_Data):
     description: str
     fuel: dict[str, int] = Field(default_factory=dict)  # item -> quantity burned on the first trip here
     overdrive: Overdrive | None = None  # the boost burning this fuel gives anywhere (needs `fuel`)
-    # Map-first world (docs/plans/map-world.md). A skill only exists at the areas that list it in `skills`: there it holds the
-    # area's own 2 themed locations. Locations of areas that do NOT list the skill form that skill's rotating pool.
+    # Map-first world (docs/plans/map-world.md). A skill only exists at the areas that list it in `skills`: they get the skill's
+    # locations in order, 2 each (1st host: locations 1-2, ...). The locations left over form that skill's rotating pool.
     skills: list[str] = Field(default_factory=list)
     arrival_text: str = ""  # the story beat shown the first time you reach this area
     shop: list[str] = Field(default_factory=list)  # items this area's merchant sells (at the item's own `price`)
@@ -1697,6 +1697,7 @@ class AreaRules(_Data):
     overdrive_minutes: int = Field(default=60, ge=1)  # one burned fuel adds this long
     overdrive_max_minutes: int = Field(default=180, ge=1)  # the timer never goes past this
     gates: list[Gate] = Field(default_factory=list)
+    ship_xp_per_tier: float = Field(default=0.01, ge=0)  # every ship tier adds this much xp to every skill (0.01 = +1%)
 
     def area_index(self, area_id: str) -> int:
         return next(i for i, a in enumerate(self.areas) if a.id == area_id)
@@ -1758,16 +1759,16 @@ class AreaRules(_Data):
 
 
 class Location(_Data):
-    """One named location of a skill (configs/locations.toml). `n` is its 1-based unlock order; `area` and `min_level` are derived
-    from it (area = the n-th pair of locations, min_level = AreaRules.location_levels[n - 1]), so they are not written in the TOML."""
+    """One named location of a skill (configs/locations.toml). `n` is its 1-based order; `area`, `fixed` and `min_level` are derived
+    (area = the n-th pair of locations; see the loader's `_build_locations`), so they are not written in the TOML."""
 
     skill: str
     n: int = Field(ge=1)
     id: str
     name: str
     emoji_raw: str = Field(alias="emoji")
-    area: str  # the area it is themed for (the n-th pair of locations)
-    min_level: int = Field(ge=1)
+    area: str  # fixed spot: the host area it sits in; rotating spot: the area it shows in on its day
+    min_level: int = Field(ge=1)  # fixed spots: the ladder spread over the skill's fixed spots; rotating: the ladder level of n
     fixed: bool = True  # False: its area has no spots of this skill, so it is in the skill's rotating pool
 
     @property

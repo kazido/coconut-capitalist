@@ -1569,12 +1569,18 @@ async def test_heavy_trees_are_slower_for_a_lone_chopper_and_soloist_fixes_it(db
     assert "Heavy tree" not in all_text(nav)
 
 
+@pytest.mark.world
 async def test_you_can_pick_a_zone_you_have_unlocked(db, monkeypatch):
     freeze_time(monkeypatch)
+    from cococap.services import areas, community
+
+    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
     user = await with_axe()
+    first = get_registry().areas.host_areas("foraging")[0]  # stand where foraging opens
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(tier=first, current=first, highest=first))
     nav, _ = await hub("forage")
     assert not [s for s in selects(nav) if s.placeholder.startswith("Where to chop")]  # only one forest so far
-    # every forest's level is met, but the player is still in the first area: the area caps the list at its first forests
+    # every forest's level is met, but this area only holds foraging's first two forests
     await user.add_xp("foraging", User.level_to_xp(get_registry().areas.location_levels[-1]) + 1)
     nav, inter = await hub("forage")
     menu = select_named(nav, "Where to chop")

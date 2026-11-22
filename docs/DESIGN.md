@@ -181,11 +181,16 @@ zone has its own table value, so `byproduct_rolls` is sized per zone to keep a T
 ## Areas and locations (v3)
 
 Every skill has an ordered list of **named locations**, 14 per skill (`configs/locations.toml`, keyed `[skill.id]`: forests, mines, waters,
-fields). Two locations make an **area** (`configs/areas.toml`; the ship travels between areas, see `docs/plans/areas-and-ship.md`), and the
-location levels are one shared schedule (`location_levels`: 1, 3, 8, 15, 19, 23, 27, 31, 35, 39, 42, 45, 48, 50). A location is open when your
-skill level AND your area reach it (`services/areas.py`: `open_location_list`, `location`, `next_location_hint`). Stars use the location
-number as progress (`services/stars.py`). Built so far: foraging (forests) and fishing (waters). Not yet: mining locations, farming fields
-(4 new crops planned), the ship screen.
+fields). The ship travels between 7 **areas** (`configs/areas.toml`). **Map world** (`docs/plans/map-world.md`):
+- **Gates** (`[[gate]]`): each skill and site opens when you have reached an area, sometimes also at a level in another skill (fishing in
+  Slime Hill, combat there at fishing 5; shop in Twilight Desert; mining, then smithing at mining 5, in Rust Belt; farming in Cadrega City;
+  foraging in Aerial Glades). `services/areas.py`: `gate_problem`, `is_open`, `require`. Once open, it stays open (it uses the farthest area reached).
+- **Spots**: a skill only exists in the areas that list it (`[area].skills`). Its locations go to those areas IN ORDER, two each, and you use
+  the spots of the area you are IN (`open_location_list`). Their levels spread the shared ladder (`location_levels`: 1, 3, 8, ... 50) from
+  1 to 50 over the skill's fixed spots. Leftover locations are the **rotating pool**: one of them, the same for everyone, opens each UTC day
+  in its themed area (`rotating_location`).
+- **Ship**: every tier adds `ship.xp_per_tier` (+1%) xp to every skill (`ship_xp_bonus`, in `party.xp_multiplier`).
+Stars use the location number as progress (`services/stars.py`).
 
 ## Foraging
 
@@ -867,6 +872,9 @@ so the choice is also a choice of what you go out and collect.
 
 ## Shop selling, accomplishments, shipments (latest)
 
+- **Map world** (`docs/plans/map-world.md`): no global shop. Buying needs the `shop` gate and the merchant of the area you are IN
+  (`[area].shop`, `areas.merchant_sells`); selling works anywhere once the shop is open, and an area pays more for the categories in its
+  `sell_bonus` (`shop.sell_price`).
 - **Selling is one item at a time, in the Shop** (Sell mode: pick an item, then Sell 1x, Sell 10x or Sell custom; custom is prefilled with what you own and clamped to it). The per-skill Sell all button and its page were removed, and so was the Fish page's Sell fish: no skill page has a sell button, and the Inventory has Inspect (pick an item for its thumbnail, stats and, for parts, traits) instead of Sell (the Farmer's Market is its own market page).
 - **Bits come mainly from selling.** Daily interest and some accomplishments still pay bits, but big accomplishments (quests, books, community goals, bosses) now pay much more *xp*. The double-tree jackpot pays foraging xp (`double_xp`) instead of a million bits.
 - **Shipments** (`configs/shipments.toml`, `services/shipments.py`): tasks you fill with materials from several skills, then ship for bits (1.3x their sell value) and xp in the skills involved. Each player has 3 crates: two themed on a skill (a few of its materials plus others) and one mixed. Shipping replaces the crate in the same slot. A weekly *community* shipment is filled by everyone; once full, everyone who gave at least 2% of it claims 1.5x what they gave plus xp. State lives in the community store (`shipments:{uid}`, `shipment_community`), so there are no migrations.

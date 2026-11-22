@@ -44,23 +44,21 @@ async def test_new_player_can_only_buy_the_first_fields_seed(db):
         await buy(user, SEEDS[1], 1)
 
 
-async def test_level_alone_is_not_enough_you_must_have_reached_the_area(db):
+async def test_a_fields_seed_unlocks_at_the_fields_level(db):
+    # Which area SELLS a seed is the area shop's rule (configs/areas.toml); the field only asks for its farming level.
     user = await User.get(1)
-    await go_to(user, 0, 50)
-    assert await areas.reached_locations(user, "farming") == 2  # Slime Hill holds two fields
+    field = REG.locations["farming"][2]
+    await go_to(user, 0, field.min_level - 1)
     assert SEEDS[2] in await farming.locked_seeds(user)
+    await go_to(user, 0, field.min_level)
+    assert SEEDS[2] not in await farming.locked_seeds(user)
 
 
-async def test_a_field_opens_at_its_level_and_stays_open_after_travelling_back(db):
+@pytest.mark.world
+async def test_no_seed_unlocks_before_farming_opens(db):
     user = await User.get(1)
-    n = SEEDS.index("seed_rustroot")  # field 5, first of the Rust Belt
-    await go_to(user, n // 2, LEVELS[n] - 1)
-    assert "seed_rustroot" in await farming.locked_seeds(user)
-    await go_to(user, n // 2, LEVELS[n])
-    assert "seed_rustroot" not in await farming.locked_seeds(user)
-    await buy(user, "seed_rustroot", 1)
-    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=0))  # fly home
-    assert "seed_rustroot" not in await farming.locked_seeds(user)
+    await go_to(user, 0, 50)  # a high level, but farming opens in a later area
+    assert set(await farming.locked_seeds(user)) == set(SEEDS)
 
 
 async def open_all_zones(user):
@@ -73,7 +71,7 @@ async def open_all_zones(user):
 def skip_zone_gate(monkeypatch):
     """Harvest and planting tests that are not about zones: every field counts as open (test_farm_zones.py tests the real gate)."""
     async def all_open(user, registry=None):
-        return len(SEEDS)
+        return list(range(1, len(SEEDS) + 1))
 
     monkeypatch.setattr(farming, "open_zones", all_open)
 

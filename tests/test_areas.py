@@ -1,7 +1,7 @@
 import pytest
 
 from cococap.registry import get_registry
-from cococap.services import areas
+from cococap.services import areas, community
 from cococap.services.areas import AreaError
 from cococap.user import User
 from tests.conftest import set_columns
@@ -89,7 +89,6 @@ async def test_a_new_player_starts_in_the_first_area_with_no_ship(db):
     st = await areas.state(user)
     assert (st.tier, st.current, st.highest) == (0, 0, 0)
     assert (await areas.current_area(user)).id == RULES.areas[0].id
-    assert await areas.open_locations(user, "foraging") == 1  # level 1: the first location
 
 
 async def test_building_the_ship_needs_levels_then_takes_bits_and_parts(db):
@@ -143,7 +142,6 @@ async def test_the_first_trip_needs_the_ship_and_burns_the_fuel_then_going_back_
     assert (await areas.travel(user, nxt.id)).id == nxt.id
     fuel = next(iter(nxt.fuel))
     assert await user.item_quantity(fuel) == 0
-    assert await areas.open_locations(user, "foraging") == 3  # (the ship's level floor is 8: locations 1-3)
     await areas.travel(user, RULES.areas[0].id)  # back: free
     await areas.travel(user, nxt.id)  # forward to a reached area: free
     assert await user.item_quantity(fuel) == 0 and (await areas.state(user)).highest == 1
@@ -173,39 +171,44 @@ async def test_the_next_area_needs_the_next_ship_tier(db):
     assert await user.item_quantity(next(iter(RULES.areas[2].fuel))) == 1  # fuel kept
 
 
-# ---- locations: the area caps what the level would allow ---------------------------------------------------------------------------------
-async def test_a_high_level_is_capped_by_the_area_you_are_in_until_you_travel(db):
-    user = await User.get(1)
-    await stock_tier(user, 1)
-    await level_all(user, 50)
-    for skill in areas.SKILLS:
-        assert await areas.open_locations(user, skill) == 2  # Slime Hill holds locations 1-2 only
-    assert "be in Twilight Desert" in await areas.next_location_hint(user, "mining")
-    await level_all(user, 8)  # (building the ship needs only level 8)
-    await areas.upgrade_ship(user)
-    await level_all(user, 50)
-    await stock_fuel(user, 1)
-    await areas.travel(user, RULES.areas[1].id)
-    assert await areas.open_locations(user, "mining") == 4
-    await areas.travel(user, RULES.areas[0].id)  # sailing back narrows it again
-    assert await areas.open_locations(user, "mining") == 2
+# ---- the map: you use the spots of the area you are in (more in tests/test_locations.py) --------------------------------------------------
+def quiet_day(skill):
+    return next(d for d in range(1000) if areas.rotating_location(REG, d).skill != skill)
 
 
-async def test_a_low_level_is_capped_by_the_level_even_in_a_later_area(db):
+@pytest.mark.world
+async def test_sailing_to_an_area_without_fishing_leaves_no_water_and_sailing_back_brings_it_back(db):
     user = await User.get(1)
     await stock_tier(user, 1)
     await areas.upgrade_ship(user)
+    await level_all(user, 50)
     await stock_fuel(user, 1)
+    day = quiet_day("fishing")
+    here = [loc.id for loc in await areas.open_location_list(user, "fishing", day=day)]
     await areas.travel(user, RULES.areas[1].id)
-    await level_all(user, RULES.location_levels[2] - 1)  # one short of location 3
-    assert await areas.open_locations(user, "fishing") == 2
-    assert await areas.next_location_hint(user, "fishing") == f"Needs level {RULES.location_levels[2]} fishing"
-    await level_all(user, RULES.location_levels[2])
-    assert await areas.open_locations(user, "fishing") == 3
+    there = [loc.id for loc in await areas.open_location_list(user, "fishing", day=day)]
+    assert here and there and set(here).isdisjoint(there)  # every area has its OWN spots
+    await areas.travel(user, RULES.areas[0].id)
+    assert [loc.id for loc in await areas.open_location_list(user, "fishing", day=day)] == here
 
 
-async def test_skills_open_locations_on_their_own_levels(db):
+@pytest.mark.world
+async def test_a_spot_here_still_needs_its_level(db):
     user = await User.get(1)
-    await user.update_skill("mining", lambda s: setattr(s, "xp", User.level_to_xp(RULES.location_levels[1] + 1)))
-    assert await areas.open_locations(user, "mining") == 2
-    assert await areas.open_locations(user, "farming") == 1
+    day = quiet_day("fishing")
+    second = [loc for loc in REG.locations["fishing"] if loc.fixed][1]
+    await user.update_skill("fishing", lambda s: setattr(s, "xp", User.level_to_xp(second.min_level)))  # one short
+    assert second.id not in [loc.id for loc in await areas.open_location_list(user, "fishing", day=day)]
+    assert await areas.next_location_hint(user, "fishing", day=day) == f"Needs level {second.min_level} fishing for {second.name}"
+    await user.update_skill("fishing", lambda s: setattr(s, "xp", User.level_to_xp(second.min_level + 1)))
+    assert second.id in [loc.id for loc in await areas.open_location_list(user, "fishing", day=day)]
+
+
+async def test_every_ship_tier_adds_xp_to_every_skill(db):
+    from cococap.services.party import xp_multiplier
+
+    user = await User.get(1)
+    before = await xp_multiplier(user.id, REG, "fishing")
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(tier=3))
+    assert await areas.ship_xp_bonus(user) == pytest.approx(3 * RULES.ship_xp_per_tier)
+    assert await xp_multiplier(user.id, REG, "fishing") == pytest.approx(before * (1 + 3 * RULES.ship_xp_per_tier))

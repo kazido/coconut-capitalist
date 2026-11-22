@@ -6,6 +6,7 @@ import pytest
 
 from cococap.registry import get_registry
 from cococap.screens import fish as fish_screen
+from cococap.services import areas
 from cococap.services import fishing as f
 from cococap.services import mining
 from cococap.services import shop
@@ -1214,7 +1215,8 @@ WATERS = RULES.waters
 
 
 def test_waters_open_in_order_and_every_fish_has_a_home():
-    levels = [f.water_level(REG, w.id) for w in WATERS]
+    fixed = {loc.id for loc in REG.locations["fishing"] if loc.fixed}
+    levels = [f.water_level(REG, w.id) for w in WATERS if w.id in fixed]  # (rotating-pool waters keep the ladder level of their place)
     assert levels == sorted(levels) and levels[0] == 1
     assert [w.id for w in WATERS] == [loc.id for loc in REG.locations["fishing"]]  # one water per location, in order
     assert [w.wait_multiplier for w in WATERS] == sorted(w.wait_multiplier for w in WATERS)
@@ -1222,7 +1224,9 @@ def test_waters_open_in_order_and_every_fish_has_a_home():
     assert in_some_water == {i.id for i in f.fish_pool(REG)}  # nothing is uncatchable, nothing is homeless
 
 
-async def test_the_first_water_is_open_to_everyone_and_levels_and_areas_open_the_next(db):
+@pytest.mark.world
+async def test_the_first_water_is_open_to_everyone_and_levels_and_areas_open_the_next(db, monkeypatch):
+    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
     user, _, _ = await open_fishing()
     assert [w.id for w in await f.open_waters(user, REG)] == ["pond"]
     assert (await f.require_water(user, "pond", REG)).id == "pond"
@@ -1269,6 +1273,7 @@ def test_quests_and_community_goals_only_ask_for_fish_from_the_first_waters():
         assert next(g for g in c.goals(period, REG) if g.slot.kind == "fish").fish.id in pool
 
 
+@pytest.mark.world
 async def test_the_page_defaults_to_your_best_water_lets_you_pick_and_hints_at_the_next(db, clock, monkeypatch):
     seen = []
 
@@ -1277,8 +1282,9 @@ async def test_the_page_defaults_to_your_best_water_lets_you_pick_and_hints_at_t
         return REG.item("fish_cod")
 
     monkeypatch.setattr(f, "roll_fish", spy)
+    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
     user, nav, inter = await open_fishing()
-    assert "Slime Pond" in all_text(nav) and "Needs level 3 fishing" in all_text(nav)
+    assert "Slime Pond" in all_text(nav) and f"Needs level {f.water_level(REG, WATERS[1].id)} fishing" in all_text(nav)
     assert not [s for s in nav.walk_children() if isinstance(s, __import__("discord").ui.Select)]  # nothing to choose yet
     await user.add_xp("fishing", User.level_to_xp(f.water_level(REG, WATERS[1].id)) + 1)
     nav, inter = await hub("fish")

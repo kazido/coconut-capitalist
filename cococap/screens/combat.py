@@ -40,6 +40,9 @@ class ExplorePane(Screen):
         overflow, needed = User.xp_for_next_level(xp)
         zones = await areas.open_location_list(self.user, "combat", reg)
         ids = [z.id for z in zones]
+        if not zones:  # combat is shut, or this area has no combat zones (docs/plans/map-world.md)
+            hint = await areas.next_location_hint(self.user, "combat", reg) or "There is nothing to fight here."
+            return Page("Combat", [*self.note_block(), text(hint)], accent=0xC0392B)
         if self.zone is None:
             self.zone = self.user.settings.zones.get("combat")
         if self.zone not in ids:

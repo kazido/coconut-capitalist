@@ -1,4 +1,8 @@
-"""Buying and selling. Money and goods move together or not at all."""
+"""Buying and selling. Money and goods move together or not at all.
+
+Map world (docs/plans/map-world.md): there is no global shop. Once the `shop` gate opens, each area's merchant sells its own
+items (`[area].shop` in areas.toml) and you buy from the one in the area you are IN. You can sell anything anywhere after that,
+and an area pays more for the item categories in its `sell_bonus`."""
 
 from dataclasses import dataclass
 
@@ -6,7 +10,7 @@ from cococap.constants import STARTER_TOOLS
 from cococap.errors import GameRuleError
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
-from cococap.services import farming, pets
+from cococap.services import areas, farming, pets
 from cococap.services.equipment import EquipmentError, equip, equipped_stats, skill_for_tool
 from cococap.services.legacy_tools import give_starter_tool
 from cococap.user import InsufficientFunds, User
@@ -31,6 +35,9 @@ async def buy(user: User, item_id: str, quantity: int = 1, registry: Registry | 
     item = reg.find_item(item_id)
     if item is None or not item.buyable:
         raise ShopError("That isn't sold in the shop.")
+    await areas.require(user, "shop", reg, ShopError)
+    if not await areas.merchant_sells(user, item.id, reg):
+        raise ShopError(f"The merchant in {(await areas.current_area(user, reg)).name} doesn't sell that.")
     if (field := (await farming.locked_seeds(user, reg)).get(item.id)) is not None:
         raise ShopError(f"Reach {field} to buy that seed.")
     if not 1 <= quantity <= MAX_PER_PURCHASE:
@@ -114,19 +121,30 @@ async def haggle(user: User, item, registry: Registry | None = None) -> float:
     return magpie + tool.stats.get("appraise", 0.0) + (tool.stats.get("haggler", 0.0) if item.skill == "farming" else 0.0)
 
 
+async def area_sell_bonus(user: User, item, registry: Registry | None = None) -> float:
+    """The area you are in pays this multiplier for the item (1.0 when its category gets no bonus here)."""
+    return (await areas.current_area(user, registry)).sell_bonus.get(item.category, 1.0)
+
+
+async def sell_price(user: User, item, quantity: int = 1, registry: Registry | None = None) -> int:
+    """What selling `quantity` of the item here pays: its sell price x the area's bonus x (1 + your haggling)."""
+    return round(item.sell_price * quantity * await area_sell_bonus(user, item, registry) * (1 + await haggle(user, item, registry)))
+
+
 async def sell(user: User, item_id: str, quantity: int = 1, registry: Registry | None = None) -> int:
     """Sell stackable items for bits. Returns the bits received."""
     reg = registry or get_registry()
     item = reg.find_item(item_id)
     if item is None or not item.sellable or item.is_instance:
         raise ShopError("That can't be sold.")
+    await areas.require(user, "shop", reg, ShopError)
     if quantity < 1:
         raise ShopError("Sell at least one.")
     try:
         await user.remove_item(item.id, quantity)
     except ValueError:
         raise ShopError(f"You don't have {quantity:,} {item.name}.") from None
-    earned = round(item.sell_price * quantity * (1 + await haggle(user, item, reg)))
+    earned = await sell_price(user, item, quantity, reg)
     try:
         await user.add_bits(earned)
     except Exception:

@@ -46,8 +46,10 @@ class ForagingError(GameRuleError):
 # ---- forests (zones) ----------------------------------------------------------------------------------
 # A zone number IS a forest number (1..rules.zones). The forests are foraging's named locations (configs/locations.toml) and
 # the level each opens at is the shared schedule in areas.location_levels, the same for every skill.
+# NOTE (map world): which forests you can chop now comes from areas.open_location_list (a forest's min_level); this ladder by zone
+# number is still how community and party trees pick a forest for the crowd's levels. TODO: re-align both in the map-world balance pass.
 def zone_level(zone: int, rules: ForagingRules) -> int:
-    """The foraging level a forest (zone) needs."""
+    """The foraging level a forest (zone) needs on the shared ladder."""
     return get_registry().areas.location_levels[min(max(zone, 1), rules.zones) - 1]
 
 

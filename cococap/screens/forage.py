@@ -194,6 +194,9 @@ class ForageScreen(Screen):
         # the forests you can chop: unlocked by level AND by area (a forest's number is its zone)
         forests = await areas.open_location_list(self.user, "foraging", reg)
         zones = [loc.n for loc in forests]
+        if not forests:  # foraging is shut, or this area has no forests (docs/plans/map-world.md)
+            hint = await areas.next_location_hint(self.user, "foraging", reg) or "There is nothing to chop here."
+            return Page("Foraging", [*self.note_block(), text(hint)])
         if self.zone is None and (saved := self.user.settings.zones.get("foraging")):
             self.zone = int(saved)  # where you last set it
         if self.zone not in zones:

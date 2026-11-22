@@ -7,7 +7,7 @@ import pytest
 from cococap.models.skills.fishing import Pot
 from cococap.registry import get_registry
 from cococap.services import fishing as f
-from cococap.services import pets, pots
+from cococap.services import areas, pets, pots
 from cococap.user import User
 from tests.conftest import set_columns
 from tests.test_hub import all_text, choose, click, find_button, hub, select_named
@@ -98,7 +98,8 @@ async def test_pots_open_at_the_level_and_cost_bits_and_materials(db):
         await pots.craft(user, T0, REG)
     assert user.purse == 10**9 and (await user.skill("fishing")).pots == []  # nothing was taken
     pot = await crafted(user)
-    assert pot.level == 1 and (await user.skill("fishing")).pots[0].water == "river"  # in the best water you have opened
+    best = (await areas.open_location_list(user, "fishing", REG))[-1].id
+    assert pot.level == 1 and (await user.skill("fishing")).pots[0].water == best  # in the best water you can fish here
     await user.refresh()
     assert user.purse == 10**9 - P.craft_bits
     for item_id, quantity in P.craft_items.items():  # crafting used the materials up (the player had one fewer, then was handed a full set)

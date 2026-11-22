@@ -41,7 +41,10 @@ packages = []
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-markers = ["bare_hands: run without the free test pickaxe (see tests/conftest.py)"]
+markers = [
+    "bare_hands: run without the free test pickaxe (see tests/conftest.py)",
+    "world: run with the real map rules (gates, spots per area, area shops) instead of the open test world (see tests/conftest.py)",
+]
 
 [tool.ruff]
 line-length = 100

@@ -200,4 +200,6 @@ async def xp_multiplier(user_id: int, registry: Registry | None = None, skill: s
     from cococap.services import areas  # (areas does not know parties either)
 
     overdrive = (await areas.overdrive_bonus(user, reg))[0]  # a burned fuel boosts every skill
-    return (1 + await xp_bonus(user_id, reg)) * (1 + pet) * (1 + reg.rank(user.rank).xp_bonus) * (1 + scholar) * (1 + bloom) * (1 + overdrive)
+    ship = await areas.ship_xp_bonus(user, reg)  # every ship tier adds a little to every skill
+    return ((1 + await xp_bonus(user_id, reg)) * (1 + pet) * (1 + reg.rank(user.rank).xp_bonus) * (1 + scholar) * (1 + bloom) * (1 + overdrive)
+            * (1 + ship))

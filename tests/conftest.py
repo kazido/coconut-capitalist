@@ -99,6 +99,32 @@ def _free_pickaxe(request, monkeypatch):
     monkeypatch.setattr(mining_screen, "equipped_stats", with_default)
 
 
+@pytest.fixture(autouse=True)
+def _open_world(request, monkeypatch):
+    """The map (docs/plans/map-world.md) opens skills and sites by area, puts each skill's spots in only some areas and gives
+    every area its own merchant. Most tests are about a skill or a page, not the map, so by default every skill and site is
+    open, every location of a skill is usable at its level wherever you are, and every merchant sells everything.
+    Mark a test ``world`` to run the real map rules."""
+    if request.node.get_closest_marker("world"):
+        return
+    from cococap.services import areas
+
+    async def no_problem(user, feature, registry=None):
+        return None
+
+    async def every_spot(user, skill, registry=None, day=None):
+        reg = registry or get_registry()
+        level = await areas.skill_level(user, skill)
+        return [loc for loc in reg.locations.get(skill, []) if loc.min_level <= level]
+
+    async def sells_all(user, item_id, registry=None):
+        return True
+
+    monkeypatch.setattr(areas, "gate_problem", no_problem)
+    monkeypatch.setattr(areas, "open_location_list", every_spot)
+    monkeypatch.setattr(areas, "merchant_sells", sells_all)
+
+
 def with_signature_drops(reg):
     """A copy of the registry whose tree species have two signature drops each (the shipped data has none, since the old species
     materials were removed). Lets the tests keep covering the mechanic: birch drops clay/sapphire, every other species coal/emerald."""

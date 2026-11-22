@@ -161,6 +161,9 @@ class FishScreen(Screen):
                                  + (f"  ·  forgives **{slips}** slip(s)" if slips else "")))
             level = User.xp_to_level(skill.xp)
             open_waters = await fishing.open_waters(self.user, reg)
+            if not open_waters:  # this area has no waters (docs/plans/map-world.md)
+                hint = await areas.next_location_hint(self.user, "fishing", reg) or "There is nowhere to fish here."
+                return Page("Fishing", [*self.note_block(), text(hint)])
             if self.water is None:
                 self.water = self.user.settings.zones.get("fishing")  # where you last set it
             if self.water not in {w.id for w in open_waters}:

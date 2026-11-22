@@ -520,7 +520,7 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     farming = _build(FarmingRules, "farming", [("farming", _read(config_dir, "farming"))])[0]
     foraging = _build(ForagingRules, "foraging", [("foraging", _read(config_dir, "foraging"))])[0]
     raw_areas = _read(config_dir, "areas")
-    areas = _build(AreaRules, "areas", [("areas", {"areas": [{"id": k, **v} for k, v in raw_areas.get("area", {}).items()], "ship_tiers": raw_areas.get("ship_tier", []), "location_levels": raw_areas.get("locations", {}).get("min_levels", []), "gates": raw_areas.get("gate", []), **{f"overdrive_{k}": v for k, v in raw_areas.get("overdrive", {}).items()}})])[0]
+    areas = _build(AreaRules, "areas", [("areas", {"areas": [{"id": k, **v} for k, v in raw_areas.get("area", {}).items()], "ship_tiers": raw_areas.get("ship_tier", []), "location_levels": raw_areas.get("locations", {}).get("min_levels", []), "gates": raw_areas.get("gate", []), **({"ship_xp_per_tier": raw_areas["ship"]["xp_per_tier"]} if "ship" in raw_areas else {}), **{f"overdrive_{k}": v for k, v in raw_areas.get("overdrive", {}).items()}})])[0]
     locations = _build_locations(_read(config_dir, "locations"), areas)
     fishing = _name_waters(_build(FishingRules, "fishing", [("fishing", _read(config_dir, "fishing"))])[0], locations)
     raw = _read(config_dir, "combat")
@@ -572,11 +572,23 @@ def _build_locations(raw: dict, areas: AreaRules) -> dict[str, list[Location]]:
         if len(entries) > LOCATIONS_PER_AREA * len(areas.areas):
             raise RegistryError(f"locations.toml [{skill}]: more locations than the areas hold")
         rows = []
+        ladder = areas.location_levels
+        # Map world (docs/plans/map-world.md): a skill's spots go IN ORDER to the areas that host it, two each, so difficulty and
+        # materials climb as you travel (the 1st host gets spots 1-2, the 2nd host 3-4, ...). These FIXED spots share the whole level
+        # ladder, evenly spaced (first at level 1, last at the top). The spots left over are the rotating pool: they keep the ladder
+        # level of their n and show, on their day, in the area they are themed for (the n-th pair of areas).
+        hosts = areas.host_areas(skill)
+        fixed = min(LOCATIONS_PER_AREA * len(hosts), len(entries))
         for n, (loc_id, fields) in enumerate(entries.items(), 1):
+            if n <= fixed:
+                area = areas.areas[hosts[(n - 1) // LOCATIONS_PER_AREA]].id
+                # (rounding DOWN keeps the ladder's early small steps for the first spots: 1, 3, ...; the last spot still lands on the top)
+                level = ladder[(n - 1) * (len(ladder) - 1) // (fixed - 1)] if fixed > 1 else ladder[0]
+            else:
+                area, level = areas.areas[(n - 1) // LOCATIONS_PER_AREA].id, ladder[n - 1]
             rows.append(Location(
                 skill=skill, n=n, id=loc_id, name=fields.get("name", ""), emoji=fields.get("emoji", ""),
-                area=areas.areas[(n - 1) // LOCATIONS_PER_AREA].id, min_level=areas.location_levels[n - 1],
-                fixed=skill in areas.areas[(n - 1) // LOCATIONS_PER_AREA].skills,
+                area=area, min_level=level, fixed=n <= fixed,
             ))
         out[skill] = rows
     return out

@@ -7,7 +7,7 @@ import discord
 from cococap.registry import get_registry
 from cococap.services import farming
 from cococap.services.equipment import equipped_stats
-from cococap.services import accessories, odds, smithing
+from cococap.services import accessories, areas, odds, smithing
 from cococap.ui.rewards import rewards_result
 from cococap.ui import Page, Result, Screen
 from cococap.ui.components import button, row, sep, select, text, xp_bar
@@ -66,11 +66,14 @@ class FarmScreen(Screen):
         zones = await farming.open_zones(self.user, reg)
         zone = await farming.current_zone(self.user, reg)
         names = reg.locations["farming"]
-        body.insert(2, text(f"{names[zone - 1].emoji} **Zone {zone}: {names[zone - 1].name}**"))
-        if zones > 1:
+        if zone:
+            body.insert(2, text(f"{names[zone - 1].emoji} **Zone {zone}: {names[zone - 1].name}**"))
+        else:
+            body.insert(2, text(f"-# {await areas.next_location_hint(self.user, 'farming', reg) or 'There is no farming here.'}"))
+        if len(zones) > 1:
             body.insert(3, row(select("Zone to work...", [
                 discord.SelectOption(label=f"{n}. {names[n - 1].name}", value=str(n), emoji=names[n - 1].emoji, default=n == zone,
-                                     description=f"Plants {reg.item(reg.farming.field_seeds[n - 1]).name} and cheaper") for n in range(1, zones + 1)], self._pick_zone)))
+                                     description=f"Plants {reg.item(reg.farming.field_seeds[n - 1]).name} and cheaper") for n in zones], self._pick_zone)))
         if seeds:
             seeds = {i: q for i, q in seeds.items() if farming.seed_zone(i, reg.farming) <= zone}  # only what grows in this zone
             if self.seed not in seeds:
