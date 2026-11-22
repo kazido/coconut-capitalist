@@ -874,7 +874,9 @@ so the choice is also a choice of what you go out and collect.
 
 - **Map world** (`docs/plans/map-world.md`): no global shop. Buying needs the `shop` gate and the merchant of the area you are IN
   (`[area].shop`, `areas.merchant_sells`); selling works anywhere once the shop is open, and an area pays more for the categories in its
-  `sell_bonus` (`shop.sell_price`).
+  `sell_bonus` (`shop.sell_price`). Area shops from Twilight Desert on also sell parts of their tier (T1..T6, one random trait, a
+  premium; `market.area_parts`). The Travelling Merchant stands in one of your reached areas each day and the Black Market in Aerial
+  Glades (`market.area_of`); both open by their gates and show on the Map. Part drops use the area you are in and never give T1.
 - **Selling is one item at a time, in the Shop** (Sell mode: pick an item, then Sell 1x, Sell 10x or Sell custom; custom is prefilled with what you own and clamped to it). The per-skill Sell all button and its page were removed, and so was the Fish page's Sell fish: no skill page has a sell button, and the Inventory has Inspect (pick an item for its thumbnail, stats and, for parts, traits) instead of Sell (the Farmer's Market is its own market page).
 - **Bits come mainly from selling.** Daily interest and some accomplishments still pay bits, but big accomplishments (quests, books, community goals, bosses) now pay much more *xp*. The double-tree jackpot pays foraging xp (`double_xp`) instead of a million bits.
 - **Shipments** (`configs/shipments.toml`, `services/shipments.py`): tasks you fill with materials from several skills, then ship for bits (1.3x their sell value) and xp in the skills involved. Each player has 3 crates: two themed on a skill (a few of its materials plus others) and one mixed. Shipping replaces the crate in the same slot. A weekly *community* shipment is filled by everyone; once full, everyone who gave at least 2% of it claims 1.5x what they gave plus xp. State lives in the community store (`shipments:{uid}`, `shipment_community`), so there are no migrations.
