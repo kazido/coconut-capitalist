@@ -26,18 +26,27 @@ async def grown(user, number, seed, cycle):
     await user.update_skill("farming", lambda m: setattr(f.plot_of(m, number), "cycle", cycle))
 
 
-async def test_only_the_zones_own_seed_and_cheaper_ones_can_be_planted(db):
+async def test_a_zone_grows_every_seed_whose_field_level_is_at_or_below_its_own(db):
     user = await User.get(1)
     await open_all_zones(user)
     await work_zone(user, 3)
+    level = REG.locations["farming"][2].min_level
+    ok = [s for s in RULES.field_seeds if f.grows_in(s, 3, REG)]
+    too_high = next(s for s in RULES.field_seeds if not f.grows_in(s, 3, REG))
+    assert RULES.field_seeds[0] in ok and all(REG.areas.location_levels[RULES.field_seeds.index(s)] <= level for s in ok)
     await user.update_skill("farming", lambda m: setattr(m.farm.plot_2, "unlocked", True))
-    for seed in RULES.field_seeds[:3]:
+    for seed in (ok[-1], RULES.field_seeds[0], too_high):
         await user.add_item(seed, 1)
-    await user.add_item(RULES.field_seeds[3], 1)
     with pytest.raises(f.FarmingError):
-        await f.plant(user, 1, RULES.field_seeds[3], now=T0, registry=REG)
-    await f.plant(user, 1, RULES.field_seeds[2], now=T0, registry=REG)
+        await f.plant(user, 1, too_high, now=T0, registry=REG)
+    await f.plant(user, 1, ok[-1], now=T0, registry=REG)
     await f.plant(user, 2, RULES.field_seeds[0], now=T0, registry=REG)
+
+
+def test_the_top_fixed_zone_grows_every_seed():
+    # map world: the late fields are rotating spots, so a fixed zone must be able to grow their seeds
+    top = max(loc.n for loc in REG.locations["farming"] if loc.fixed)
+    assert all(f.grows_in(s, top, REG) for s in RULES.field_seeds)
 
 
 async def test_a_zone_that_is_not_open_cannot_be_picked(db):

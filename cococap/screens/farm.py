@@ -73,9 +73,9 @@ class FarmScreen(Screen):
         if len(zones) > 1:
             body.insert(3, row(select("Zone to work...", [
                 discord.SelectOption(label=f"{n}. {names[n - 1].name}", value=str(n), emoji=names[n - 1].emoji, default=n == zone,
-                                     description=f"Plants {reg.item(reg.farming.field_seeds[n - 1]).name} and cheaper") for n in zones], self._pick_zone)))
+                                     description=f"Grows up to {reg.item(self._best_seed(n, reg)).name}") for n in zones], self._pick_zone)))
         if seeds:
-            seeds = {i: q for i, q in seeds.items() if farming.seed_zone(i, reg.farming) <= zone}  # only what grows in this zone
+            seeds = {i: q for i, q in seeds.items() if farming.grows_in(i, zone, reg)}  # only what grows in this zone
             if self.seed not in seeds:
                 self.seed = next(iter(seeds), None)
         if seeds:
@@ -203,6 +203,11 @@ class FarmScreen(Screen):
                 await farming.plant(self.user, v.number, self.seed)
                 planted += 1
         await self.refresh(interaction, f"Planted {planted} plot(s) with {get_registry().item(self.seed).name}." if planted else "No seeds or no empty plots.")
+
+    @staticmethod
+    def _best_seed(zone: int, reg) -> str:
+        """The dearest seed this zone grows (map world: every seed whose field level is at or below the zone's level)."""
+        return [s for s in reg.farming.field_seeds if farming.grows_in(s, zone, reg)][-1]
 
     async def _pick_zone(self, interaction: discord.Interaction, values: list[str]) -> None:
         await farming.set_zone(self.user, int(values[0]))

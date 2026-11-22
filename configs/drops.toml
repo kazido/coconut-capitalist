@@ -112,6 +112,10 @@ entries = [
     { weight = 100, item = "material_maple_leaf", min = 2, max = 9 },
     { weight = 80, item = "material_gilded_wedge", min = 2, max = 9 },
     { weight = 22, item = "key_dungeon_t6" },  # TODO(balance) about 1 in 50 kills
+    # Map world: Storm Garden is combat's top FIXED zone (The Void), so it also drops the keys of the rotating zones, rarer, to
+    # keep every dungeon reachable on any day (docs/plans/map-world.md).
+    { weight = 8, item = "key_dungeon_t7" },  # TODO(balance)
+    { weight = 4, item = "key_dungeon_t8" },  # TODO(balance)
 ]
 
 [comet_fields]

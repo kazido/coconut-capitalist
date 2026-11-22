@@ -212,3 +212,29 @@ async def test_every_ship_tier_adds_xp_to_every_skill(db):
     await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(tier=3))
     assert await areas.ship_xp_bonus(user) == pytest.approx(3 * RULES.ship_xp_per_tier)
     assert await xp_multiplier(user.id, REG, "fishing") == pytest.approx(before * (1 + 3 * RULES.ship_xp_per_tier))
+
+
+def _flat(tables) -> set[str]:
+    out = set()
+    for x in tables or []:
+        out |= _flat(x) if isinstance(x, list) else {x}
+    return out
+
+
+def test_nothing_drops_only_at_rotating_spots():
+    # Owner rule (map world): every material must be gettable at a FIXED spot; a rotating spot's day is a better rate, never
+    # the only source. Covers what each skill's spots hold: fish, mining tables, farm-zone materials and combat drops.
+    loot = {
+        "fishing": [set(w.fish) for w in REG.fishing.waters],
+        "mining": [_flat(m.tables) for m in REG.mining.mines],
+        "farming": [set(z) for z in REG.farming.zone_materials],
+        "combat": [{e.item for e in REG.drop_tables[loc.id].entries if e.item} if loc.id in REG.drop_tables else set()
+                   for loc in REG.locations["combat"]],
+    }
+    fixed, rotating = set(), set()
+    # foraging's drops come from one shared pool any forest can give (not per forest), and foraging has fixed forests
+    fixed |= {i.id for i in REG.items.values() if i.skill == "foraging" and i.drop}
+    for skill, per_spot in loot.items():
+        for loc, items in zip(REG.locations[skill], per_spot):
+            (fixed if loc.fixed else rotating).update(items)
+    assert not rotating - fixed, sorted(rotating - fixed)

@@ -243,6 +243,14 @@ async def locked_seeds(user: User, registry: Registry | None = None) -> dict[str
     return {seed: fields[n].name for n, seed in enumerate(reg.farming.field_seeds) if fields[n].min_level > level}
 
 
+def grows_in(seed_id: str, zone: int, registry: Registry | None = None) -> bool:
+    """Can this seed be planted in farm zone `zone`? Map world: a zone grows every seed whose field's level on the shared ladder
+    is at or below the zone's own level, so the top fixed zone grows them all (the late fields are only rotating spots)."""
+    reg = registry or get_registry()
+    field_level = reg.areas.location_levels[seed_zone(seed_id, reg.farming) - 1]
+    return field_level <= reg.locations["farming"][zone - 1].min_level
+
+
 def seed_zone(seed_id: str, rules) -> int:
     """The farm zone (1-based) whose own crop this seed is. A seed that opens no field (a drop or trade) counts as zone 1: it plants anywhere."""
     return rules.field_seeds.index(seed_id) + 1 if seed_id in rules.field_seeds else 1
@@ -386,8 +394,9 @@ async def plant(
     zone = await current_zone(user, reg)
     if zone == 0:
         raise FarmingError((await areas.next_location_hint(user, "farming", reg)) or "There is no farming here.")
-    if seed_zone(seed_id, reg.farming) > zone:
-        raise FarmingError(f"{seed.name} grows in zone {seed_zone(seed_id, reg.farming)} and up: you are working zone {zone}.")
+    if not grows_in(seed_id, zone, reg):
+        need = reg.areas.location_levels[seed_zone(seed_id, reg.farming) - 1]
+        raise FarmingError(f"{seed.name} needs a zone of level {need} or more: you are working zone {zone}.")
     try:
         await user.remove_item(seed_id, 1)
     except ValueError:
