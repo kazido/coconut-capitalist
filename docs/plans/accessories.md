@@ -49,3 +49,10 @@ Accessories are where the STAT bonuses live now (enchants are abilities only; pa
   (Smithing: level, xp bar, max part tier, next unlock). Driven by a small list so later light skills just appear.
 - Tests: equip 2 max per skill, stats reach `equipped_stats`, part pool now generic only, shop basics buyable, drops roll traits from the
   right pool, Light skills tab renders (hub layout test).
+
+### Equip pages: class and skill pages (owner direction 2026-11-22, NOT built)
+- **Combat**: each class has its own page: class level, description, the abilities you have (from the equipped weapon), a slot for that class's **weapon** and a slot for that class's **accessory**.
+  Plus one global accessory spot (the main slot). **You change class by picking a class on the Class page, not by equipping a weapon** (today the weapon in the combat slot picks the class: `combat.class_for`, `equipment`). Each class keeps its own weapon equipped.
+- **Skills** work the same way: a page per skill with its level, description, a **tool** slot and an **accessory** slot (no "pick a skill" step).
+- Draft is enough for the pool; tune numbers when built. Weapon types and the crafting menu come next (`docs/plans/weapon-types.md`, not started).
+- Impact to check when building: `services/equipment.py` (combat slot becomes per-class), `Skill.accessory_ids`, `services/combat.build_player`, the Tools tab, `screens/` class tab, tests pinned to the single combat slot.
