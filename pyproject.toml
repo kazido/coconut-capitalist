@@ -44,6 +44,7 @@ testpaths = ["tests"]
 markers = [
     "bare_hands: run without the free test pickaxe (see tests/conftest.py)",
     "levelups: pay level rewards and show the Level up! screen (see tests/conftest.py)",
+    "nits: let skill actions and fights drop nits (they drop none in tests by default; see tests/conftest.py)",
     "world: run with the real map rules (gates, spots per area, area shops) instead of the open test world (see tests/conftest.py)",
 ]
 

@@ -1930,6 +1930,9 @@ class ExtraDrops(_Data):
 
     spirits: list[str] = Field(min_length=1)  # element spirit item ids; one is picked at random
     spirit_rate: int = Field(ge=1)  # 1 in this many actions drops a spirit
+    nit: str  # the nit item id: every skill action and won fight drops a few
+    nit_min: int = Field(ge=0)
+    nit_max: int = Field(ge=0)
 
 
 class SmithingRules(_Data):
@@ -1957,9 +1960,12 @@ class SmithingRules(_Data):
     removal: RemovalRules = RemovalRules()
     legacy_scroll_cap: int = Field(2, ge=0)  # most scrolls the one-time reset gives back per player
     extras: ExtraDrops
+    nit_cost: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # nits ONE weapon part of tier 1..8 costs when forged (a weapon pays for both parts)
 
     @model_validator(mode="after")
     def _sane(self):
+        if self.extras.nit_max < self.extras.nit_min:
+            raise ValueError("extras nit_max must be at least nit_min")
         if sorted(g.step for g in self.legacy_grants) != ["fork", "fork_up", "plain"]:
             raise ValueError("legacy_grant needs one row each for plain, fork and fork_up")
         if self.part_types != ["base", "trim", "accent"]:

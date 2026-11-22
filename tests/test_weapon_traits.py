@@ -153,6 +153,7 @@ async def test_a_part_keeps_as_many_traits_as_its_tier_allows(db):
         core = await user.give_instance("part_core", rolled={"tier": tier}, traits=pool[:4])
         binding = await user.give_instance("part_binding", rolled={"tier": tier}, traits=pool[4:8])
         with pytest.raises(GameRuleError):  # one more than the tier allows
+            await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
             await smithing.smith_weapon(user, "sword", core.id, binding.id, {core.id: pool[: keep + 1]}, random.Random(0), registry=REG)
         sword = await smithing.smith_weapon(
             user, "sword", core.id, binding.id, {core.id: pool[:keep], binding.id: pool[4:4 + keep]}, random.Random(0), registry=REG)

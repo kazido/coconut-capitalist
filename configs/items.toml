@@ -2546,6 +2546,18 @@ sell_price = 100  # TODO(balance)
 [food_pet_biscuit.pet_food]
 tier = 1
 
+# ---- Nits (plan: docs/plans/forge-imbuing.md). ONE material every skill action and won fight drops a few of; forging a weapon costs them.
+# TODO(art): a real nit emoji.
+[material_nit]
+name = "Nit"
+emoji = "🔩"
+description = "A scrap of bolt and rivet. Smiths pay for every weapon in them."
+wiki = "Drops from every skill action and every won fight, a few at a time. Forging a weapon costs nits, more for better parts."
+rarity = 1
+category = "material"
+price = 0
+sell_price = 5  # TODO(balance)
+
 # ---- Element spirits (plan: docs/plans/forge-imbuing.md). Any skill or won fight can drop any of them (configs/smithing.toml [extras]);
 # the wizards trade one for imbuing a weapon part with its element. TODO(art): real emoji named by id.
 [spirit_of_fire]

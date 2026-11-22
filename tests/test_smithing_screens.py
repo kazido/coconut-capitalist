@@ -57,6 +57,7 @@ async def test_smithing_tab_builds_every_weapon_type_from_two_parts(db, kind):
     await _give_part(user_1, "core", 1, [trait])
     await _give_part(user_1, "binding", 1)
     await _give_part(user_1, "base", 1)  # a tool part must not be asked for
+    await user_1.add_item(RULES.extras.nit, 100_000)  # weapons cost nits
 
     nav, inter = await hub("smithing", tab="smithing")
     klass = next(cid for cid, c in COMBAT.classes.items() if kind in c.weapons)

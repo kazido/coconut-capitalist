@@ -173,6 +173,16 @@ def _part_tier(part: ItemInstance) -> int:
     return int(part.rolled.get("tier", 1))
 
 
+def nit_cost(tiers, registry: Registry | None = None) -> int:
+    """The nits a weapon costs to forge: the per-tier cost of each of its parts, added up (tools cost none)."""
+    rules = _rules(registry)
+    return sum(rules.nit_cost[int(t) - 1] for t in tiers)
+
+
+async def nits_held(user: User, registry: Registry | None = None) -> int:
+    return await user.item_quantity(_rules(registry).extras.nit)
+
+
 def weapon_tier(weapon: ItemInstance | None) -> int:
     """A weapon's tier = its LOWEST part tier (a core and a binding of different tiers are held back by the weaker one).
     A weapon without parts (a starter template) is tier 1. Skill slots 5-8 of its type unlock at weapon tier 3, 5, 7, 8."""
@@ -246,11 +256,13 @@ async def maybe_drop_part(user: User, rng: random.Random, registry: Registry | N
 
 def roll_extras(rng: random.Random, registry: Registry | None = None) -> dict[str, int]:
     """The extra drops one skill action or won fight rolls ({item id: quantity}, usually empty): a rare element spirit, any
-    element, in any skill. The caller adds them to its own drops so they show on its result screen like any item."""
+    element, in any skill, and a few nits (every action). The caller adds them to its own drops so they show on its result screen like any item."""
     extras = _rules(registry).extras
     found: dict[str, int] = {}
     if rng.randrange(extras.spirit_rate) == 0:
         found[rng.choice(extras.spirits)] = 1
+    if extras.nit_max and (n := rng.randint(extras.nit_min, extras.nit_max)):
+        found[extras.nit] = n
     return found
 
 
@@ -366,6 +378,13 @@ async def _build(
     cosmetic = {"rolled": True} if rng.random() < rules.cosmetic_chance else {}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
 
+    # Everything checked: take the nits (weapons only) and then the parts.
+    cost = nit_cost((_part_tier(p) for p in parts.values()), registry) if kind in WEAPON_KINDS else 0
+    if cost:
+        have = await nits_held(user, registry)
+        if have < cost:
+            raise GameRuleError(f"Forging this weapon takes {cost:,} nits and you have {have:,}. Every skill action and won fight drops a few.")
+        await user.remove_item(rules.extras.nit, cost)
     for pid in ids.values():
         await user.delete_instance(pid)
     tool = await user.give_instance(

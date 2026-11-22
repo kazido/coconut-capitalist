@@ -38,11 +38,19 @@ part_rolled = [[1, 2], [1, 2], [3, 3], [3, 3], [3, 4], [3, 4], [3, 4], [4, 4]]
 violent_cap = 0.30                        # most chance to act again at once that Violent stacks to
 part_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # traits a weapon part gives the weapon, by the part's tier (2 parts: 2/2/2/4/4/4/6/8 in total)
 
+# Nits ONE weapon part of tier 1..8 costs when forged; a weapon pays for its core and its binding. Tools cost no nits. TODO(balance)
+# (about 2 nits an action: a T1+T1 weapon is ~2 actions of play, a T5+T5 about 40 minutes, a T8+T8 a long grind)
+nit_cost = [2, 6, 15, 40, 100, 250, 600, 1500]   # TODO(balance)
+
 # Extra drops every skill action AND every won fight rolls once, the same everywhere (services/smithing.roll_extras).
 # The element spirits replaced the four skill spirits (Fields, Sea, Forest, Mines), which dropped 1 in 1,100: any skill can drop any element.
 [extras]
 spirits = ["spirit_of_fire", "spirit_of_frost", "spirit_of_light", "spirit_of_shadow", "spirit_of_earth", "spirit_of_storm"]
 spirit_rate = 1100                 # 1 in this many actions drops a spirit; the element is picked at random. TODO(balance)
+# Nits: ONE stackable material every skill action and won fight drops, a few at a time; forging a weapon costs them (nit_cost below).
+nit = "material_nit"
+nit_min = 1                        # TODO(balance)
+nit_max = 3                        # TODO(balance)
 
 [tiers]
 # Power a part gives at tier 1..8 (index 0 = tier 1). Three tier-1 parts ~ today's starter tool power (3).

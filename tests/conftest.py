@@ -154,6 +154,22 @@ def _quiet_levelups(request, monkeypatch):
     monkeypatch.setattr(levelup, "rewards", nothing)
 
 
+@pytest.fixture(autouse=True)
+def _no_nit_drops(request):
+    """Every skill action and won fight drops a few nits (smithing.roll_extras). Most tests count or compare drops, so by default
+    none drop. Mark a test ``nits`` for the real drops (the config's nit_min..nit_max)."""
+    if request.node.get_closest_marker("nits"):
+        yield
+        return
+    from cococap.registry import get_registry
+
+    extras = get_registry().smithing.extras
+    old = extras.nit_max
+    object.__setattr__(extras, "nit_max", 0)  # (the models are frozen)
+    yield
+    object.__setattr__(extras, "nit_max", old)
+
+
 def with_signature_drops(reg):
     """A copy of the registry whose tree species have two signature drops each (the shipped data has none, since the old species
     materials were removed). Lets the tests keep covering the mechanic: birch drops clay/sapphire, every other species coal/emerald."""

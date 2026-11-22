@@ -242,6 +242,8 @@ class Registry:
         known = {getattr(e, "stat", None) for enchant in self.enchants.values() for e in enchant.effects} | TRAIT_ONLY_STATS
         problems = [f"smithing.toml [{t.id}]: unknown stat '{t.stat}'" for t in self.smithing.trait_pool if t.stat not in known]
         problems += [f"smithing.toml [extras]: unknown spirit '{i}'" for i in self.smithing.extras.spirits if i not in self.items]
+        if self.smithing.extras.nit not in self.items:
+            problems.append(f"smithing.toml [extras]: unknown nit item '{self.smithing.extras.nit}'")
         return problems
 
     def _validate_accessories(self) -> list[str]:
