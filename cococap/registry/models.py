@@ -478,6 +478,45 @@ class ElementRules(_Data):
     chain: float = Field(default=0.5, ge=0, le=1)  # a single-target storm hit also hits one other foe for this x damage
 
 
+class WeaponElementRules(_Data):
+    """What a weapon's imbued elements do on EVERY hit it makes (configs/combat.toml [weapon_elements]; plan: docs/plans/weapon-elements.md).
+    All numbers are first guesses (TODO(balance))."""
+
+    chance: float = Field(0.25, ge=0, le=1)  # per hit, per element, that its rider proc (frost chill, fire burn, storm chain, light heal, earth stun)
+    chance_double: float = Field(0.35, ge=0, le=1)  # the same when BOTH parts hold the element (a Resonance)
+    chill_value: float = Field(0.2, gt=0, le=1)  # frost: speed lost while chilled
+    chill_turns: int = Field(2, ge=1)
+    burn_value: float = Field(0.25, gt=0)  # fire: burn damage per turn, as a share of the attacker's attack
+    burn_turns: int = Field(3, ge=1)
+    chain_mult: float = Field(0.5, ge=0, le=1)  # storm: each chained hit does this x the hit that started it
+    chain_targets: int = Field(2, ge=1)  # ... to up to this many OTHER foes (alone: that many smaller hits into the same foe)
+    light_heal: float = Field(0.04, ge=0, le=1)  # light: share of your max hp healed when it procs
+    shadow_step: float = Field(0.02, ge=0, le=1)  # shadow: every hit raises the foe's execute threshold (share of its max hp) by this ...
+    shadow_cap: float = Field(0.12, ge=0, le=1)  # ... up to this; a non-boss foe at or under the threshold is executed
+    earth_pierce: float = Field(0.25, ge=0, lt=1)  # earth: share of the foe's defense every hit ignores
+    earth_stun: float = Field(0.08, ge=0, le=1)  # earth: chance a hit stuns the foe for a turn
+    # Resonances (both parts the same element)
+    glacial_freeze: float = Field(0.30, ge=0, le=1)  # frost x2: a chill proc on an already chilled foe freezes it solid (it skips a turn) with this chance
+    inferno_mult: float = Field(1.0, ge=0)  # fire x2: a burn that ends or whose foe dies explodes for its damage left x this, hitting the other foes
+    tempest_repeat: int = Field(2, ge=1)  # storm x2: every chain triggers this many times
+    radiant_heal_mult: float = Field(2.0, ge=1)  # light x2: your light healing is multiplied ...
+    radiant_ally: float = Field(0.5, ge=0, le=1)  # ... and your lowest-hp ally is healed this share of it
+    umbral_step: float = Field(0.03, ge=0, le=1)  # shadow x2: a bigger, faster threshold ...
+    umbral_cap: float = Field(0.20, ge=0, le=1)
+    umbral_instakill: float = Field(0.03, ge=0, le=1)  # ... and this chance per hit to execute a non-boss foe outright
+    tectonic_pierce_step: float = Field(0.05, ge=0, le=1)  # earth x2: defense shred stacks: every hit ignores this much more ...
+    tectonic_pierce_cap: float = Field(0.60, ge=0, lt=1)  # ... up to this share of the foe's defense
+    tectonic_heavy_power: float = Field(2.0, gt=0)  # earth x2: a skill with at least this power always stuns
+    # Special pairs
+    firefrost_power: float = Field(1.0, ge=0)  # fire + frost: a foe both chilled and burning is consumed in a blast of attack x this on EVERY foe ...
+    firefrost_slow: float = Field(0.2, gt=0, le=1)  # ... that also slows ...
+    firefrost_turns: int = Field(2, ge=1)  # ... and burns them
+    eclipse_step: float = Field(0.25, ge=0)  # light + shadow: every turn you act raises light healing and the shadow threshold step by this share ...
+    eclipse_cap: int = Field(4, ge=0)  # ... up to this many turns of it
+    maelstrom_stun: float = Field(0.15, ge=0, le=1)  # storm + earth: chains hit every foe, and each chained hit can stun (this chance) and shreds defense
+    names: dict[str, str] = {}  # sorted pair "a+b" -> its name (Glacial, Firefrost, ...); other pairs have none
+
+
 class CombatClass(_Data):
     """A fighting class, picked by the weapon in the combat slot."""
 
@@ -537,6 +576,7 @@ class CombatRules(_Data):
     weapons: dict[str, WeaponType]
     resources: dict[str, ResourceRules] = Field(default_factory=dict)  # by CombatClass.resource
     elements: ElementRules = Field(default_factory=ElementRules)
+    weapon_elements: WeaponElementRules = Field(default_factory=WeaponElementRules)
     encounters: list[Encounter] = Field(min_length=1)
     zones: dict[str, CombatZone] = Field(default_factory=dict)  # by combat location id, in order
     foe_weights: list[int] = Field(default_factory=lambda: [1, 1, 1, 1], min_length=4, max_length=4)  # Explore: odds of 1, 2, 3, 4 foes

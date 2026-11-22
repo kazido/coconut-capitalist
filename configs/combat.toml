@@ -920,6 +920,53 @@ on_hit_taken = 12
 shatter = 1.5          # a fire or storm hit on a chilled target deals x this and ends the chill
 chain = 0.5            # a single-target storm hit also hits one other enemy for x this
 
+# --- weapon elements: what an imbued weapon part does on EVERY hit (docs/plans/weapon-elements.md). All first guesses, TODO(balance). ---
+# One element: a chance per hit (frost chill, fire burn, storm chain, light heal, earth stun); shadow builds up and earth ignores defense every hit.
+# The same element on both parts is a Resonance (named below); fire+frost, light+shadow and storm+earth are special pairs; any other pair just has both riders.
+[weapon_elements]
+chance = 0.25
+chance_double = 0.35
+chill_value = 0.2
+chill_turns = 2
+burn_value = 0.25
+burn_turns = 3
+chain_mult = 0.5
+chain_targets = 2
+light_heal = 0.04
+shadow_step = 0.02
+shadow_cap = 0.12
+earth_pierce = 0.25
+earth_stun = 0.08
+glacial_freeze = 0.30
+inferno_mult = 1.0
+tempest_repeat = 2
+radiant_heal_mult = 2.0
+radiant_ally = 0.5
+umbral_step = 0.03
+umbral_cap = 0.20
+umbral_instakill = 0.03
+tectonic_pierce_step = 0.05
+tectonic_pierce_cap = 0.60
+tectonic_heavy_power = 2.0
+firefrost_power = 1.0
+firefrost_slow = 0.2
+firefrost_turns = 2
+eclipse_step = 0.25
+eclipse_cap = 4
+maelstrom_stun = 0.15
+
+# Sorted pair -> name (TODO(art): ui_element_<name> emoji for the three special pairs; resonances show the element emoji twice).
+[weapon_elements.names]
+"frost+frost" = "Glacial"
+"fire+fire" = "Inferno"
+"storm+storm" = "Tempest"
+"light+light" = "Radiant"
+"shadow+shadow" = "Umbral"
+"earth+earth" = "Tectonic"
+"fire+frost" = "Firefrost"
+"light+shadow" = "Eclipse"
+"earth+storm" = "Maelstrom"
+
 [classes.melee]
 name = "Melee"
 weapons = ["sword", "battleaxe", "daggers"]
