@@ -561,7 +561,7 @@ async def harvest(
     extras = harvest_extras(rng, reg, reg.item(taken["seed"]).seed.cycles, can.stats.get("drop_luck", 0.0) if can else 0.0, taken["zone"],
                             can.stats.get("rare_luck", 0.0) if can else 0.0, can.stats.get("drop_amount", 0.0) if can else 0.0)
     extras = stars.apply(extras, stars.progress(taken["zone"], len(reg.farming.field_seeds)), rng, reg)  # starred materials: the further the field, the better the star
-    part = await smithing.maybe_drop_part(user, taken["zone"], rng, reg)  # one part roll per harvest
+    part = await smithing.maybe_drop_part(user, rng, reg)  # one part roll per harvest
     accessory = await accessories.maybe_drop_accessory(user, "farming", rng, reg)  # one accessory roll per harvest
     anomaly = rng.randint(1, rules.anomaly_odds) == 1
     if crop_scroll := reg.item(taken["crop"]).crop.scroll:  # a rare scroll only this crop drops: 1 in its odds harvests

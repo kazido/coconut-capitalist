@@ -156,20 +156,18 @@ def part_line(part: ItemInstance, registry: Registry | None = None) -> str:
     return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part))}**{named}! Smith with it on Tools → Smithing."
 
 
-async def maybe_drop_part(
-    user: User, location: int, rng: random.Random, registry: Registry | None = None
-) -> ItemInstance | None:
+async def maybe_drop_part(user: User, rng: random.Random, registry: Registry | None = None) -> ItemInstance | None:
     """Roll once for a part from a skill action (every skill calls this once per action). Most actions give nothing.
 
-    `location` is the skill's 1-based location number (mine, water, forest zone, field); the part's tier comes from
-    the AREA that location lives in (two locations per area), so all four skills drop the same tiers in one area.
+    The part's tier comes from the AREA you are in (map world: you use the spots of the area you are in), so every skill
+    drops the same tiers in one area. Drops never give tier 1: T1 parts are bought from the area shops.
     """
-    from cococap.services.areas import area_of_location
+    from cococap.services import areas
 
     rules = _rules(registry)
     if rng.random() >= rules.part_drop_chance:
         return None
-    area = area_of_location(max(location, 1)) + 1
+    area = (await areas.state(user, registry)).current + 1
     # Areas past the last configured row use the last row's weights.
     area = min(area, max(w.area for w in rules.area_weights))
     return await roll_part(user, area, rng, registry=registry)

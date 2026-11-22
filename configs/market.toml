@@ -22,3 +22,10 @@ tier_weights = [0, 0, 0, 50, 35, 15, 0, 0]        # only the rich tiers. Tier 7-
 extra_traits = 1                   # one more trait than the tier normally rolls (capped at the pool)
 tier_price = [10000, 100000, 1000000, 5000000, 25000000, 100000000, 400000000, 1000000000]   # same scale as the merchant; its extra trait is the premium
 trait_premium = 0.25
+
+# Map world: every area shop from Twilight Desert on sells parts of its own tier (Twilight Desert T1 ... The Void T6; never T7+),
+# any part type, as often as you like. Each comes with `traits` random trait(s) rolled when you buy it, at `premium` x the
+# merchant's tier_price, so drops (more traits, never T1) and the merchant's set deals stay the better way to get parts.
+[area_parts]
+premium = 1.5    # TODO(balance)
+traits = 1

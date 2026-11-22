@@ -784,12 +784,10 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
     if bycatch is not None:
         await user.add_item(bycatch.id, 1)
     extras = catch_extras(rng or random.Random(), reg)
-    part_area = 1
     if cast.water is not None:  # starred materials: the deeper the water (its place in the list), the likelier a better star
         location = next(i for i, w in enumerate(rules.waters) if w.id == cast.water.id) + 1
-        part_area = location
         extras = stars.apply(extras, stars.progress(location, len(rules.waters)), rng or random.Random(), reg)
-    part = await smithing.maybe_drop_part(user, part_area, rng or random.Random(), reg)  # one part roll per catch
+    part = await smithing.maybe_drop_part(user, rng or random.Random(), reg)  # one part roll per catch
     accessory = await accessories.maybe_drop_accessory(user, "fishing", rng or random.Random(), reg)  # one accessory roll per catch
     for item_id, quantity in extras.items():
         await user.add_item(item_id, quantity)

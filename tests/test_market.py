@@ -139,3 +139,26 @@ def test_markets_never_sell_end_game_parts():
     """Owner: tier 7 and 8 parts come from drops only; no shop stocks them."""
     for cfg in (MERCHANT, BLACK):
         assert cfg.tier_weights[6] == 0 and cfg.tier_weights[7] == 0
+
+
+# ---- area shops sell parts of the area's tier (map world) ------------------------------------------------------------------
+async def test_each_area_shop_sells_its_own_tier_with_one_random_trait_at_a_premium(db):
+    user = await rich()
+    rules = REG.market.area_parts
+    await reach(user, REG.areas.areas[0].id)
+    assert await market.area_parts(user) is None  # the starting area sells no parts
+    for index in range(1, len(REG.areas.areas)):
+        await reach(user, REG.areas.areas[index].id)
+        offer = await market.area_parts(user)
+        assert offer.tier == index < 7 and offer.price == round(MERCHANT.tier_price[index - 1] * rules.premium)
+    await reach(user, REG.areas.areas[1].id)
+    before = user.purse
+    part = await market.buy_area_part(user, "base", __import__("random").Random(1))
+    await user.refresh()
+    assert part.template_id == "part_base" and part.rolled["tier"] == 1 and len(part.traits) == rules.traits
+    assert before - user.purse == (await market.area_parts(user)).price
+
+
+async def test_wild_drops_never_give_tier_one():
+    rules = REG.smithing
+    assert all(rules.weights_for_area(w.area)[0] == 0 for w in rules.area_weights)

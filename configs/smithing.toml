@@ -23,34 +23,35 @@ legacy_scroll_cap = 2
 # mythical: 1 in 5000 parts in area 7 (1 in 20000 in area 6), so most players never see one and the luckiest get one.
 # Guarded by tests/test_smithing.py::test_tier_pace.
 # How many traits a freshly dropped part rolls, by tier 1..8 (capped by the 3 generic part traits that exist now).
-fresh_traits = [1, 1, 2, 2, 3, 3, 3, 3]   # TODO(balance)
+fresh_traits = [1, 2, 2, 2, 3, 3, 3, 3]   # TODO(balance). Dropped parts beat shop parts (1 trait) from T2 up.
 
 [tiers]
 # Power a part gives at tier 1..8 (index 0 = tier 1). Three tier-1 parts ~ today's starter tool power (3).
 power = [1, 2, 3, 5, 7, 10, 14, 20]       # TODO(balance)
 
-# Tier drop weights per area (8 numbers, tier 1..8). Relative: areas 1-5 add to 100, area 6 to 20000, area 7 to 5000 (so Celestial can be 1).
+# Tier drop weights per area (8 numbers, tier 1..8). Tier 1 is never dropped (map world: T1 parts are bought in the area shops),
+# so its weight is 0 everywhere (it moved onto tier 2). Relative: areas 1-5 add to 100, area 6 to 20000, area 7 to 5000 (so Celestial can be 1).
 [[area_weights]]
 area = 1
-weights = [70, 25, 5, 0, 0, 0, 0, 0]       # TODO(balance)
+weights = [0, 95, 5, 0, 0, 0, 0, 0]       # TODO(balance)
 [[area_weights]]
 area = 2
-weights = [40, 40, 15, 5, 0, 0, 0, 0]      # TODO(balance)
+weights = [0, 80, 15, 5, 0, 0, 0, 0]      # TODO(balance)
 [[area_weights]]
 area = 3
-weights = [20, 35, 25, 15, 5, 0, 0, 0]     # TODO(balance)
+weights = [0, 55, 25, 15, 5, 0, 0, 0]     # TODO(balance)
 [[area_weights]]
 area = 4
-weights = [12, 28, 32, 20, 7, 1, 0, 0]    # TODO(balance)
+weights = [0, 40, 32, 20, 7, 1, 0, 0]    # TODO(balance)
 [[area_weights]]
 area = 5
-weights = [6, 16, 28, 30, 17, 3, 0, 0]       # TODO(balance)
+weights = [0, 22, 28, 30, 17, 3, 0, 0]       # TODO(balance)
 [[area_weights]]
 area = 6
-weights = [499, 1800, 4000, 6000, 5000, 2400, 300, 1]       # TODO(balance)
+weights = [0, 2299, 4000, 6000, 5000, 2400, 300, 1]       # TODO(balance)
 [[area_weights]]
 area = 7
-weights = [50, 250, 750, 1250, 1300, 1100, 299, 1]      # TODO(balance)
+weights = [0, 300, 750, 1250, 1300, 1100, 299, 1]      # TODO(balance)
 
 # Traits: a named bonus picked from one part. `stat` is a stat name the engines already read (the same names
 # enchants use). `amounts` = the value at each quality grade (Crude, Fine, Superb, Masterwork), scaled by quality mult.

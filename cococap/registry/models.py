@@ -2056,6 +2056,15 @@ class MarketShop(_Data):
         return v
 
 
+class AreaPartRules(_Data):
+    """Map world: every area shop from the shop's gate area on sells smithing parts of that area's tier (area 2 sells T1 ...
+    area 7 sells T6), with `traits` random trait(s) rolled when you buy, at `premium` x the merchant's tier price."""
+
+    premium: float = Field(default=1.5, ge=1)
+    traits: int = Field(default=1, ge=0, le=3)
+
+
 class MarketRules(_Data):
     merchant: MarketShop
     black_market: MarketShop
+    area_parts: AreaPartRules = AreaPartRules()

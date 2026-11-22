@@ -47,7 +47,7 @@ async def test_chance_one_always_gives_one_part_within_the_area_cap(db, monkeypa
     set_part_chance(monkeypatch, 1.0)
     user = await User.get(1)
     for i in range(20):
-        part = await smithing.maybe_drop_part(user, 1, Random(i), REG)
+        part = await smithing.maybe_drop_part(user, Random(i), REG)
         assert_one_part(part, 1)
 
 
@@ -55,7 +55,7 @@ async def test_chance_zero_never_gives_a_part(db, monkeypatch):
     set_part_chance(monkeypatch, 0.0)
     user = await User.get(1)
     for i in range(50):
-        assert await smithing.maybe_drop_part(user, 1, Random(i), REG) is None
+        assert await smithing.maybe_drop_part(user, Random(i), REG) is None
 
 
 # ---- one part per action, in each skill ---------------------------------------------------------------------
@@ -130,7 +130,7 @@ def fake_part_drop(monkeypatch, slot: str = "trim", tier: int = 3, traits: list[
 async def test_part_line_names_tier_type_and_traits(db, monkeypatch):
     fake_part_drop(monkeypatch, "trim", 3)
     user = await User.get(1)
-    part = await smithing.maybe_drop_part(user, 1, Random(1), REG)
+    part = await smithing.maybe_drop_part(user, Random(1), REG)
     line = smithing.part_line(part, REG)
     assert "T3" in line and "Trim part" in line
     assert smithing.trait_icons([RULES.trait_pool[0].id], RULES) in line
@@ -140,7 +140,7 @@ async def test_part_line_names_tier_type_and_traits(db, monkeypatch):
 async def test_part_line_has_no_parentheses_without_traits(db, monkeypatch):
     fake_part_drop(monkeypatch, "base", 1, traits=[])
     user = await User.get(1)
-    part = await smithing.maybe_drop_part(user, 1, Random(1), REG)
+    part = await smithing.maybe_drop_part(user, Random(1), REG)
     line = smithing.part_line(part, REG)
     assert "Base part" in line and "(" not in line
 

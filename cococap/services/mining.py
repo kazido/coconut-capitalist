@@ -860,7 +860,7 @@ async def settle_run(user: User, run: MineRun, registry: Registry | None = None)
     # starred ores: the further down the list of mines, the likelier a better star (one roll per ore stack)
     mine_no = next((i for i, s in enumerate(rules.mines, 1) if s.id == run.site.id), 1)
     run.haul = stars.apply(run.haul, stars.progress(mine_no, len(rules.mines)), run.rng, registry)
-    part = await smithing.maybe_drop_part(user, mine_no, run.rng, registry)  # one roll per run banked
+    part = await smithing.maybe_drop_part(user, run.rng, registry)  # one roll per run banked
     accessory = await accessories.maybe_drop_accessory(user, "mining", run.rng, registry)  # one accessory roll per run banked
     if run.mine_type.scroll and run.rng.random() < 1 / run.mine_type.scroll.odds:  # a mine type's own scroll: 1 in `odds` banked runs of it
         run.haul[run.mine_type.scroll.item] += 1

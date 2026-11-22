@@ -133,3 +133,46 @@ async def buy(user: User, shop: str, slot: int, now: float | None = None, regist
         raise
     await user.set_stat(_bought_key(shop, _window(cfg, now), slot), 1)
     return Offer(slot, offer.part_type, offer.tier, offer.traits, offer.price, True)
+
+
+# ---- area shops: parts of the area's tier (map world) -----------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class AreaParts:
+    tier: int
+    price: int  # bits per part
+    traits: int  # random traits each one comes with
+
+
+async def area_parts(user: User, registry: Registry | None = None) -> AreaParts | None:
+    """What the merchant of the area you are in sells in parts: area N (0-based) sells tier N, from the shop's gate area on.
+    None where it sells none (before the shop opens, or in the starting area)."""
+    reg = registry or get_registry()
+    if reg.market is None or not await areas.is_open(user, "shop", reg):
+        return None
+    tier = (await areas.state(user, reg)).current  # (area index 1 -> T1 ... index 6 -> T6)
+    if tier < 1 or tier >= PART_TIERS - 1:
+        return None
+    rules = reg.market.area_parts
+    return AreaParts(tier, round(reg.market.merchant.tier_price[tier - 1] * rules.premium), rules.traits)
+
+
+async def buy_area_part(user: User, part_type: str, rng: random.Random | None = None, registry: Registry | None = None):
+    """Buy one part of the area's tier; its trait(s) are rolled now, at random. Returns the new part."""
+    reg = registry or get_registry()
+    offer = await area_parts(user, reg)
+    if offer is None:
+        raise GameRuleError("The merchant here sells no parts.")
+    if part_type not in smithing.PART_TYPES:
+        raise GameRuleError("Unknown part type.")
+    rng = rng or random.Random()
+    pool = [t.id for t in smithing._rules(reg).trait_pool]
+    traits = rng.sample(pool, min(offer.traits, len(pool)))
+    try:
+        await user.remove_bits(offer.price)
+    except InsufficientFunds:
+        raise GameRuleError(f"You need {offer.price:,} bits for that.") from None
+    try:
+        return await user.give_instance(f"part_{part_type}", rolled={"tier": offer.tier}, traits=traits)
+    except Exception:
+        await user.add_bits(offer.price)  # the part never arrived: give the money back
+        raise

@@ -285,6 +285,36 @@ class BlackMarketPane(MarketPane):
     description = "Rich parts at steep prices, restocked every day"
 
 
+class AreaPartsPane(Screen):
+    """The area merchant's parts: this area's tier, one random trait each, any type, as many as you can pay for."""
+
+    label = "Parts"
+    emoji = emojis.Lazy("ui_merchant", "🧳")
+    description = "Parts of this area's tier, one random trait each"
+
+    async def build(self) -> Page:
+        reg = get_registry()
+        body = [*self.note_block(), text(f"You have **{emojis.bits(self.user.purse)}**")]
+        offer = await market.area_parts(self.user, reg)
+        if offer is None:
+            body.append(text("The merchant here sells no parts. Parts are sold from Twilight Desert on, one tier per area."))
+            return Page("Parts", body, accent=discord.Colour.gold().value)
+        body.append(text(f"**T{offer.tier}** parts · {offer.traits} random trait each · **{emojis.bits(offer.price)}** each\n"
+                         f"-# Dropped parts roll more traits, and the Travelling Merchant has set deals."))
+        body.append(row(*(button(smithing.part_label(t, offer.tier),
+                                 emoji=emojis.for_id("item", f"part_{t}_t{offer.tier}", reg.item(f"part_{t}").emoji) or None,
+                                 disabled=self.user.purse < offer.price, on_click=self._buy(t)) for t in smithing.PART_TYPES)))
+        return Page("Parts", body, accent=discord.Colour.gold().value)
+
+    def _buy(self, part_type: str):
+        async def go(interaction: discord.Interaction) -> None:
+            part = await market.buy_area_part(self.user, part_type)
+            await self.user.refresh()
+            await self.refresh(interaction, smithing.part_line(part))
+
+        return go
+
+
 class ShopScreen(TabsScreen):
     """The Shop page: buy seeds and supplies, and sell what you have one item at a time (ShopPane)."""
 
@@ -292,4 +322,4 @@ class ShopScreen(TabsScreen):
     label = "Shop"
     emoji = emojis.Lazy("ui_shop", "🛒")
     description = "Buy seeds and supplies, or sell what you've gathered one item at a time"
-    panes = {"buy": ShopPane, "merchant": MerchantPane, "black_market": BlackMarketPane}
+    panes = {"buy": ShopPane, "parts": AreaPartsPane, "merchant": MerchantPane, "black_market": BlackMarketPane}
