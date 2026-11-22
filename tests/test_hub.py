@@ -2166,6 +2166,8 @@ async def test_the_map_shows_the_travelling_merchant_where_it_stands_today(db):
     await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=where))
     nav, inter = await hub("map")
     await open_row(nav, inter, "Travelling Merchant")
+    while nav.screen.id == "dialogue":  # the merchant greets you first (ui/dialogue.py)
+        await click(nav, inter, "Continue")
     assert nav.screen.id == "shop" and "Restocks in" in all_text(nav)
     away = 0 if where else 1
     await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=away))
