@@ -10,6 +10,21 @@ Status: built on design (rules, Tools tab, shop basics, drops, Light skills tab)
 - Skill-specific examples: +5 foraging power, +5% mining xp, or real engine stats. Global ones define playstyles.
 - Design rules from the owner: NOT plain "more rare drops", and NOT sell value (players would swap it in only to sell).
 - To do: brainstorm the global and skill trait pools with the owner (they want help with ideas), then rework `configs/accessories.toml`, `services/accessories.py`, the Tools tab and the shop basics.
+### Decided in the accessory interview (2026-11-22)
+- **Main slot = x2** the accessory's value (a skill slot gives x1). Two copies of the same stat stack (a copy in main + a copy in the skill slot), so a dialed-in build wants duplicates at a high tier.
+- **Global accessories are feature boosts** (they define HOW you play, not just a number). A global accessory only drops once you have unlocked its feature (so it is never dead in your bag).
+- **Skill-specific pool is ~70% real skill stats** (bigger numbers: wyrmhole chance, boss luck, seed back, double chop, ...) and **~30% flat power or xp** (smaller numbers). Giving up the xp/power for a specific stat must be a real, noticeable choice.
+- Tier scaling like parts (T1-T8). 1 trait per accessory.
+
+### DRAFT pool (owner reacts; every number TODO(balance))
+Global (feature boosts, drop only after the feature unlocks):
+- **Courier's Seal**: +% xp and reward from shipments. **Town Crier's Badge**: +% xp and drops from community trees. **Wyrmcaller**: bigger wyrmhole rewards. **Hunter's Mark**: more from minibosses and fishing bosses.
+- **Delver's Compass**: more xp and drops from dungeons. **Foundation Seal**: bigger Releaf Foundation contributions. **Gem Polish**: reactor gems are stronger. **Workshop Apron**: more smithing xp and a better quality roll.
+- **Pet Bond**: pets earn more xp and haul more (replaces the old static pet boosts).
+- Owner had no preference on: Part Finder, Opening Strike, Bit Magnet (kept out of the draft; could return).
+Skill-specific: ~70% real stats from what the engines read today (mining: wyrmhole_chance, vault_gem, braces, magnet_save, reactor_cool, auto_hours; fishing: boss_luck, chum, slips, treasure_luck, net_cast; foraging: double_chop, clean_cut, evergreen, final_cut; farming: seed_back, crop_yield, golden_chance, heirloom) and ~30% `power` / `scholar` (xp).
+Combat: class accessories (see open question below).
+
 
 
 Accessories are where the STAT bonuses live now (enchants are abilities only; part traits are generic only).
