@@ -11,9 +11,10 @@ Builds on `weapon-parts.md` (Core + Binding parts, 9 weapon traits) and `accesso
 - **Skills**: each weapon type has its OWN skill POOL (about 8); class level unlocks them and the player slots 4 (the loadout picker stays). Pools share basics: e.g. all bows share a basic arrow;
   crossbows share a weaker multi-hit basic. The 3rd and 4th skills usually depend on the type. About 90+ skills to author: do it type by type, 4 basics first, then unlockables.
 - **Dropped chase weapons**: named, NOT craftable, with their own special skill sets, dropping from specific areas at low odds; some weaker named drops too. All 4 classes. Rule: crafted weapon = skills by type, dropped weapon = its own set.
-- **Elements**: Frost, Fire, Storm, Poison, Holy, Shadow, Earth (Earth and Metal are one element). BOTH weapon parts (Core and Binding) can carry an element, so a weapon is none, one, doubled, or a mixed pair
-  (7 doubles + 21 mixed pairs). Every combo gets a name. Elements apply to every class (a frost sword, a fire bow).
+- **Elements** (owner-edited, see `weapon-elements.md`): Frost, Fire, Storm, Holy, Shadow, Earth (poison cut). BOTH weapon parts can carry one; elements apply to every class. A weapon with 2 elements
+  imbues 2 of its 4 slotted skills (the player picks which on the Class page). Only doubled elements (Resonance) and 3 special pairs (Firefrost, Eclipse, Maelstrom) are named; other pairs are basic.
+- **Skill design**: the OWNER designs most class skills themselves (`weapon-skills.md` is their worksheet); Claude builds what they write.
 - Tools stay as is (no special tool drops); the old pixel art question is the owner's later call.
 
 ## Open (interview next, one theme at a time)
-What each element does on its own; what a doubled element does; special pair interactions (fire+frost, holy+shadow, storm+earth, ...); combo names; the skill pool per type; chase weapon list and areas; weapon-type art; migration of today's sword/bow/staff/shield.
+Tempest scope and the imbue-picking UI (see `weapon-elements.md`); the skill pool per type (owner's worksheet `weapon-skills.md`); chase weapon list and areas; weapon-type art; migration of today's sword/bow/staff/shield.
