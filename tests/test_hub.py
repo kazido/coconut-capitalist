@@ -665,14 +665,16 @@ async def go_to_area(user, index):
 
 
 @pytest.mark.world
-async def test_a_new_players_map_has_fishing_open_combat_waiting_and_no_mining(db):
+async def test_a_new_players_map_shows_only_fishing_and_combat_appears_at_its_level(db):
     nav, _ = await hub("map")
     text = all_text(nav)
-    assert "Slime Hill" in text and "Fishing" in text and "Mining" not in text
+    assert "Slime Hill" in text and "Fishing" in text
+    assert "Combat" not in text and "Mining" not in text and "Smithing" not in text  # shut things are hidden, not greyed out
     gate = get_registry().areas.gate("combat")
-    assert "Combat" in text and f"{gate.skill} level {gate.level}" in text  # shown, but shut until the fishing level
-    opens = [b for b in buttons(nav) if b.label == "Open"]
-    assert [b.disabled for b in opens[:2]] == [False, True]  # Fishing open, Combat not yet
+    user = await User.get(1)
+    await user.update_skill(gate.skill, lambda s: setattr(s, "xp", User.level_to_xp(gate.level + 1)))
+    nav, _ = await hub("map")
+    assert "Combat" in all_text(nav)
 
 
 async def test_shop_has_a_section_per_skill_and_filters(db):
