@@ -235,6 +235,6 @@ def test_nothing_drops_only_at_rotating_spots():
     # foraging's drops come from one shared pool any forest can give (not per forest), and foraging has fixed forests
     fixed |= {i.id for i in REG.items.values() if i.skill == "foraging" and i.drop}
     for skill, per_spot in loot.items():
-        for loc, items in zip(REG.locations[skill], per_spot):
+        for loc, items in zip(REG.locations[skill], per_spot, strict=True):
             (fixed if loc.fixed else rotating).update(items)
     assert not rotating - fixed, sorted(rotating - fixed)
