@@ -19,3 +19,27 @@ async def test_merchant_talks_line_by_line_then_opens_its_tab(db):
         assert any(name == "portrait.png" for name, _ in nav._files)
         await click(nav, inter, "Continue")
     assert nav.screen.id == "shop" and "Restocks in" in all_text(nav)  # the merchant's tab, not the Buy tab
+
+
+@pytest.mark.asyncio
+async def test_a_once_only_dialogue_plays_the_first_time_only(db):
+    from cococap.ui.dialogue import DialogueScreen, talk
+
+    nav, inter = await hub("map")
+    opened = []
+
+    async def then(interaction):
+        opened.append(True)
+
+    async def meet():
+        await talk(nav.screen, inter, DialogueScreen(nav, "Stranger", "stranger", ["Hello."], then, once="stranger:0"))
+
+    await meet()
+    assert nav.screen.id == "dialogue" and not opened
+    await click(nav, inter, "Continue")
+    assert opened == [True]
+    await meet()  # second time: straight through, no dialogue page
+    assert opened == [True, True]
+    nav2, inter2 = await hub("map", user_id=2)  # seen is per player
+    await talk(nav2.screen, inter2, DialogueScreen(nav2, "Stranger", "stranger", ["Hello."], then, once="stranger:0"))
+    assert nav2.screen.id == "dialogue"

@@ -121,7 +121,8 @@ class MapScreen(Screen):
                 await self.go(interaction, "shop", tab=shop)
                 return
             then = self._opener("shop", tab=shop)
-            await talk(self, interaction, DialogueScreen(self.nav, cfg.name, shop, list(cfg.dialogue), then))
+            once = f"{shop}:{(await areas.state(self.user)).current}" if cfg.dialogue_once else None
+            await talk(self, interaction, DialogueScreen(self.nav, cfg.name, shop, list(cfg.dialogue), then, once=once))
 
         return go
 

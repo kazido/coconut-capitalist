@@ -1,6 +1,9 @@
 """Talking to a character (an NPC, a shopkeeper): one page per line, the character's portrait beside it, and Continue.
 Continue shows the next line, and after the last one runs `then` (usually: open the shop). Any character screen opens with
-this first: build a DialogueScreen and hand it to `talk`."""
+this first: build a DialogueScreen and hand it to `talk`.
+
+A dialogue with a `once` key plays only the first time: once a player has clicked through it, `talk` skips straight to
+`then`. Use a key that names what makes it new, e.g. "merchant:<area id>" to greet the player once per area."""
 
 import io
 from functools import lru_cache
@@ -9,8 +12,28 @@ from pathlib import Path
 import discord
 
 from cococap import emojis
+from cococap.services import community
 from cococap.ui.components import button, row, section, thumb
 from cococap.ui.nav import Handler, Page, Screen
+
+_SEEN_DEFAULT = {"seen": []}
+
+
+def _seen_key(user_id: int) -> str:
+    return f"dialogue_seen:{user_id}"
+
+
+async def has_seen(user_id: int, once: str) -> bool:
+    return once in (await community.read(_seen_key(user_id), _SEEN_DEFAULT))["seen"]
+
+
+async def mark_seen(user_id: int, once: str) -> None:
+    def add(data: dict) -> None:
+        if once not in data["seen"]:
+            data["seen"].append(once)
+
+    await community.update(_seen_key(user_id), _SEEN_DEFAULT, add)
+
 
 _PORTRAITS = Path(__file__).resolve().parent.parent / "assets" / "portraits"
 
@@ -61,9 +84,11 @@ class DialogueScreen(Screen):
 
     id = "dialogue"
 
-    def __init__(self, nav, name: str, portrait_id: str, lines: list[str], then: Handler, emoji: str | None = None):
+    def __init__(self, nav, name: str, portrait_id: str, lines: list[str], then: Handler, emoji: str | None = None,
+                 once: str | None = None):
         super().__init__(nav)
         self.name, self.portrait_id, self.lines, self.then, self.emoji = name, portrait_id, lines or ["..."], then, emoji
+        self.once = once  # play only the first time (see the module doc)
         self.label = name
         self.at = 0
 
@@ -78,10 +103,16 @@ class DialogueScreen(Screen):
             self.at += 1
             await self.refresh(interaction)
         else:
+            if self.once:  # (marked at the end, so leaving halfway through shows it again next time)
+                await mark_seen(self.user.id, self.once)
             await self.then(interaction)
 
 
 async def talk(screen: Screen, interaction: discord.Interaction, dialogue: DialogueScreen) -> None:
-    """Show `dialogue` in place of `screen` (Back still goes where it went from `screen`)."""
+    """Show `dialogue` in place of `screen` (Back still goes where it went from `screen`); a once-only dialogue the player has
+    already seen goes straight to its `then`."""
+    if dialogue.once and await has_seen(screen.user.id, dialogue.once):
+        await dialogue.then(interaction)
+        return
     screen.nav.screen = dialogue
     await screen.nav.refresh(interaction)

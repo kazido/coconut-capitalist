@@ -2064,6 +2064,7 @@ class MarketShop(_Data):
     name: str
     line: str = ""  # what the shopkeeper says (Map row and its tab)
     dialogue: list[str] = []  # what they say, one line per Continue, before their shop opens (ui/dialogue.py)
+    dialogue_once: bool = False  # true: the dialogue plays only the first time you meet them in each area
     # (where and when it opens is its [[gate]] in areas.toml: traveling_merchant / black_market; services/market.py)
     refresh_seconds: int = Field(ge=60)
     slots: int = Field(ge=1, le=10)
