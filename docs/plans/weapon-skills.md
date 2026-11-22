@@ -3,12 +3,15 @@ Status: OWNER WORKSHEET (2026-11-22). The owner designs most class skills in the
 # Weapon skill pools: how to edit
 
 The tables live in spreadsheets now (open in Sheets, Numbers or Excel; keep the header row):
-- **`weapon-skills.csv`**: one row per skill slot. 12 weapon types x 8 slots. Sword, Bow, Staff and Shield are pre-filled with today's skills; the rest are blank rows to fill.
+- **`weapon-skills.csv`**: one row per skill slot. 12 weapon types x 8 slots, all drafted from your `weapon-types.csv` identities (Sword and Shield keep today's skills, Bow keeps its first five). `NEW` marks effects the engine doesn't have yet. Tweak freely.
 - **`weapon-types.csv`**: one row per weapon type: its identity in your words, plus notes.
-- **`chase-weapons.csv`**: dropped, named weapons (name, class, type, where it drops, odds, skills, what is special).
+- **`chase-weapons.csv`**: dropped, named weapons: 18 drafted (tier 2 to 8, early ones from the first zones), each with a few unique skills and a quirk.
 
 ## Rules
-- Each type has a pool of about 8 skills. Class level unlocks them (**Class lvl**) and the player slots 4. Slot 1 is the type's **basic** (no cooldown, class lvl 0).
+- Each type has a pool of 8 skills and the player slots 4. Slot 1 is the type's **basic** (no cooldown).
+- **Skills unlock by WEAPON TIER** (**Weapon tier** column), not only class level: slots 1-4 are the starter four (T1), slot 5 unlocks at T3, slot 6 at T5, slot 7 at T7, slot 8 at T8.
+  So a T3 weapon has 1 extra skill and a T7 weapon has 3. The **Class lvl** column is a suggested extra gate; clear it if tier alone should decide.
+  Dropped chase weapons follow the same idea: the lower the tier, the fewer unique skills (see `chase-weapons.csv`).
   Types in a class can SHARE basics: type the same skill name and numbers in both types (e.g. all bows share Quick Shot; crossbows get a weaker multi-hit basic).
 - Slots 3 and 4 of the starting set usually depend on the type. Dropped chase weapons have their own sets.
 - Leave a row blank to cut it. Write `NEW` in **Effects** for something the engine can't do yet and describe it in **What it does**: I'll build it.
