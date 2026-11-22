@@ -9,6 +9,7 @@ dialogue = [
     "Ah, a customer! Don't mind the dust, the cart's come a long way.",
     "Parts, fresh off the road. Set traits, fair-ish prices. Have a look.",
 ]
+dialogue_once = false              # true: greet only the first time you meet them in each area
 # Opens and stands where its [[gate]] (traveling_merchant) in areas.toml says: one of your reached areas each day.
 refresh_seconds = 3600             # new stock every hour
 slots = 3
