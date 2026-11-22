@@ -24,7 +24,7 @@ class MapScreen(Screen):
     label = "Map"
     emoji = emojis.icon("ship", "🚢")  # (no map icon yet: ART TODO ui_map)
     description = "Where you are, what is here, and where to sail"
-    links = ("ship", "shop", "forge", *SKILL_SCREENS.values())
+    links = ("ship", "shop", "forge", "imbue",*SKILL_SCREENS.values())
 
     async def build(self) -> Page:
         reg = get_registry()
@@ -67,12 +67,28 @@ class MapScreen(Screen):
     async def _places(self, reg) -> list:
         """Fixed places that stand in this area: the Forge (and the wizards who imbue weapon parts). Shown only where you can use them."""
         out = []
-        if await forge.is_here(self.user, reg):
+        if await forge.stands_here(self.user, forge.FEATURE, reg):
             cfg = forge.config(reg)
             said = f"\n*\"{cfg.line}\"*" if cfg.line else ""
             icon = emojis.ui("forge", "🔥")  # ART TODO: ui_forge
             out.append(section(f"### {icon} {cfg.name}{said}", accessory=button("Open", on_click=self._opener("forge"))))
+        for who in forge.config(reg).imbuers:
+            if await forge.stands_here(self.user, who.id, reg):
+                said = f"\n*\"{who.line}\"*" if who.line else ""
+                out.append(section(f"### {emojis.ui('element_light', '✨')} {who.name}{said}", accessory=button("Open", on_click=self._imbuer_greeter(who.id))))
         return [sep(), *out] if out else []
+
+    def _imbuer_greeter(self, imbuer_id: str):
+        """Talk to the wizard first (his dialogue in forge.toml, the first time only), then open his imbuing page."""
+        async def go(interaction: discord.Interaction) -> None:
+            who = forge.imbuer(imbuer_id)
+            then = self._opener("imbue", imbuer=imbuer_id)
+            if not who.dialogue:
+                await then(interaction)
+                return
+            await talk(self, interaction, DialogueScreen(self.nav, who.name, who.id, list(who.dialogue), then, once=f"imbuer:{who.id}"))
+
+        return go
 
     async def _events(self, here, reg) -> list:
         """Rotating events: the Travelling Merchant (a different reached area each day) and the Black Market get a row where they

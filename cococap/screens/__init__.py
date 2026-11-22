@@ -37,6 +37,7 @@ from .map import MapScreen
 from .ship import ShipScreen
 from .shipments import ShipmentsScreen
 from .shop import ShopScreen
+from .imbue import ImbueScreen
 from .smithing import ForgeScreen, SmithingScreen
 from .tools import ToolsScreen
 from .trade import TradeScreen
@@ -59,6 +60,7 @@ SCREENS: dict[str, type[Screen]] = {
         CheckInScreen,
         MapScreen,
         ForgeScreen,
+        ImbueScreen,
         SmithingScreen,
         FarmScreen,
         CombatScreen,

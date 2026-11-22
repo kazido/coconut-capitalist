@@ -4,3 +4,62 @@
 name = "The Forge"
 line = "Bring me two good parts and some nits, and I'll make you something that bites."
 kinds = ["battleaxe", "daggers", "crossbow", "sling", "wand", "orb", "mace", "gauntlets"]
+
+# The six elements. A weapon part holds at most one; the wizards imbue them (a wizard takes one `spirit_of_<id>`). Combat riders: configs/combat.toml [weapon_elements].
+# TODO(art): ui_element_<id> emoji; `glyph` is the plain fallback.
+[[element]]
+id = "fire"
+name = "Fire"
+glyph = "🔥"
+
+[[element]]
+id = "frost"
+name = "Frost"
+glyph = "❄️"
+
+[[element]]
+id = "storm"
+name = "Storm"
+glyph = "⚡"
+
+[[element]]
+id = "light"
+name = "Light"
+glyph = "✨"
+
+[[element]]
+id = "shadow"
+name = "Shadow"
+glyph = "🌑"
+
+[[element]]
+id = "earth"
+name = "Earth"
+glyph = "🪨"
+
+# The wizards (the owner will rename them: names live here). He imbues loose parts of ONE type only, in his own area (his [[gate]] in areas.toml),
+# for one spirit of the chosen element plus a bits fee by the part's tier. Imbuing again replaces the old element (the old spirit is lost).
+# Tool parts cannot be imbued. TODO(art): a portrait each (assets/portraits/<id>.png; a placeholder shows until then).
+[[imbuer]]
+id = "dune_wizard"
+name = "The Dune Wizard"
+part = "core"
+line = "Bring me a core and a spirit. I'll teach the heart of your weapon a new song."
+dialogue = [
+    "Hm? Another traveller. The dunes send me one every few moons.",
+    "I can sing an element into a weapon's core, if you bring me its spirit.",
+    "My brother does the same for bindings, far above the clouds. Between us, a weapon can learn two songs.",
+]
+fee = [1000, 5000, 20000, 100000, 500000, 2500000, 10000000, 50000000]   # TODO(balance)
+
+[[imbuer]]
+id = "glade_wizard"
+name = "The Glade Wizard"
+part = "binding"
+line = "My brother sings to cores. I tend the grip: what holds a weapon holds its magic."
+dialogue = [
+    "Ah, you carry the dunes' dust. You've met my brother.",
+    "I imbue bindings, the part that holds a weapon together. Bring a spirit and I'll weave it in.",
+    "Two parts, two elements. Match them and something older wakes up.",
+]
+fee = [1000, 5000, 20000, 100000, 500000, 2500000, 10000000, 50000000]   # TODO(balance)

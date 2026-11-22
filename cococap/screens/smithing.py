@@ -141,7 +141,7 @@ class SmithingPane(Screen):
         part = mine_slot[idx]
 
         if self.sub == "trait":
-            body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part))}\n"
+            body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part), smithing.element_of(part))}\n"
                                     "Choose the trait this part gives the tool:", _thumb(slot, part)))
             keep = smithing.kept_for(rules, self.kind or "", _tier(part))
             chosen = self.picks.get(part.id, [])
@@ -165,11 +165,11 @@ class SmithingPane(Screen):
             return Page(self.title, body, accent=0xB8860B)
 
         # Browse: the dropdown and the arrows move through the same list of parts.
-        body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part))} "
+        body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part), smithing.element_of(part))} "
                                 f"({idx + 1}/{len(mine_slot)})\n{self._trait_lines(part, rules, fitting)}", _thumb(slot, part)))
         start = idx // 25 * 25
         body.append(row(select(f"{slot.title()} part...", [
-            discord.SelectOption(label=f"{smithing.part_label(slot, _tier(i))} {_trait_names(i, rules)}"[:100],
+            discord.SelectOption(label=f"{smithing.part_label(slot, _tier(i), element=smithing.element_of(i), plain=True)} {_trait_names(i, rules)}"[:100],
                                  value=str(n), default=n == idx, emoji=_part_emoji(slot, i))
             for n, i in enumerate(mine_slot) if start <= n < start + 25
         ], self._browse_to)))
@@ -208,7 +208,7 @@ class SmithingPane(Screen):
         for slot in self.slots:
             inst = picked[slot]
             icon = smithing.trait_icons(self.picks.get(inst.id, []), rules)
-            body.append(text(f"{smithing.part_label(slot, _tier(inst), smithing.is_restricted(inst))} {icon}"))
+            body.append(text(f"{smithing.part_label(slot, _tier(inst), smithing.is_restricted(inst), smithing.element_of(inst))} {icon}"))
         kind = self.kind.title() if self.kind else "-"
         body.append(text(f"Kind **{kind}** · power **{power:g}** before quality"))
         if nit_line := await self._nit_line(picked, rules):
@@ -346,7 +346,7 @@ class PartsPane(Screen):
         body = [*self.note_block()]
         for slot in smithing.ALL_PART_TYPES:
             ps = [i for i in mine if _slot_of(i) == slot]
-            lines = [f"{smithing.part_label(slot, _tier(i), smithing.is_restricted(i))} {smithing.trait_names(i.traits, rules)}" for i in ps] or ["none"]
+            lines = [f"{smithing.part_label(slot, _tier(i), smithing.is_restricted(i), smithing.element_of(i))} {smithing.trait_names(i.traits, rules)}" for i in ps] or ["none"]
             kind = "Weapon" if smithing.is_weapon_part(slot) else "Tool"
             body.append(text("\n".join([f"**{kind} {slot}** ({len(ps)})", *lines])))
 

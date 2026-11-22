@@ -282,6 +282,10 @@ class Registry:
         problems += self._validate_recipes()
         problems += self._validate_smithing()
         problems += self._validate_accessories()
+        if self.forge is not None:
+            problems += [f"forge.toml [[element]] {e.id}: needs the item spirit_of_{e.id}" for e in self.forge.elements if f"spirit_of_{e.id}" not in self.items]
+            problems += [f"forge.toml [[imbuer]] {i.id}: needs a [[gate]] in areas.toml" for i in self.forge.imbuers
+                         if self.areas and i.id not in {g.feature for g in self.areas.gates}]
         if self.scrolls is not None:
             for skill in ("mining", "foraging"):
                 source = getattr(self.scrolls, skill)

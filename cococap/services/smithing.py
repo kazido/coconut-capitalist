@@ -63,10 +63,25 @@ def part_emoji(slot: str, tier: int) -> str:
     return emojis.get(f"part_{slot}_t{tier}", "🧩")
 
 
-def part_label(slot: str, tier: int, restricted: bool = False) -> str:
-    """How a part reads everywhere: "Base Part (T8)". The rarity is the tier, so it is not spelled out."""
+def element_of(part) -> str | None:
+    """The element a part instance (rolled) or a weapon's part dict holds, or None."""
+    data = part.rolled if isinstance(part, ItemInstance) else (part or {})
+    return data.get("element") or None
+
+
+def element_icon(element: str, registry: Registry | None = None, plain: bool = False) -> str:
+    """An element's emoji (`ui_element_<id>`), else its glyph. `plain` = the glyph only, for button/select text."""
+    reg = registry or get_registry()
+    glyph = reg.forge.element(element).glyph if reg.forge else ""
+    return glyph if plain else emojis.ui(f"element_{element}", glyph)
+
+
+def part_label(slot: str, tier: int, restricted: bool = False, element: str | None = None, plain: bool = False) -> str:
+    """How a part reads everywhere: "Base Part (T8)". The rarity is the tier, so it is not spelled out. An imbued part
+    adds its element emoji (`plain` = the glyph, for select text where custom emoji do not render)."""
     mark = f" {emojis.icon('restricted', '🔺')}" if restricted else ""
-    return f"{slot.title()} Part (T{tier}){mark}"
+    el = f" {element_icon(element, plain=plain)}" if element else ""
+    return f"{slot.title()} Part (T{tier}){mark}{el}"
 
 
 # Plain glyphs for button/select text and until the `ui_trait_<stat>` emoji load (art/gen/trait_icons.py, raven_magic.toml).
@@ -150,7 +165,11 @@ def kept_for(rules: SmithingRules, kind: str, tier: int) -> int:
 
 
 def _flag(part) -> dict:
-    return {"restricted": 1} if is_restricted(part) else {}
+    """What a part carries onto a weapon (and back off it again): the restricted flag and its element."""
+    flag = {"restricted": 1} if is_restricted(part) else {}
+    if element := element_of(part):
+        flag["element"] = element
+    return flag
 
 
 def enchant_cap_of(parts: dict) -> int:
@@ -227,7 +246,7 @@ def part_line(part: ItemInstance, registry: Registry | None = None) -> str:
     rules = _rules(reg)
     slot = part.template_id.removeprefix("part_")
     named = f" {trait_icons(part.traits, rules)}" if part.traits else ""
-    return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part))}**{named}! Smith with it on Tools → Smithing."
+    return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part), element_of(part))}**{named}! Smith with it on Tools → Smithing."
 
 
 async def _area_for_drops(user: User, rules: SmithingRules, registry: Registry | None) -> int:

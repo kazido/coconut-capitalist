@@ -157,7 +157,7 @@ class ToolsPane(Screen):
             lines = ["**Parts**"]
             for slot in inst.parts:
                 part = inst.parts.get(slot, {})
-                lines.append(f"{smithing.part_label(slot, int(part.get('tier', 1)), smithing.is_restricted(part))} "
+                lines.append(f"{smithing.part_label(slot, int(part.get('tier', 1)), smithing.is_restricted(part), smithing.element_of(part))} "
                              + smithing.trait_names(smithing.part_traits(part), reg.smithing))
             body.append(text("\n".join(lines)))
         extra = []

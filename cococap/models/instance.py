@@ -9,7 +9,7 @@ class ItemInstance:
     id: int
     owner_id: int
     template_id: str
-    rolled: dict[str, float] = field(default_factory=dict)
+    rolled: dict[str, float | int | str] = field(default_factory=dict)
     enchants: dict[str, int] = field(default_factory=dict)
     traits: list[str] = field(default_factory=list)
     smith_id: int | None = None  # set only for tools a player smithed

@@ -137,6 +137,15 @@ area = "rust_belt"
 feature = "forge"
 area = "rust_belt"
 
+# The two wizards who imbue weapon parts with an element (configs/forge.toml): the Dune Wizard (cores) and his brother (bindings).
+[[gate]]
+feature = "dune_wizard"
+area = "twilight_desert"
+
+[[gate]]
+feature = "glade_wizard"
+area = "aerial_glades"
+
 [[gate]]
 feature = "farming"
 area = "cadrega_city"

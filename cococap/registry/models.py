@@ -1705,7 +1705,7 @@ class ShipTier(_Data):
 LOCATIONS_PER_AREA = 2
 LOCATION_SKILLS = ("mining", "fishing", "foraging", "farming", "combat")  # skills with locations (spots on the map)
 GATED_SKILLS = (*LOCATION_SKILLS, "smithing")
-SITES = ("shop", "traveling_merchant", "black_market", "forge")
+SITES = ("shop", "traveling_merchant", "black_market", "forge", "dune_wizard", "glade_wizard")
 
 
 class Gate(_Data):
@@ -2147,12 +2147,46 @@ class MarketRules(_Data):
 
 
 # ---- The Forge (configs/forge.toml, services/forge.py; plan: docs/plans/forge-imbuing.md) ----------------------------------------------
+class Element(_Data):
+    """One of the six elements a weapon part can be imbued with (the matching `spirit_of_<id>` item pays for it)."""
+
+    id: str
+    name: str
+    glyph: str  # plain emoji until the art `ui_element_<id>` exists
+
+
+class Imbuer(_Data):
+    """A wizard who imbues ONE part type with an element. He stands in the area of his `[[gate]]` (feature = his id) in areas.toml."""
+
+    id: str  # also the gate feature
+    name: str  # TODO(owner): placeholder names
+    part: str  # "core" or "binding"
+    line: str = ""  # said on the Map row
+    dialogue: list[str] = []  # one line per Continue, before the imbue page opens
+    fee: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # bits per part tier, on top of the spirit. TODO(balance)
+
+    @field_validator("part")
+    @classmethod
+    def _part(cls, v: str) -> str:
+        if v not in ("core", "binding"):
+            raise ValueError("an imbuer imbues core or binding parts")
+        return v
+
+
 class ForgeRules(_Data):
     """The Forge: a place in one area (its `forge` [[gate]] in areas.toml) that alone can make the specialty weapon types."""
 
     name: str
     line: str = ""  # what the smith says (Map row)
     kinds: list[str] = Field(min_length=1)  # the weapon types only the Forge can make (the Smithing page makes the rest)
+    elements: list[Element] = Field(alias="element", min_length=1)
+    imbuers: list[Imbuer] = Field(alias="imbuer", min_length=1)
+
+    def element(self, element_id: str) -> Element:
+        return next(e for e in self.elements if e.id == element_id)
+
+    def imbuer(self, imbuer_id: str) -> Imbuer:
+        return next(i for i in self.imbuers if i.id == imbuer_id)
 
     @model_validator(mode="after")
     def _kinds(self):
@@ -2162,6 +2196,9 @@ class ForgeRules(_Data):
             raise ValueError(f"forge kinds {bad} are not weapon types")
         if len(set(self.kinds)) != len(self.kinds):
             raise ValueError("forge kinds must be distinct")
+        for group, ids in (("elements", [e.id for e in self.elements]), ("imbuers", [i.id for i in self.imbuers])):
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"forge {group} must be distinct")
         return self
 
 

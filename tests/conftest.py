@@ -144,6 +144,11 @@ def _open_world(request, monkeypatch):
 
     monkeypatch.setattr(forge, "where_text", forge_anywhere)  # the Forge works wherever you are
 
+    async def wizard_anywhere(user, imbuer_id, registry=None):
+        return None
+
+    monkeypatch.setattr(forge, "imbuer_where_text", wizard_anywhere)  # and so do the wizards
+
 
 @pytest.fixture(autouse=True)
 def _quiet_levelups(request, monkeypatch):
