@@ -11,6 +11,12 @@
 
 [[entry]]
 date = "2026-11-22"
+title = "The Forge, nits and element imbuing"
+body = "- **Nits** are a new material that **every skill action and won fight** drops, a few at a time. **Forging any weapon costs nits**, more for better parts.\n- **The Forge** opens at the **Rust Belt** (stand there and open it from the Map). Only the Forge can make the specialty weapons: Battle Axe, Daggers, Crossbow, Sling, Wand, Orb, Mace and Gauntlets. The Smithing page still makes the four tools and one basic weapon per class (Sword, Bow, Staff, Shield).\n- **Wizards imbue weapon parts.** The Dune Wizard (Twilight Desert) imbues **cores**, his brother the Glade Wizard (Aerial Glades) imbues **bindings**. Each takes one element spirit and some bits. Imbue loose parts before you forge; a part holds one element and imbuing again replaces it.\n- **Elements fight for you.** Fire burns, Frost chills, Storm chains, Light heals you, Shadow builds an execute threshold, Earth ignores defense. They can proc on **every hit**. The same element on both parts is a **Resonance** (Glacial, Inferno, Tempest, Radiant, Umbral, Tectonic); Fire+Frost, Light+Shadow and Storm+Earth make **Firefrost, Eclipse and Maelstrom**."
+major = true
+
+[[entry]]
+date = "2026-11-22"
 title = "Element spirits replace the skill spirits"
 body = "- The **Spirits of the Fields, Sea, Forest and Mines** are gone. In their place are six **element spirits**: Fire, Frost, Light, Shadow, Earth and Storm.\n- **Any skill or won fight** can drop any of them, very rarely (about 1 in 1,100 actions).\n- Every old spirit you held became **one element spirit**, picked at random.\n- Spirits can no longer be given to pets. A pet that already carries one keeps its xp bonus.\n- Element spirits will be traded to a wizard to put an element on your weapon parts (coming soon)."
 major = true

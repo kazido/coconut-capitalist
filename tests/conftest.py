@@ -137,6 +137,17 @@ def _open_world(request, monkeypatch):
         return None
 
     monkeypatch.setattr(market, "where_text", anywhere)  # the part shops open wherever you are
+    from cococap.services import forge
+
+    async def forge_anywhere(user, registry=None):
+        return None
+
+    monkeypatch.setattr(forge, "where_text", forge_anywhere)  # the Forge works wherever you are
+
+    async def wizard_anywhere(user, imbuer_id, registry=None):
+        return None
+
+    monkeypatch.setattr(forge, "imbuer_where_text", wizard_anywhere)  # and so do the wizards
 
 
 @pytest.fixture(autouse=True)
@@ -152,6 +163,22 @@ def _quiet_levelups(request, monkeypatch):
         return [], [], await levelup.snapshot(user)
 
     monkeypatch.setattr(levelup, "rewards", nothing)
+
+
+@pytest.fixture(autouse=True)
+def _no_nit_drops(request):
+    """Every skill action and won fight drops a few nits (smithing.roll_extras). Most tests count or compare drops, so by default
+    none drop. Mark a test ``nits`` for the real drops (the config's nit_min..nit_max)."""
+    if request.node.get_closest_marker("nits"):
+        yield
+        return
+    from cococap.registry import get_registry
+
+    extras = get_registry().smithing.extras
+    old = extras.nit_max
+    object.__setattr__(extras, "nit_max", 0)  # (the models are frozen)
+    yield
+    object.__setattr__(extras, "nit_max", old)
 
 
 def with_signature_drops(reg):

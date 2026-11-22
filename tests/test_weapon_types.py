@@ -45,7 +45,8 @@ async def test_every_weapon_type_can_be_smithed_from_weapon_parts(db, kind):
     user = await User.get(1)
     core = await user.give_instance("part_core", rolled={"tier": 3})
     binding = await user.give_instance("part_binding", rolled={"tier": 3})
-    weapon = await smithing.smith_weapon(user, kind, core.id, binding.id, {}, random.Random(1), registry=REG)
+    await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
+    weapon = await smithing.build_weapon(user, kind, core.id, binding.id, {}, random.Random(1), registry=REG)
     assert REG.item(weapon.template_id).tool.kind == kind and set(weapon.parts) == {"core", "binding"}
     assert smithing.weapon_tier(weapon) == 3
     await equipment.equip(user, "combat", weapon.id)
@@ -59,6 +60,7 @@ async def test_a_weapon_cannot_be_smithed_from_tool_parts_and_a_tool_not_from_we
 
     parts = [await user.give_instance(f"part_{s}", rolled={"tier": 1}) for s in ("base", "trim", "accent")]
     with pytest.raises(GameRuleError):
+        await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
         await smithing.smith_weapon(user, "crossbow", parts[0].id, parts[1].id, {}, random.Random(1), registry=REG)
 
 

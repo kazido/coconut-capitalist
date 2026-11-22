@@ -63,10 +63,25 @@ def part_emoji(slot: str, tier: int) -> str:
     return emojis.get(f"part_{slot}_t{tier}", "🧩")
 
 
-def part_label(slot: str, tier: int, restricted: bool = False) -> str:
-    """How a part reads everywhere: "Base Part (T8)". The rarity is the tier, so it is not spelled out."""
+def element_of(part) -> str | None:
+    """The element a part instance (rolled) or a weapon's part dict holds, or None."""
+    data = part.rolled if isinstance(part, ItemInstance) else (part or {})
+    return data.get("element") or None
+
+
+def element_icon(element: str, registry: Registry | None = None, plain: bool = False) -> str:
+    """An element's emoji (`ui_element_<id>`), else its glyph. `plain` = the glyph only, for button/select text."""
+    reg = registry or get_registry()
+    glyph = reg.forge.element(element).glyph if reg.forge else ""
+    return glyph if plain else emojis.ui(f"element_{element}", glyph)
+
+
+def part_label(slot: str, tier: int, restricted: bool = False, element: str | None = None, plain: bool = False) -> str:
+    """How a part reads everywhere: "Base Part (T8)". The rarity is the tier, so it is not spelled out. An imbued part
+    adds its element emoji (`plain` = the glyph, for select text where custom emoji do not render)."""
     mark = f" {emojis.icon('restricted', '🔺')}" if restricted else ""
-    return f"{slot.title()} Part (T{tier}){mark}"
+    el = f" {element_icon(element, plain=plain)}" if element else ""
+    return f"{slot.title()} Part (T{tier}){mark}{el}"
 
 
 # Plain glyphs for button/select text and until the `ui_trait_<stat>` emoji load (art/gen/trait_icons.py, raven_magic.toml).
@@ -150,7 +165,11 @@ def kept_for(rules: SmithingRules, kind: str, tier: int) -> int:
 
 
 def _flag(part) -> dict:
-    return {"restricted": 1} if is_restricted(part) else {}
+    """What a part carries onto a weapon (and back off it again): the restricted flag and its element."""
+    flag = {"restricted": 1} if is_restricted(part) else {}
+    if element := element_of(part):
+        flag["element"] = element
+    return flag
 
 
 def enchant_cap_of(parts: dict) -> int:
@@ -171,6 +190,16 @@ async def refund_enchant(user: User, enchant_id: str, levels: int, reg: Registry
 
 def _part_tier(part: ItemInstance) -> int:
     return int(part.rolled.get("tier", 1))
+
+
+def nit_cost(tiers, registry: Registry | None = None) -> int:
+    """The nits a weapon costs to forge: the per-tier cost of each of its parts, added up (tools cost none)."""
+    rules = _rules(registry)
+    return sum(rules.nit_cost[int(t) - 1] for t in tiers)
+
+
+async def nits_held(user: User, registry: Registry | None = None) -> int:
+    return await user.item_quantity(_rules(registry).extras.nit)
 
 
 def weapon_tier(weapon: ItemInstance | None) -> int:
@@ -217,7 +246,7 @@ def part_line(part: ItemInstance, registry: Registry | None = None) -> str:
     rules = _rules(reg)
     slot = part.template_id.removeprefix("part_")
     named = f" {trait_icons(part.traits, rules)}" if part.traits else ""
-    return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part))}**{named}! Smith with it on Tools → Smithing."
+    return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part), element_of(part))}**{named}! Smith with it on Tools → Smithing."
 
 
 async def _area_for_drops(user: User, rules: SmithingRules, registry: Registry | None) -> int:
@@ -246,11 +275,13 @@ async def maybe_drop_part(user: User, rng: random.Random, registry: Registry | N
 
 def roll_extras(rng: random.Random, registry: Registry | None = None) -> dict[str, int]:
     """The extra drops one skill action or won fight rolls ({item id: quantity}, usually empty): a rare element spirit, any
-    element, in any skill. The caller adds them to its own drops so they show on its result screen like any item."""
+    element, in any skill, and a few nits (every action). The caller adds them to its own drops so they show on its result screen like any item."""
     extras = _rules(registry).extras
     found: dict[str, int] = {}
     if rng.randrange(extras.spirit_rate) == 0:
         found[rng.choice(extras.spirits)] = 1
+    if extras.nit_max and (n := rng.randint(extras.nit_min, extras.nit_max)):
+        found[extras.nit] = n
     return found
 
 
@@ -308,7 +339,37 @@ async def smith_weapon(
     rng: random.Random,
     registry: Registry | None = None,
 ) -> ItemInstance:
-    """Build a WEAPON (any of the 12 weapon types) from a core part and a binding part. Phase 1: one trait per part."""
+    """Build a BASIC weapon (the Smithing page's one per class) from a core part and a binding part. The specialty types are made
+    only at the Forge (services/forge.py), which calls `build_weapon`."""
+    if kind not in WEAPON_KINDS:
+        raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
+    if kind in forge_kinds(registry):
+        raise GameRuleError(f"A {kind} can only be made at the Forge.")
+    return await build_weapon(user, kind, core_id, binding_id, picks, rng, registry)
+
+
+def forge_kinds(registry: Registry | None = None) -> tuple[str, ...]:
+    """The weapon types only the Forge can make (configs/forge.toml)."""
+    reg = registry or get_registry()
+    return tuple(reg.forge.kinds) if reg.forge else ()
+
+
+def basic_kinds(registry: Registry | None = None) -> tuple[str, ...]:
+    """The weapon types the Smithing page makes: every weapon type the Forge does not."""
+    forge = forge_kinds(registry)
+    return tuple(k for k in WEAPON_KINDS if k not in forge)
+
+
+async def build_weapon(
+    user: User,
+    kind: str,
+    core_id: int,
+    binding_id: int,
+    picks: dict[int, str | list[str] | None],
+    rng: random.Random,
+    registry: Registry | None = None,
+) -> ItemInstance:
+    """Build a weapon of any type with no location check (use `smith_weapon` or `forge.forge_weapon`). Costs nits."""
     if kind not in WEAPON_KINDS:
         raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
     return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry)
@@ -366,6 +427,13 @@ async def _build(
     cosmetic = {"rolled": True} if rng.random() < rules.cosmetic_chance else {}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
 
+    # Everything checked: take the nits (weapons only) and then the parts.
+    cost = nit_cost((_part_tier(p) for p in parts.values()), registry) if kind in WEAPON_KINDS else 0
+    if cost:
+        have = await nits_held(user, registry)
+        if have < cost:
+            raise GameRuleError(f"Forging this weapon takes {cost:,} nits and you have {have:,}. Every skill action and won fight drops a few.")
+        await user.remove_item(rules.extras.nit, cost)
     for pid in ids.values():
         await user.delete_instance(pid)
     tool = await user.give_instance(

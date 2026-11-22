@@ -478,6 +478,45 @@ class ElementRules(_Data):
     chain: float = Field(default=0.5, ge=0, le=1)  # a single-target storm hit also hits one other foe for this x damage
 
 
+class WeaponElementRules(_Data):
+    """What a weapon's imbued elements do on EVERY hit it makes (configs/combat.toml [weapon_elements]; plan: docs/plans/weapon-elements.md).
+    All numbers are first guesses (TODO(balance))."""
+
+    chance: float = Field(0.25, ge=0, le=1)  # per hit, per element, that its rider proc (frost chill, fire burn, storm chain, light heal, earth stun)
+    chance_double: float = Field(0.35, ge=0, le=1)  # the same when BOTH parts hold the element (a Resonance)
+    chill_value: float = Field(0.2, gt=0, le=1)  # frost: speed lost while chilled
+    chill_turns: int = Field(2, ge=1)
+    burn_value: float = Field(0.25, gt=0)  # fire: burn damage per turn, as a share of the attacker's attack
+    burn_turns: int = Field(3, ge=1)
+    chain_mult: float = Field(0.5, ge=0, le=1)  # storm: each chained hit does this x the hit that started it
+    chain_targets: int = Field(2, ge=1)  # ... to up to this many OTHER foes (alone: that many smaller hits into the same foe)
+    light_heal: float = Field(0.04, ge=0, le=1)  # light: share of your max hp healed when it procs
+    shadow_step: float = Field(0.02, ge=0, le=1)  # shadow: every hit raises the foe's execute threshold (share of its max hp) by this ...
+    shadow_cap: float = Field(0.12, ge=0, le=1)  # ... up to this; a non-boss foe at or under the threshold is executed
+    earth_pierce: float = Field(0.25, ge=0, lt=1)  # earth: share of the foe's defense every hit ignores
+    earth_stun: float = Field(0.08, ge=0, le=1)  # earth: chance a hit stuns the foe for a turn
+    # Resonances (both parts the same element)
+    glacial_freeze: float = Field(0.30, ge=0, le=1)  # frost x2: a chill proc on an already chilled foe freezes it solid (it skips a turn) with this chance
+    inferno_mult: float = Field(1.0, ge=0)  # fire x2: a burn that ends or whose foe dies explodes for its damage left x this, hitting the other foes
+    tempest_repeat: int = Field(2, ge=1)  # storm x2: every chain triggers this many times
+    radiant_heal_mult: float = Field(2.0, ge=1)  # light x2: your light healing is multiplied ...
+    radiant_ally: float = Field(0.5, ge=0, le=1)  # ... and your lowest-hp ally is healed this share of it
+    umbral_step: float = Field(0.03, ge=0, le=1)  # shadow x2: a bigger, faster threshold ...
+    umbral_cap: float = Field(0.20, ge=0, le=1)
+    umbral_instakill: float = Field(0.03, ge=0, le=1)  # ... and this chance per hit to execute a non-boss foe outright
+    tectonic_pierce_step: float = Field(0.05, ge=0, le=1)  # earth x2: defense shred stacks: every hit ignores this much more ...
+    tectonic_pierce_cap: float = Field(0.60, ge=0, lt=1)  # ... up to this share of the foe's defense
+    tectonic_heavy_power: float = Field(2.0, gt=0)  # earth x2: a skill with at least this power always stuns
+    # Special pairs
+    firefrost_power: float = Field(1.0, ge=0)  # fire + frost: a foe both chilled and burning is consumed in a blast of attack x this on EVERY foe ...
+    firefrost_slow: float = Field(0.2, gt=0, le=1)  # ... that also slows ...
+    firefrost_turns: int = Field(2, ge=1)  # ... and burns them
+    eclipse_step: float = Field(0.25, ge=0)  # light + shadow: every turn you act raises light healing and the shadow threshold step by this share ...
+    eclipse_cap: int = Field(4, ge=0)  # ... up to this many turns of it
+    maelstrom_stun: float = Field(0.15, ge=0, le=1)  # storm + earth: chains hit every foe, and each chained hit can stun (this chance) and shreds defense
+    names: dict[str, str] = {}  # sorted pair "a+b" -> its name (Glacial, Firefrost, ...); other pairs have none
+
+
 class CombatClass(_Data):
     """A fighting class, picked by the weapon in the combat slot."""
 
@@ -537,6 +576,7 @@ class CombatRules(_Data):
     weapons: dict[str, WeaponType]
     resources: dict[str, ResourceRules] = Field(default_factory=dict)  # by CombatClass.resource
     elements: ElementRules = Field(default_factory=ElementRules)
+    weapon_elements: WeaponElementRules = Field(default_factory=WeaponElementRules)
     encounters: list[Encounter] = Field(min_length=1)
     zones: dict[str, CombatZone] = Field(default_factory=dict)  # by combat location id, in order
     foe_weights: list[int] = Field(default_factory=lambda: [1, 1, 1, 1], min_length=4, max_length=4)  # Explore: odds of 1, 2, 3, 4 foes
@@ -1705,7 +1745,7 @@ class ShipTier(_Data):
 LOCATIONS_PER_AREA = 2
 LOCATION_SKILLS = ("mining", "fishing", "foraging", "farming", "combat")  # skills with locations (spots on the map)
 GATED_SKILLS = (*LOCATION_SKILLS, "smithing")
-SITES = ("shop", "traveling_merchant", "black_market")
+SITES = ("shop", "traveling_merchant", "black_market", "forge", "dune_wizard", "glade_wizard")
 
 
 class Gate(_Data):
@@ -1930,6 +1970,9 @@ class ExtraDrops(_Data):
 
     spirits: list[str] = Field(min_length=1)  # element spirit item ids; one is picked at random
     spirit_rate: int = Field(ge=1)  # 1 in this many actions drops a spirit
+    nit: str  # the nit item id: every skill action and won fight drops a few
+    nit_min: int = Field(ge=0)
+    nit_max: int = Field(ge=0)
 
 
 class SmithingRules(_Data):
@@ -1957,9 +2000,12 @@ class SmithingRules(_Data):
     removal: RemovalRules = RemovalRules()
     legacy_scroll_cap: int = Field(2, ge=0)  # most scrolls the one-time reset gives back per player
     extras: ExtraDrops
+    nit_cost: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # nits ONE weapon part of tier 1..8 costs when forged (a weapon pays for both parts)
 
     @model_validator(mode="after")
     def _sane(self):
+        if self.extras.nit_max < self.extras.nit_min:
+            raise ValueError("extras nit_max must be at least nit_min")
         if sorted(g.step for g in self.legacy_grants) != ["fork", "fork_up", "plain"]:
             raise ValueError("legacy_grant needs one row each for plain, fork and fork_up")
         if self.part_types != ["base", "trim", "accent"]:
@@ -2138,6 +2184,62 @@ class MarketRules(_Data):
     merchant: MarketShop
     black_market: MarketShop
     area_parts: AreaPartRules = AreaPartRules()
+
+
+# ---- The Forge (configs/forge.toml, services/forge.py; plan: docs/plans/forge-imbuing.md) ----------------------------------------------
+class Element(_Data):
+    """One of the six elements a weapon part can be imbued with (the matching `spirit_of_<id>` item pays for it)."""
+
+    id: str
+    name: str
+    glyph: str  # plain emoji until the art `ui_element_<id>` exists
+
+
+class Imbuer(_Data):
+    """A wizard who imbues ONE part type with an element. He stands in the area of his `[[gate]]` (feature = his id) in areas.toml."""
+
+    id: str  # also the gate feature
+    name: str  # TODO(owner): placeholder names
+    part: str  # "core" or "binding"
+    line: str = ""  # said on the Map row
+    dialogue: list[str] = []  # one line per Continue, before the imbue page opens
+    fee: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # bits per part tier, on top of the spirit. TODO(balance)
+
+    @field_validator("part")
+    @classmethod
+    def _part(cls, v: str) -> str:
+        if v not in ("core", "binding"):
+            raise ValueError("an imbuer imbues core or binding parts")
+        return v
+
+
+class ForgeRules(_Data):
+    """The Forge: a place in one area (its `forge` [[gate]] in areas.toml) that alone can make the specialty weapon types."""
+
+    name: str
+    line: str = ""  # what the smith says (Map row)
+    kinds: list[str] = Field(min_length=1)  # the weapon types only the Forge can make (the Smithing page makes the rest)
+    elements: list[Element] = Field(alias="element", min_length=1)
+    imbuers: list[Imbuer] = Field(alias="imbuer", min_length=1)
+
+    def element(self, element_id: str) -> Element:
+        return next(e for e in self.elements if e.id == element_id)
+
+    def imbuer(self, imbuer_id: str) -> Imbuer:
+        return next(i for i in self.imbuers if i.id == imbuer_id)
+
+    @model_validator(mode="after")
+    def _kinds(self):
+        from cococap.constants import WEAPON_KINDS
+
+        if bad := [k for k in self.kinds if k not in WEAPON_KINDS]:
+            raise ValueError(f"forge kinds {bad} are not weapon types")
+        if len(set(self.kinds)) != len(self.kinds):
+            raise ValueError("forge kinds must be distinct")
+        for group, ids in (("elements", [e.id for e in self.elements]), ("imbuers", [i.id for i in self.imbuers])):
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"forge {group} must be distinct")
+        return self
 
 
 # ---- Level rewards (configs/levels.toml, services/levels.py) -----------------------------------------------------------------------------

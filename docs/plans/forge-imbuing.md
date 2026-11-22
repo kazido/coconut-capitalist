@@ -1,4 +1,4 @@
-Status: APPROVED 2026-11-22. Step 1 (element spirits) BUILT on master; steps 2-6 next. Builds on `weapon-types.md` (12 types) and `weapon-elements.md` (element effects). Not built.
+Status: BUILT 2026-11-22 (steps 1-5; step 1 on master, 2-5 on a worktree branch, not merged). Docs (changelog, notice, STATUS) done; DESIGN.md section and deleting this plan remain for the merge. Builds on `weapon-types.md` (12 types) and `weapon-elements.md` (element effects). 
 
 # The Forge, nits, and element imbuing
 
@@ -54,6 +54,13 @@ special pairs (Firefrost, Eclipse, Maelstrom) are built in the same phase. Playe
 skill): a migration converts each old spirit a player holds into one random element spirit, the drop tables are switched to the new roll, and their emoji are
 retired. Back up `data/cococap.db` first.
 
+## What was built (2026-11-22)
+- **Nits**: `material_nit` (placeholder emoji, category material, not starred). `[extras]` in `configs/smithing.toml` (`nit`, `nit_min`/`nit_max` = 1-3 per action or won fight) via `smithing.roll_extras`; `nit_cost` = nits per PART tier (2, 6, 15, 40, 100, 250, 600, 1500), a weapon pays for both parts. Tools cost none. Taken only after every check passes.
+- **The Forge**: `configs/forge.toml` (name, line, forge-only kinds, elements, imbuers), `ForgeRules` in the registry, `[[gate]] forge` at the Rust Belt, `services/forge.py` (`where_text`, `forge_weapon`), `ForgeScreen` (a `SmithingPane` subclass; class -> specialty type), a Map row only while you stand in the Rust Belt. `smithing.smith_weapon` refuses Forge kinds; `smithing.build_weapon` is the shared builder. The Smithing page lists the 4 tools + the 4 basic weapons directly and points to the Forge.
+- **Imbuing**: gates `dune_wizard` (Twilight Desert, cores) and `glade_wizard` (Aerial Glades, bindings); `forge.imbue` (his part type only, his area only, one `spirit_of_<element>` + a bits fee by part tier in `forge.toml`); the element sits in the part's `rolled` dict and is copied into a weapon's `parts` dict (`smithing._flag`: salvage and swap_part keep it); `ImbueScreen` (opened from Map rows, with a first-time dialogue and the placeholder portrait); part labels show the element emoji.
+- **Combat**: `[weapon_elements]` in `configs/combat.toml`, `services/weapon_elements.py`; `build_player` reads `forge.weapon_elements(weapon)`.
+- **Tests**: nits are off by default in tests (autouse fixture; marker `nits` turns them on); the open test world also lets the Forge and wizards work anywhere.
+
 ## Steps (each a commit)
 1. DONE (migration 0017; owner: spirits can no longer be given to pets, carried ones keep their bonus; the fishing chest no longer holds a spirit). Spirits: 6 element spirit items + the random-element drop roll in every skill and in combat; remove the 4 old spirits with a converting migration
    (master first, alone).
@@ -68,6 +75,8 @@ retired. Back up `data/cococap.db` first.
 two wizards.
 
 ## Open (owner)
+- Built with proposals confirmed as written: Tempest (each chain runs twice), Firefrost (consumed in a blast over every foe, once per application), Eclipse (grows each turn you act, capped). Radiant's ally heal and Tectonic's "heavy skill" (power >= 2.0) are my reading: check them.
+- Not built: element resistances/weaknesses on enemies; Resonance bonus text on the Class page.
 - Names for the two wizards (placeholder: "the Dune Wizard" and his brother "the Glade Wizard").
 - Nit amounts (drop size and the cost per tier) and the wizards' bits fee: guesses until a balance pass.
 - From `weapon-elements.md`: Tempest and the Firefrost / Eclipse proposals.

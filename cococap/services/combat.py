@@ -19,7 +19,7 @@ from cococap.errors import GameRuleError
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import BUFFS, CombatRules, CombatSkill, Enemy, Phase, ResourceRules, SkillEffect
-from cococap.services import equipment, loot, tool_effects
+from cococap.services import equipment, forge, loot, tool_effects, weapon_elements
 from cococap.user import User
 
 TIMED = frozenset({"attack_up", "attack_down", "defense_up", "defense_down", "speed_up", "speed_down", "stun", "bleed", "empower", "reveal",
@@ -60,6 +60,7 @@ class ActiveEffect:
     turns: int
     value: float  # a fraction for stat changes, damage per turn for bleed, a multiplier for empower
     fresh: bool = False  # applied by the unit to itself during its own turn: it must not lose a turn right away
+    explodes: bool = False  # an Inferno burn: it explodes when it ends or its bearer dies (services/weapon_elements.py)
 
     @property
     def is_buff(self) -> bool:
@@ -109,6 +110,11 @@ class Unit:
     ramp_bonus: float = 0.0  # ... which multiplies every damaging skill, until the fight ends
     used_skill: bool = False  # set by a skill use, read (and cleared) when the turn ends: Violent only rolls after a skill
     bonus_turn: bool = False  # the turn about to be taken is a Violent bonus move: it cannot chain into another
+    # Weapon elements (services/weapon_elements.py): on the player, the elements of the weapon's two parts; on the foes, what they build up.
+    elements: list[str] = field(default_factory=list)
+    execute_pct: float = 0.0  # Shadow: the share of max hp at or under which this unit is executed (builds with every shadow hit)
+    shred: float = 0.0  # Tectonic / Maelstrom: extra share of this unit's defense that hits ignore
+    eclipse: int = 0  # Eclipse: turns of growing light and shadow so far
 
     def __post_init__(self):
         if not self.hp:
@@ -164,6 +170,7 @@ class Battle:
         self.rng = rng or random.Random()
         self.log: list[str] = []
         self.turns = 0  # turns taken so far
+        self.heavy_skill = False  # the skill being used is a heavy one (Tectonic stuns on it)
         self.active: Unit | None = None  # whose turn it is (a player, while the fight waits for input)
         self.outcome: str | None = None  # None while fighting, then "win" or "loss"
         self.steps: list[tuple[str, list[str]]] = []  # the last `play` as ("you" | "enemy", log lines) chunks, for the UI to pace out
@@ -340,6 +347,7 @@ class Battle:
             how = "bled out" if actor.has("bleed") else "burned up"
             self.log.append(f"{emojis.icon('skull', '💀')} {actor.name} {how}.")
             actor.meter = 0
+            weapon_elements.explode_burn(self, actor)
             return False
         if actor.regen and actor.hp < actor.max_hp:
             gained = min(actor.max_hp - actor.hp, max(1, round(actor.max_hp * actor.regen)))
@@ -367,6 +375,8 @@ class Battle:
             else:
                 e.turns -= 1
                 if e.turns <= 0:
+                    if e.explodes:
+                        weapon_elements.explode_burn(self, actor)
                     actor.effects.remove(e)
         if actor.side == "enemy" and actor.alive:
             actor.next_skill = self._choose_skill(actor)
@@ -421,6 +431,8 @@ class Battle:
             actor.cooldowns[skill.id] = skill.cooldown + 1  # +1: it counts down at the end of this very turn
         names = ", ".join(t.name for t in targets) if targets != [actor] else "itself"
         self.log.append(f"{actor.emoji} **{actor.name}** uses **{skill.name}** on {names}.")
+        weapon_elements.on_skill(actor, self.rules.weapon_elements)
+        self.heavy_skill = bool(skill.power) and skill.power >= self.rules.weapon_elements.tectonic_heavy_power
         if skill.ramp:  # crossbow Ratchet: from the next skill on, every skill you use adds to a damage bonus
             actor.ramp_step, actor.ramp_cap = skill.ramp, skill.ramp_cap
         elif actor.ramp_step:
@@ -506,13 +518,16 @@ class Battle:
         if not unit.alive:
             self.log.append(f"　{emojis.icon('skull', '💀')} {unit.name} falls.")
             unit.meter = 0
+            weapon_elements.explode_burn(self, unit)
         else:
             self._check_phase(unit)
 
-    def _hit(self, actor: Unit, target: Unit, power: float, reactive: bool = False, force_crit: bool = False) -> int:
+    def _hit(self, actor: Unit, target: Unit, power: float, reactive: bool = False, force_crit: bool = False, riders: bool = True) -> int:
         """One hit; returns the damage dealt (shield included). `reactive` = a counter-attack: it can't itself be countered or reflected
-        (no ping-pong). `force_crit` = it always crits (Sniper Shot)."""
-        raw = actor.eff_attack * power * self.rules.defense_scale / (self.rules.defense_scale + target.eff_defense)
+        (no ping-pong). `force_crit` = it always crits (Sniper Shot).
+        `riders` = the weapon's elements react to it (off for the extra hits the elements themselves make, so they cannot chain forever)."""
+        defense = target.eff_defense * (1 - weapon_elements.pierce(actor, target, self.rules.weapon_elements))
+        raw = actor.eff_attack * power * self.rules.defense_scale / (self.rules.defense_scale + defense)
         crit_chance = self.rules.crit_chance + actor.crit_bonus + actor.resource * self._resource_rules(actor).crit_per_point
         crit = force_crit or self.rng.random() * 100 < crit_chance
         if crit:
@@ -538,6 +553,8 @@ class Battle:
                     self.log.append(f"　{emojis.icon('heart_green', '💚')} {ally.name} is healed **{healed}** by the soulbind.")
         if actor.side == target.side:
             return damage
+        if riders and actor.elements and not reactive and actor.alive:
+            weapon_elements.on_hit(self, actor, target, power, damage - absorbed)
         target.hurt = True
         self._gain(target, self._resource_rules(target).on_hit_taken)
         if reactive or not actor.alive:
@@ -752,6 +769,7 @@ async def build_player(user: User, registry: Registry | None = None, uid: str = 
         thorns=t.get("thorns", 0),
         leech=t.get("leech", 0),
         regen=t.get("regen", 0),
+        elements=forge.weapon_elements(instance) if cls else [],
     )
 
 

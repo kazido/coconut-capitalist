@@ -8,7 +8,7 @@ from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.models import ACCESSORY_SKILLS
 from cococap.services.equipment import TOOL_FOR_SKILL, effective_stats, skill_for_tool
-from cococap.services import accessories, equipment, shop, smithing, tool_effects
+from cococap.services import accessories, equipment, forge, shop, smithing, tool_effects, weapon_elements
 from cococap.services.inventory import instance_label
 from cococap.ui import Page, Screen
 from cococap.ui.components import button, gallery, row, select, sep, text
@@ -157,8 +157,10 @@ class ToolsPane(Screen):
             lines = ["**Parts**"]
             for slot in inst.parts:
                 part = inst.parts.get(slot, {})
-                lines.append(f"{smithing.part_label(slot, int(part.get('tier', 1)), smithing.is_restricted(part))} "
+                lines.append(f"{smithing.part_label(slot, int(part.get('tier', 1)), smithing.is_restricted(part), smithing.element_of(part))} "
                              + smithing.trait_names(smithing.part_traits(part), reg.smithing))
+            if len(elems := forge.weapon_elements(inst)) == 2 and (name := weapon_elements.bonus_name(elems, reg.combat.weapon_elements)):
+                lines.append(f"{' '.join(smithing.element_icon(e) for e in elems)} **{name}**")
             body.append(text("\n".join(lines)))
         extra = []
         if tool.ability_name:

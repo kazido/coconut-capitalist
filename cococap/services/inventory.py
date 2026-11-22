@@ -98,7 +98,7 @@ def _part_rows(instances: list[ItemInstance]) -> list[tuple]:
             continue
         tier = int(inst.rolled.get("tier", 1))
         traits = smithing.trait_icons(inst.traits, reg.smithing)
-        label = smithing.part_label(inst.template_id.removeprefix("part_"), tier, bool(inst.rolled.get("restricted")))
+        label = smithing.part_label(inst.template_id.removeprefix("part_"), tier, bool(inst.rolled.get("restricted")), smithing.element_of(inst))
         slot = inst.template_id.removeprefix("part_")
         icon = emojis.for_id("item", f"part_{slot}_t{tier}", reg.item(inst.template_id).emoji) or "🧩"
         rows.append(((inst.template_id, -tier), f"part:{inst.id}", f"{icon} {label} {traits}"))

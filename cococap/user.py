@@ -569,6 +569,14 @@ class User:
                 raise ValueError("You don't own that item.")
             row.parts = parts
 
+    async def set_instance_rolled(self, instance_id: int, rolled: dict) -> None:
+        """Replace the rolled values of one of this player's items (a part's tier, restricted flag and element)."""
+        async with get_database().session() as session:
+            row = await session.get(ItemInstanceRow, instance_id)
+            if row is None or row.owner_id != self.id:
+                raise ValueError("You don't own that item.")
+            row.rolled = dict(rolled)  # reassign so the JSON change is detected
+
     async def delete_instance(self, instance_id: int) -> None:
         """Remove one of this player's unique items (a tool salvaged or a part spent)."""
         async with get_database().session() as session:

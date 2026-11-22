@@ -150,10 +150,11 @@ async def test_a_win_pays_xp_and_the_drop_in_items_and_bits(db):
     user = await User.get(1)
     bits_before = await user.get_bits() if hasattr(user, "get_bits") else None
     paid = await combat.settle(user, won_battle(), REG, Script(pick=1, roll=0.0))  # entry 1 of the graveyard table: iron ore
-    assert paid.xp == 40 and paid.kills == 1 and list(paid.items) == ["material_iron_ore"]
+    assert paid.xp == 40 and paid.kills == 1
+    assert [i for i in paid.items if i not in REG.smithing.extras.spirits] == ["material_iron_ore"]  # (the scripted rng also wins the spirit roll)
     assert await user.item_quantity("material_iron_ore") == paid.items["material_iron_ore"]
     paid = await combat.settle(user, won_battle(), REG, Script(pick=0, roll=0.0))  # entry 0: bits
-    assert paid.bits > 0 and not paid.items
+    assert paid.bits > 0 and set(paid.items) <= set(REG.smithing.extras.spirits)
     assert bits_before is None or await user.get_bits() >= bits_before + paid.bits
 
 

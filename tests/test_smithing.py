@@ -111,6 +111,7 @@ async def test_smith_consumes_parts_and_records_smith_id_parts_and_quality():
 async def test_a_bow_is_smithed_from_a_core_and_a_binding():
     user = await player(level=10)
     core, binding = await give_part(user, "core", 2), await give_part(user, "binding", 3)
+    await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
     tool = await smithing.smith_weapon(user, "bow", core.id, binding.id, {}, random.Random(0), registry=REG)
     assert REG.item(tool.template_id).tool.kind == "bow"
     assert set(tool.parts) == {"core", "binding"}  # two parts, not three
@@ -127,10 +128,12 @@ async def test_a_smithed_tool_is_named_by_its_part_tiers():
     tool = await smith_with(user, await three_parts(user, tiers=(2, 3, 1)))
     assert instance_label(tool) == "2/3/1 Pickaxe"
     core, binding = await give_part(user, "core", 2), await give_part(user, "binding", 5)
+    await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
     bow = await smithing.smith_weapon(user, "bow", core.id, binding.id, {}, random.Random(0), registry=REG)
     assert instance_label(bow) == "2/5 Bow"
     core, binding = await give_part(user, "core", 5), await give_part(user, "binding", 7)
-    wand = await smithing.smith_weapon(user, "battleaxe", core.id, binding.id, {}, random.Random(0), registry=REG)
+    await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
+    wand = await smithing.build_weapon(user, "battleaxe", core.id, binding.id, {}, random.Random(0), registry=REG)
     assert instance_label(wand) == "5/7 Battle Axe"
     starter = await user.give_instance("tool_pickaxe_rookie", parts={s: {"tier": 1, "trait": None} for s in PARTS})
     assert instance_label(starter) == REG.item("tool_pickaxe_rookie").name  # game-made: no smith, keeps its name
@@ -151,6 +154,7 @@ async def test_weapons_and_tools_do_not_share_parts():
         await smith_with(user, ids, kind="sword")
     core, binding = await give_part(user, "core"), await give_part(user, "binding")
     with pytest.raises(GameRuleError):  # and a tool cannot take weapon parts
+        await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
         await smithing.smith_weapon(user, "pickaxe", core.id, binding.id, {}, random.Random(0), registry=REG)
     with pytest.raises(GameRuleError):
         await smithing.smith(user, "pickaxe", core.id, binding.id, ids["accent"], {}, random.Random(0), registry=REG)
@@ -175,6 +179,7 @@ async def test_weapon_trait_picked_at_smithing_is_added_to_the_weapon_stats():
     user = await player(level=10)
     trait = RULES.weapon_trait_pool[0]
     core, binding = await give_part(user, "core", 1, [trait.id]), await give_part(user, "binding")
+    await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
     tool = await smithing.smith_weapon(user, "sword", core.id, binding.id, {core.id: trait.id}, random.Random(0), registry=REG)
     assert tool.parts["core"]["trait"] == trait.id
     stats = equipment.effective_stats(tool, REG).stats
@@ -567,3 +572,43 @@ async def test_a_signature_trait_only_fits_its_own_kind():
     with pytest.raises(GameRuleError):
         await smith_with(user, ids, picks={ids["base"]: "vein_sense"}, kind="axe")
     await smith_with(user, ids, picks={ids["base"]: "vein_sense"}, kind="pickaxe")
+
+
+# ---- nits: every skill action drops a few, a weapon costs them ---------------------------------------------------------------------------
+NIT = RULES.extras.nit
+
+
+@pytest.mark.nits
+def test_every_roll_drops_a_few_nits():
+    for seed in range(20):
+        found = smithing.roll_extras(random.Random(seed), REG)
+        assert RULES.extras.nit_min <= found[NIT] <= RULES.extras.nit_max
+
+
+@pytest.mark.nits
+def test_nit_cost_by_tier_is_a_table_in_the_config():
+    assert smithing.nit_cost((1, 1), REG) == 2 * RULES.nit_cost[0]
+    assert smithing.nit_cost((3, 5), REG) == RULES.nit_cost[2] + RULES.nit_cost[4]
+    assert all(a < b for a, b in zip(RULES.nit_cost, RULES.nit_cost[1:], strict=False))  # better parts cost more
+
+
+async def test_a_weapon_takes_its_nits_and_a_tool_takes_none():
+    user = await player()
+    core, binding = await give_part(user, "core", 3), await give_part(user, "binding", 2)
+    cost = smithing.nit_cost((3, 2), REG)
+    await user.add_item(NIT, cost + 7)
+    await smithing.smith_weapon(user, "sword", core.id, binding.id, {}, random.Random(0), registry=REG)
+    assert await user.item_quantity(NIT) == 7
+    await smith_with(user, await three_parts(user, (3, 3, 3)))
+    assert await user.item_quantity(NIT) == 7
+
+
+async def test_a_weapon_is_refused_when_nits_are_short_and_nothing_is_used_up():
+    user = await player()
+    core, binding = await give_part(user, "core", 4), await give_part(user, "binding", 4)
+    cost = smithing.nit_cost((4, 4), REG)
+    await user.add_item(NIT, cost - 1)
+    with pytest.raises(GameRuleError, match="nits"):
+        await smithing.smith_weapon(user, "sword", core.id, binding.id, {}, random.Random(0), registry=REG)
+    assert await user.item_quantity(NIT) == cost - 1
+    assert {core.id, binding.id} <= {i.id for i in await user.instances()}
