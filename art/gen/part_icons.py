@@ -31,7 +31,7 @@ def drawings():
         c.put(x, 11, "q")  # the bottom edge of the front face, in shade
     for x in range(6, 11):
         c.put(x, 6, "p")  # a cast groove along the top, so it reads as an ingot, not a box
-    out["base"] = grab(c)
+    out["base"] = keep_edge(grab(c))
 
     # Trim: a 2px grip running bottom-left to top-right, wrapped in bands, with a darker cap at each end.
     r = math.sqrt(0.5)
@@ -51,7 +51,7 @@ def drawings():
                 if w > 0.9:
                     ch = "Q"  # the shadowed underside
             c.put(x, y, ch)
-    out["trim"] = grab(c)
+    out["trim"] = keep_edge(grab(c))
 
     # Accent: a cut gem. Crown (top) lit, table pixel brightest, pavilion split light/dark down the middle.
     c.fill(poly([(3, 7), (6, 4), (10, 4), (13, 7)]), "p")
@@ -61,7 +61,7 @@ def drawings():
     for x in range(4, 13):
         c.put(x, 7, "Q" if x > 8 else "q")  # the girdle line between crown and pavilion
     c.put(7, 5, "P")
-    out["accent"] = grab(c)
+    out["accent"] = keep_edge(grab(c))
 
     # Core: a broad bare blade blank, point to the top-right, a thin tang at the bottom-left, no hilt (that is the binding's job).
     # Much wider than the trim grip and with a sharp point, so the two never read alike. Lit edge top-left, a dark fuller
