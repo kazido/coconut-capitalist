@@ -1,6 +1,6 @@
 # Map-first world: the ship is the main menu
 
-Status: APPROVED (2026-11-22). Phases 1 (data), 2 (rules) and 3 (screens) BUILT; phase 4 (content) next. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
+Status: APPROVED (2026-11-22). Phases 1-3 BUILT; phase 4 BUILT except 4d (spot renames), which waits for the owner's OK on the names below. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
 become the unlock mechanism here).
 
 ## Why
@@ -70,6 +70,36 @@ each mechanic in turn. The owner may wipe the live DB after this is tried on the
 - Community/party trees still pick forests on the ladder by forest number (`foraging.zone_level`); realign in the balance pass.
 - Fishing quests/goals draw from waters open by quest level (pond + river): fine, but recheck variety in the balance pass.
 - Shop item lists beyond the current priced items; early tool parts in the area-2 shop (phase 4).
+
+## Phase 4 (content)
+- 4a BUILT: Travelling Merchant (one of your reached areas each day, per player) and Black Market (Aerial Glades) open by their gates,
+  sell only where they stand, and have Map rows. market.toml's unlock_area is gone.
+- 4b BUILT: every area shop from Twilight Desert on sells parts of its tier (T1..T6, never T7+), one random trait, 1.5x the merchant's
+  price (Parts tab). Part drops use the area you are in and never give T1 (T1 weight moved to T2); T2 drops roll 2 traits.
+- 4c BUILT: farm zones grow every seed whose field level is <= the zone's level (top fixed zone grows all); Storm Garden also drops the
+  T7/T8 dungeon keys. Guard: test_nothing_drops_only_at_rotating_spots.
+- 4e BUILT: merchant_line per area shop, a line for each part shop and the forge, shown on the Map.
+- 4d PROPOSED (owner: "rename + new ids"): only FIXED spots that moved away from their theme. Rotating spots already sit in their
+  themed area and keep their names. Needs a migration of saved ids (settings.zones, crab pot waters, stats) + config keys
+  (locations, fishing waters, mining mines, combat zones, drops tables, art sprite tomls) + emoji files; lands on master alone.
+  Combat zones keep their enemies (themed for the old area) until a content pass.
+
+  | Skill | Area | old id -> new id (name) |
+  |---|---|---|
+  | mining | Rust Belt | slimy_burrow -> scrap_shaft (Scrap Shaft); gumdrop_quarry -> rivet_pit (Rivet Pit) |
+  | mining | Cadrega City | duskstone_quarry -> sewer_dig (Sewer Dig); glassfall_caverns -> vault_tunnels (Vault Tunnels) |
+  | mining | Star Kingdom | scrapheap_tunnels -> starglass_mine (Starglass Mine); foundry_depths -> crown_quarry (Crown Quarry) |
+  | mining | The Void | subway_catacombs -> void_drift (Void Drift); clockwork_vaults -> nullstone_pit (Nullstone Pit) |
+  | fishing | Cadrega City | oilslick_canal -> lock_basin (Lock Basin); rustwater_reservoir -> fountain_square (Fountain Square) |
+  | fishing | Star Kingdom | cadrega_canals -> comet_pond (Comet Pond); grand_harbor -> crown_harbor (Crown Harbor) |
+  | foraging | Aerial Glades | slimewood_thicket -> cloudpine_grove (Cloudpine Grove); jellybough_grove -> breeze_thicket (Breeze Thicket) |
+  | foraging | Star Kingdom | duskthorn_scrub -> silverleaf_wood (Silverleaf Wood); oasis_palms -> royal_gardens (Royal Gardens) |
+  | foraging | The Void | rustleaf_woods -> ashen_wood (Ashen Wood); cogbark_copse -> null_copse (Null Copse) |
+  | farming | Cadrega City | slimeside_garden -> alley_plots (Alley Plots); meadow_farmstead -> wall_farm (Wall Farm) |
+  | farming | Aerial Glades | dusk_terraces -> floating_furrows (Floating Furrows); oasis_orchard -> wind_orchard (Wind Orchard) |
+  | farming | The Void | scrapyard_allotments -> dark_allotments (Dark Allotments); hydroponic_bays -> echo_beds (Echo Beds) |
+  | combat | Aerial Glades | canal_alleys -> gale_cliffs (Gale Cliffs); clockwork_district -> sky_ruins (Sky Ruins) |
+  | combat | The Void | cloud_ridge -> rift_edge (Rift Edge); storm_garden -> shadow_garden (Shadow Garden) |
 
 ## Verification
 Per phase: fresh user sees only fishing; combat appears at the configured fishing level; area 2 opens selling; sell price uses the area bonus;
