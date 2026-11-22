@@ -4,6 +4,7 @@
 
 [merchant]
 name = "Travelling Merchant"
+line = "Same cart, new town every day. Today's deals won't be here tomorrow, and neither will I."
 # Opens and stands where its [[gate]] (traveling_merchant) in areas.toml says: one of your reached areas each day.
 refresh_seconds = 3600             # new stock every hour
 slots = 3
@@ -15,6 +16,7 @@ trait_premium = 0.25               # each trait adds 25% of the base price
 
 [black_market]
 name = "Black Market"
+line = "You didn't see me. I didn't see you. The parts, though? Those are very real."
 # Opens where its [[gate]] (black_market) in areas.toml says, and never moves.
 refresh_seconds = 86400            # new stock once a day
 slots = 4

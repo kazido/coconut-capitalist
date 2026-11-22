@@ -1637,6 +1637,7 @@ class Area(_Data):
     # locations in order, 2 each (1st host: locations 1-2, ...). The locations left over form that skill's rotating pool.
     skills: list[str] = Field(default_factory=list)
     arrival_text: str = ""  # the story beat shown the first time you reach this area
+    merchant_line: str = ""  # what this area's merchant says (Map row and shop page)
     shop: list[str] = Field(default_factory=list)  # items this area's merchant sells (at the item's own `price`)
     sell_bonus: dict[Category, float] = Field(default_factory=dict)  # item category -> sell price multiplier here
 
@@ -2040,6 +2041,7 @@ class MarketShop(_Data):
     """One shop that sells smithing parts for bits. Its stock is rerolled every `refresh_seconds` (services/market.py)."""
 
     name: str
+    line: str = ""  # what the shopkeeper says (Map row and its tab)
     # (where and when it opens is its [[gate]] in areas.toml: traveling_merchant / black_market; services/market.py)
     refresh_seconds: int = Field(ge=60)
     slots: int = Field(ge=1, le=10)

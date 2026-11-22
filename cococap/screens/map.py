@@ -37,7 +37,8 @@ class MapScreen(Screen):
             body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
         if here.shop:
             problem = await areas.gate_problem(self.user, "shop", reg)
-            body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant\n-# {problem or 'Buys anything; ' + self._bonus_text(here)}",
+            said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line and problem is None else ""
+            body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant{said}\n-# {problem or 'Buys anything; ' + self._bonus_text(here)}",
                                 accessory=button("Open", disabled=problem is not None, on_click=self._opener("shop"))))
         body += await self._part_shop_rows()
         body.append(sep())
@@ -74,7 +75,8 @@ class MapScreen(Screen):
                 continue
             name = market.config(shop, reg).name
             if await market.is_here(self.user, shop, reg):
-                out.append(section(f"### {icon} {name}\n-# Smithing parts with set traits; restocks on a timer.",
+                said = market.config(shop, reg).line
+                out.append(section(f"### {icon} {name}" + (f"\n*\"{said}\"*" if said else "") + "\n-# Smithing parts with set traits; restocks on a timer.",
                                    accessory=button("Open", on_click=self._opener("shop", tab=shop))))
             elif shop == "merchant":
                 out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
@@ -83,7 +85,7 @@ class MapScreen(Screen):
     @staticmethod
     def _spot_text(skill: str, area_index: int) -> str:
         if skill == "smithing":
-            return "The forge: smith parts into tools."
+            return "The forge: smith parts into tools. *\"Bring me three parts and I'll bring you a tool.\"*"
         spots = areas.spots_at(area_index, skill)
         return ", ".join(f"{loc.emoji} {loc.name} (Lv {loc.min_level})" for loc in spots)[:200]
 

@@ -38,6 +38,7 @@ fuel = { material_twilight_fuel = 1 }
 overdrive = { xp = 0.1, drop_amount = 0.02 }
 skills = ["fishing", "combat"]
 arrival_text = "The raft scrapes onto glowing sand. A trader under a patched awning waves you over: the first shop you have seen in ages."
+merchant_line = "Sand gets everywhere, friend. So do my prices. Bring me fish, I pay well for fish."
 shop = ["bait_worm", "bait_shrimp", "food_pet_biscuit", "material_rotation_wedge"]
 sell_bonus = { fish = 1.25 }
 
@@ -49,6 +50,7 @@ fuel = { material_rust_fuel = 1 }
 overdrive = { xp = 0.15, drop_amount = 0.03 }
 skills = ["mining", "combat"]
 arrival_text = "Rusted giants lean over the scrapyards. Somewhere a hammer rings: the old forge still works, and the ground is full of ore."
+merchant_line = "Ore's what this town runs on. Sell me your scrap and I'll sell you a pickaxe's worth of hope."
 shop = ["bait_squid_chunk", "acc_mining_gloves", "acc_fishing_bobber", "key_orb_lesser"]
 sell_bonus = { material = 1.25 }
 
@@ -60,6 +62,7 @@ fuel = { material_cadrega_fuel = 1 }
 overdrive = { xp = 0.2, drop_amount = 0.04 }
 skills = ["farming", "mining", "fishing"]
 arrival_text = "Canals, markets and clockwork. Cadrega City has fields inside its walls, and everyone here wants to sell you seeds."
+merchant_line = "Seeds, seeds, seeds! Every garden in the city started at my stall. Crops sell double here, you know."
 shop = ["seed_apple", "seed_lemon", "seed_blueberry", "seed_watermelon", "seed_hot_pepper", "seed_marketfig", "seed_rustroot", "acc_farming_apron", "key_orb_familiar"]
 sell_bonus = { crop = 1.5, fish = 1.25 }
 
@@ -71,6 +74,7 @@ fuel = { material_glade_fuel = 1 }
 overdrive = { xp = 0.25, drop_amount = 0.05 }
 skills = ["foraging", "farming", "combat"]
 arrival_text = "The ship rises through the clouds onto floating meadows. Strange trees grow here, and whispers point to a market no one admits to."
+merchant_line = "Up here the wind carries prices off. Grab what you need before it blows away."
 shop = ["acc_foraging_satchel", "seed_cloudberry", "seed_starfruit"]
 sell_bonus = { material = 1.25, crop = 1.25 }
 
@@ -82,6 +86,7 @@ fuel = { material_star_fuel = 1 }
 overdrive = { xp = 0.3, drop_amount = 0.06 }
 skills = ["foraging", "mining", "fishing"]
 arrival_text = "Starlight pours over silver towers. The Star Kingdom's smiths guard a forge said to be as old as the sky."
+merchant_line = "The Kingdom pays in starlight and fish. Mostly fish. Our cooks are never satisfied."
 shop = ["seed_coconut", "key_orb_greater"]
 sell_bonus = { fish = 1.5, material = 1.25 }
 
@@ -93,6 +98,7 @@ fuel = { material_void_fuel = 1 }
 overdrive = { xp = 0.4, drop_amount = 0.08 }
 skills = ["combat", "farming", "foraging", "mining"]
 arrival_text = "The map ends here. Past the last star there is only dark, and things in it that have been waiting for a ship like yours."
+merchant_line = "You came this far to shop? Brave. Or broke. Either way, I buy everything."
 shop = ["seed_voidbloom"]
 sell_bonus = { crop = 1.5, material = 1.5 }
 

@@ -2169,3 +2169,13 @@ async def test_the_map_shows_the_travelling_merchant_where_it_stands_today(db):
     await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=away))
     nav, _ = await hub("map")
     assert f"is in {reg.areas.areas[where].emoji} {reg.areas.areas[where].name} today" in all_text(nav)
+
+
+@pytest.mark.world
+async def test_the_area_merchant_greets_you_on_the_map_once_the_shop_is_open(db):
+    reg = get_registry()
+    user = await User.get(1)
+    index = reg.areas.area_index(reg.areas.gate("shop").area)
+    await go_to_area(user, index)
+    nav, _ = await hub("map")
+    assert reg.areas.areas[index].merchant_line[:25] in all_text(nav)
