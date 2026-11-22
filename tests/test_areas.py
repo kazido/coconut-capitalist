@@ -35,13 +35,45 @@ def test_there_are_seven_areas_and_one_ship_tier_per_trip():
     assert len(RULES.ship_tiers) == 6
 
 
-def test_every_trip_has_fuel_that_is_craftable_from_all_four_skills():
+def _gettable_by(area_index: int) -> set[str]:
+    """What a player who has reached area `area_index` can gather: items of skills that are open by then, plus what the
+    combat zones with fixed spots in those areas drop (combat zones also drop gathering materials)."""
+    open_skills = {g.feature for g in RULES.gates if RULES.area_index(g.area) <= area_index}
+    items = {i.id for i in REG.items.values() if i.skill in open_skills}
+    for loc in REG.locations["combat"]:
+        if loc.fixed and RULES.area_index(loc.area) <= area_index and loc.id in REG.drop_tables:
+            items |= {e.item for e in REG.drop_tables[loc.id].entries if e.item}
+    return items
+
+
+def test_every_fuel_and_ship_part_comes_from_skills_already_open():
+    # You craft area N's fuel and build ship tier N while you can only reach areas 0..N-1: no input may need a later skill.
     crafted = {r.output: r for r in REG.recipes.values()}
     all_fuels = {f for a in RULES.areas for f in a.fuel}
-    for area in RULES.areas[1:]:
+    for n, area in enumerate(RULES.areas[1:], 1):
+        gettable = _gettable_by(n - 1)
         for fuel in area.fuel:
-            skills = {REG.item(i).skill for i in crafted[fuel].inputs if i not in all_fuels}  # (the previous fuel is a chain step)
-            assert skills == set(areas.SKILLS), (fuel, skills)
+            assert {i for i in crafted[fuel].inputs if i not in all_fuels} <= gettable, fuel
+        assert set(RULES.ship_tiers[n - 1].parts) <= gettable, n
+
+
+def test_skills_open_one_at_a_time_and_each_first_spot_is_where_it_opens():
+    assert RULES.gate("fishing").area == RULES.areas[0].id and RULES.gate("fishing").skill is None
+    assert RULES.gate("combat").skill == "fishing"  # the second skill of an area waits on a level in the first
+    assert RULES.gate("smithing").skill == "mining"
+    assert RULES.area_index(RULES.gate("shop").area) == 1
+    for skill in ("mining", "fishing", "foraging", "farming", "combat"):
+        assert RULES.areas[RULES.host_areas(skill)[0]].id == RULES.gate(skill).area
+        # a skill is NOT in every area after it opens: some of its locations are left for the rotating pool
+        assert any(not loc.fixed for loc in REG.locations[skill]) or len(RULES.host_areas(skill)) == len(RULES.areas)
+
+
+def test_every_priced_item_is_sold_by_exactly_one_area_shop_after_the_shop_opens():
+    shop_at = RULES.area_index(RULES.gate("shop").area)
+    sold = [i for a in RULES.areas for i in a.shop]
+    assert len(sold) == len(set(sold))
+    assert set(sold) == {i.id for i in REG.items.values() if i.price}
+    assert all(not a.shop for a in RULES.areas[:shop_at])
 
 
 def test_the_location_schedule_has_two_locations_per_area_and_ends_at_level_50():
@@ -70,7 +102,7 @@ async def test_building_the_ship_needs_levels_then_takes_bits_and_parts(db):
         await areas.upgrade_ship(user)
     assert await user.item_quantity(next(iter(tier.parts))) == tier.parts[next(iter(tier.parts))]  # nothing was taken
     # ANY ONE skill at the floor is enough, the others can stay at level 1
-    await user.update_skill("farming", lambda s: setattr(s, "xp", User.level_to_xp(max(tier.skill_floors.values()) + 1)))
+    await user.update_skill(next(iter(tier.skill_floors)), lambda s: setattr(s, "xp", User.level_to_xp(max(tier.skill_floors.values()) + 1)))
     await areas.upgrade_ship(user)
     assert (await areas.state(user)).tier == 1
     await user.refresh()

@@ -14,7 +14,7 @@ from cococap.registry.models import LOCATIONS_PER_AREA, Area, Location, ShipTier
 from cococap.services import community, payment
 from cococap.user import User
 
-SKILLS = ("mining", "fishing", "foraging", "farming")
+SKILLS = ("mining", "fishing", "foraging", "farming", "combat")  # the skills with locations and a saved level
 
 
 class AreaError(GameRuleError):

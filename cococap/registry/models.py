@@ -1633,6 +1633,19 @@ class Area(_Data):
     description: str
     fuel: dict[str, int] = Field(default_factory=dict)  # item -> quantity burned on the first trip here
     overdrive: Overdrive | None = None  # the boost burning this fuel gives anywhere (needs `fuel`)
+    # Map-first world (docs/plans/map-world.md). A skill only exists at the areas that list it in `skills`: there it holds the
+    # area's own 2 themed locations. Locations of areas that do NOT list the skill form that skill's rotating pool.
+    skills: list[str] = Field(default_factory=list)
+    arrival_text: str = ""  # the story beat shown the first time you reach this area
+    shop: list[str] = Field(default_factory=list)  # items this area's merchant sells (at the item's own `price`)
+    sell_bonus: dict[Category, float] = Field(default_factory=dict)  # item category -> sell price multiplier here
+
+    @field_validator("sell_bonus")
+    @classmethod
+    def _bonus(cls, value: dict[str, float]) -> dict[str, float]:
+        if any(not 1 < mult <= 2 for mult in value.values()):
+            raise ValueError("sell_bonus multipliers must be above 1 and at most 2")
+        return value
 
     @property
     def emoji(self) -> str:
@@ -1656,6 +1669,25 @@ class ShipTier(_Data):
 
 
 LOCATIONS_PER_AREA = 2
+LOCATION_SKILLS = ("mining", "fishing", "foraging", "farming", "combat")  # skills with locations (spots on the map)
+GATED_SKILLS = (*LOCATION_SKILLS, "smithing")
+SITES = ("shop", "traveling_merchant", "black_market")
+
+
+class Gate(_Data):
+    """When a skill or site opens (`[[gate]]` in areas.toml): once you have reached `area`, and, if given, have `level` in `skill`.
+    Example: combat opens in Slime Hill at fishing level 5. One gate per feature; every skill and site has one."""
+
+    feature: str
+    area: str
+    skill: str | None = None
+    level: int | None = Field(default=None, ge=1)
+
+    @model_validator(mode="after")
+    def _pair(self):
+        if (self.skill is None) != (self.level is None):
+            raise ValueError(f"gate '{self.feature}': give both skill and level, or neither")
+        return self
 
 
 class AreaRules(_Data):
@@ -1664,6 +1696,48 @@ class AreaRules(_Data):
     ship_tiers: list[ShipTier] = Field(min_length=1)  # one per area after the first
     overdrive_minutes: int = Field(default=60, ge=1)  # one burned fuel adds this long
     overdrive_max_minutes: int = Field(default=180, ge=1)  # the timer never goes past this
+    gates: list[Gate] = Field(default_factory=list)
+
+    def area_index(self, area_id: str) -> int:
+        return next(i for i, a in enumerate(self.areas) if a.id == area_id)
+
+    def gate(self, feature: str) -> Gate:
+        return next(g for g in self.gates if g.feature == feature)
+
+    def host_areas(self, skill: str) -> list[int]:
+        """Indexes of the areas where `skill` has its fixed spots."""
+        return [i for i, a in enumerate(self.areas) if skill in a.skills]
+
+    @model_validator(mode="after")
+    def _gates(self):
+        ids = {a.id for a in self.areas}
+        features = [g.feature for g in self.gates]
+        if len(set(features)) != len(features):
+            raise ValueError("one [[gate]] per feature")
+        missing = set(GATED_SKILLS + SITES) - set(features)
+        if missing:
+            raise ValueError(f"no [[gate]] for {sorted(missing)}")
+        for g in self.gates:
+            if g.feature not in GATED_SKILLS + SITES:
+                raise ValueError(f"gate '{g.feature}': unknown feature")
+            if g.area not in ids:
+                raise ValueError(f"gate '{g.feature}': unknown area '{g.area}'")
+            if g.skill is not None:
+                if g.skill not in GATED_SKILLS:
+                    raise ValueError(f"gate '{g.feature}': unknown skill '{g.skill}'")
+                if self.area_index(self.gate(g.skill).area) > self.area_index(g.area):
+                    raise ValueError(f"gate '{g.feature}': needs {g.skill}, which opens in a later area")
+        for i, area in enumerate(self.areas):
+            for skill in area.skills:
+                if skill not in LOCATION_SKILLS:
+                    raise ValueError(f"area '{area.id}': '{skill}' has no locations")
+                if self.area_index(self.gate(skill).area) > i:
+                    raise ValueError(f"area '{area.id}': has {skill} spots before {skill} opens")
+        for skill in LOCATION_SKILLS:
+            hosts = self.host_areas(skill)
+            if not hosts or self.areas[hosts[0]].id != self.gate(skill).area:
+                raise ValueError(f"'{skill}' needs its first spots in the area where it opens")
+        return self
 
     @model_validator(mode="after")
     def _fit(self):
@@ -1692,8 +1766,9 @@ class Location(_Data):
     id: str
     name: str
     emoji_raw: str = Field(alias="emoji")
-    area: str  # area id
+    area: str  # the area it is themed for (the n-th pair of locations)
     min_level: int = Field(ge=1)
+    fixed: bool = True  # False: its area has no spots of this skill, so it is in the skill's rotating pool
 
     @property
     def emoji(self) -> str:

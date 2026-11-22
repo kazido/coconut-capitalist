@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .models import LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
+from .models import LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -184,7 +184,26 @@ class Registry:
             problems += [f"areas.toml [{area.id}]: unknown fuel item '{i}'" for i in area.fuel if i not in self.items]
         for n, tier in enumerate(rules.ship_tiers, 1):
             problems += [f"areas.toml ship tier {n}: unknown part '{i}'" for i in tier.parts if i not in self.items]
-            problems += [f"areas.toml ship tier {n}: unknown skill '{s}'" for s in tier.skill_floors if s not in ("mining", "fishing", "foraging", "farming")]
+            # Tier n is built while you can reach areas 0..n-1, so its floors may only name skills open by then.
+            for s in tier.skill_floors:
+                if s not in LOCATION_SKILLS:  # (the skills with a saved level; smithing is a light skill)
+                    problems.append(f"areas.toml ship tier {n}: unknown skill '{s}'")
+                elif rules.area_index(rules.gate(s).area) > n - 1:
+                    problems.append(f"areas.toml ship tier {n}: needs {s}, which opens in a later area")
+        sold: dict[str, str] = {}
+        for area in rules.areas:
+            for item_id in area.shop:
+                item = self.items.get(item_id)
+                if item is None:
+                    problems.append(f"areas.toml [{area.id}] shop: unknown item '{item_id}'")
+                elif item.price <= 0:
+                    problems.append(f"areas.toml [{area.id}] shop: '{item_id}' has no price")
+                elif item_id in sold:
+                    problems.append(f"areas.toml [{area.id}] shop: '{item_id}' is already sold in {sold[item_id]}")
+                sold.setdefault(item_id, area.id)
+            if area.shop and rules.area_index(area.id) < rules.area_index(rules.gate("shop").area):
+                problems.append(f"areas.toml [{area.id}]: has a shop before the shop opens")
+        problems += [f"items.toml [{i.id}]: has a price but no area shop sells it" for i in self.items.values() if i.price and i.id not in sold]
         return problems
 
     def _validate_locations(self, rules: AreaRules) -> list[str]:
@@ -501,7 +520,7 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     farming = _build(FarmingRules, "farming", [("farming", _read(config_dir, "farming"))])[0]
     foraging = _build(ForagingRules, "foraging", [("foraging", _read(config_dir, "foraging"))])[0]
     raw_areas = _read(config_dir, "areas")
-    areas = _build(AreaRules, "areas", [("areas", {"areas": [{"id": k, **v} for k, v in raw_areas.get("area", {}).items()], "ship_tiers": raw_areas.get("ship_tier", []), "location_levels": raw_areas.get("locations", {}).get("min_levels", []), **{f"overdrive_{k}": v for k, v in raw_areas.get("overdrive", {}).items()}})])[0]
+    areas = _build(AreaRules, "areas", [("areas", {"areas": [{"id": k, **v} for k, v in raw_areas.get("area", {}).items()], "ship_tiers": raw_areas.get("ship_tier", []), "location_levels": raw_areas.get("locations", {}).get("min_levels", []), "gates": raw_areas.get("gate", []), **{f"overdrive_{k}": v for k, v in raw_areas.get("overdrive", {}).items()}})])[0]
     locations = _build_locations(_read(config_dir, "locations"), areas)
     fishing = _name_waters(_build(FishingRules, "fishing", [("fishing", _read(config_dir, "fishing"))])[0], locations)
     raw = _read(config_dir, "combat")
@@ -557,6 +576,7 @@ def _build_locations(raw: dict, areas: AreaRules) -> dict[str, list[Location]]:
             rows.append(Location(
                 skill=skill, n=n, id=loc_id, name=fields.get("name", ""), emoji=fields.get("emoji", ""),
                 area=areas.areas[(n - 1) // LOCATIONS_PER_AREA].id, min_level=areas.location_levels[n - 1],
+                fixed=skill in areas.areas[(n - 1) // LOCATIONS_PER_AREA].skills,
             ))
         out[skill] = rows
     return out

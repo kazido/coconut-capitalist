@@ -1,6 +1,6 @@
 # Map-first world: the ship is the main menu
 
-Status: APPROVED (2026-11-22), not built. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
+Status: APPROVED (2026-11-22). Phase 1 (data) BUILT; phase 2 next. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
 become the unlock mechanism here).
 
 ## Why
@@ -42,9 +42,24 @@ each mechanic in turn. The owner may wipe the live DB after this is tried on the
 4. **Content:** extra shop items per area (`add-item`), themed spots per area (`add-location`), arrival/NPC text.
 5. **Later, own plans:** traveling merchant, black market, Star Kingdom forge, late-zone rule twists.
 
-## Open questions (ask when the phase starts)
-- Which existing 14 locations per skill map to which area once skills start in different areas (fishing has 14 spots over 7 areas; mining only 5 areas).
-- Exact shop item lists and prices per area; which item kinds each area pays extra for.
+## Skill spots: fixed + 1 rotating (owner, phase 1)
+- A skill is NOT in every area after it opens. `[area].skills` lists the skills with fixed spots there; each such area keeps that skill's
+  own 2 themed locations (location n is themed for area ceil(n/2), as before). Locations of areas that do not list the skill have
+  `Location.fixed = False`: they are the skill's rotating pool. Phase 2: one bonus spot a day, picked from the pool by area and skill.
+- Hosts now: fishing 1,2,4,6; combat 1,2,3,5,7; mining 3,4,6,7; farming 4,5,7; foraging 5,6,7.
+- Every material must stay gettable from a fixed spot you can reach. Guard: `test_every_fuel_and_ship_part_comes_from_skills_already_open`
+  (combat zones also drop gathering materials). Ship tier floors and fuels were re-picked to only use open skills.
+
+## Built in phase 1
+`Gate` + `[[gate]]` rows, `Area.skills/arrival_text/shop/sell_bonus`, `Location.fixed`, `AreaRules.gate/area_index/host_areas`; loader checks
+(shop items priced and sold once, no shop before the shop gate, every priced item sold somewhere, floors only name open skills).
+Nothing reads the new data yet: services and screens still use the old rules until phases 2-3.
+
+## Open questions (phase 2)
+- Location `min_level` still follows the global ladder by n, so mining's first fixed mine (Rust Belt, n=5) opens at level 19. Re-spread levels
+  over a skill's fixed spots (e.g. its k-th fixed spot gets an evenly spaced ladder level) when the services switch over.
+- Where the rotating spot shows (which area) and whether it is the same for everyone each day.
+- Shop item lists/prices beyond the current priced items; early tool parts in the area-2 shop (phase 4).
 
 ## Verification
 Per phase: fresh user sees only fishing; combat appears at the configured fishing level; area 2 opens selling; sell price uses the area bonus;
