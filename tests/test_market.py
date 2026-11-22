@@ -153,10 +153,21 @@ async def test_each_area_shop_sells_its_own_tier_with_one_random_trait_at_a_prem
         assert offer.tier == index < 7 and offer.price == round(MERCHANT.tier_price[index - 1] * rules.premium)
     await reach(user, REG.areas.areas[1].id)
     before = user.purse
-    part = await market.buy_area_part(user, "base", __import__("random").Random(1))
+    shown = await market.area_next(user, "base")
+    assert shown == await market.area_next(user, "base")  # looking again does not reroll it
+    part = await market.buy_area_part(user, "base")
     await user.refresh()
     assert part.template_id == "part_base" and part.rolled["tier"] == 1 and len(part.traits) == rules.traits
+    assert tuple(part.traits) == shown  # you get exactly the traits you were shown
     assert before - user.purse == (await market.area_parts(user)).price
+
+
+async def test_the_area_shop_shows_each_parts_traits_before_you_buy(db):
+    user = await rich()
+    await reach(user, REG.areas.areas[1].id)
+    nav, inter = await hub("shop", tab="parts")
+    names = [REG.smithing.trait(t).name for t in await market.area_next(user, "trim")]
+    assert all(n in all_text(nav) for n in names)
 
 
 async def test_wild_drops_never_give_tier_one():

@@ -30,7 +30,7 @@ legacy_scroll_cap = 2
 # mythical: 1 in 5000 parts in area 7 (1 in 20000 in area 6), so most players never see one and the luckiest get one.
 # Guarded by tests/test_smithing.py::test_tier_pace.
 # Traits a SHOP or legacy-reset part rolls, by tier 1..8 (dropped parts use part_rolled below).
-fresh_traits = [1, 2, 2, 2, 3, 3, 3, 3]   # TODO(balance). Dropped parts beat shop parts (1 trait) from T2 up.
+fresh_traits = [1, 2, 2, 2, 3, 3, 3, 4]   # TODO(balance). Dropped parts beat shop parts (1 trait) from T2 up. Never below part_kept (T8 keeps all 4, so it rolls 4).
 
 # Tool AND weapon parts share one tier table (owner decision). Traits rolled per dropped part by tier 1..8, as [min, max] (T5 is where 4 starts); part_kept = how many of them a part gives the finished tool or weapon.
 # TODO(balance)

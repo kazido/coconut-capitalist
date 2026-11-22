@@ -236,7 +236,7 @@ class MarketPane(Screen):
         rules = smithing._rules(reg)
         lines = []
         for o in offers:
-            names = smithing.trait_icons(o.traits, rules)
+            names = smithing.trait_names(o.traits, rules)
             status = " · **sold**" if o.bought else ""
             lines.append(f"**{o.slot + 1}.** {smithing.part_label(o.part_type, o.tier)} · {names} · {emojis.bits(o.price)}{status}")
         body.append(text("\n".join(lines)))
@@ -286,11 +286,11 @@ class BlackMarketPane(MarketPane):
 
 
 class AreaPartsPane(Screen):
-    """The area merchant's parts: this area's tier, one random trait each, any type, as many as you can pay for."""
+    """The area merchant's parts: this area's tier, any type, as many as you can pay for. Each type's next part shows its traits."""
 
     label = "Parts"
     emoji = emojis.Lazy("ui_merchant", "🧳")
-    description = "Parts of this area's tier, one random trait each"
+    description = "Parts of this area's tier, traits shown before you buy"
 
     async def build(self) -> Page:
         reg = get_registry()
@@ -299,8 +299,13 @@ class AreaPartsPane(Screen):
         if offer is None:
             body.append(text("The merchant here sells no parts. Parts are sold from Twilight Desert on, one tier per area."))
             return Page("Parts", body, accent=discord.Colour.gold().value)
-        body.append(text(f"**T{offer.tier}** parts · {offer.traits} random trait each · **{emojis.bits(offer.price)}** each\n"
-                         f"-# Dropped parts roll more traits, and the Travelling Merchant has set deals."))
+        rules = smithing._rules(reg)
+        lines = [f"**T{offer.tier}** parts · **{emojis.bits(offer.price)}** each"]
+        for t in smithing.PART_TYPES:
+            icon = emojis.for_id("item", f"part_{t}_t{offer.tier}", reg.item(f"part_{t}").emoji)
+            lines.append(f"{icon} {smithing.part_label(t, offer.tier)}: {smithing.trait_names(await market.area_next(self.user, t, reg), rules)}")
+        lines.append("-# Each part's traits are set until you buy it. Dropped parts roll more traits, and the Travelling Merchant has set deals.")
+        body.append(text("\n".join(lines)))
         body.append(row(*(button(smithing.part_label(t, offer.tier),
                                  emoji=emojis.for_id("item", f"part_{t}_t{offer.tier}", reg.item(f"part_{t}").emoji) or None,
                                  disabled=self.user.purse < offer.price, on_click=self._buy(t)) for t in smithing.PART_TYPES)))
