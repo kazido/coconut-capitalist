@@ -8,7 +8,8 @@ weapon_part_types = ["core", "binding"]   # core = blade/limbs/crystal/face, bin
 
 # A player in area A can roll parts of tier up to A + area_cap. Weights above that cap are ignored.
 area_cap = 2
-# A tool never holds more than max_traits. bonus_trait_chance adds one more trait when fewer than 3 are picked.
+# Tools have NO total trait cap (the parts' tier limits decide). A TOOL smithed with fewer than max_traits distinct traits picked gets a bonus
+# trait with chance bonus_trait_chance on a part that gave none.
 max_traits = 3
 bonus_trait_chance = 0.25                 # TODO(balance)
 cosmetic_chance = 0.10                    # chance a smithed tool gets a cosmetic look (palette/frame/overlay)
@@ -28,14 +29,14 @@ legacy_scroll_cap = 2
 # area 6, and a full tier-7 tool (one of each part type, ~5.5 tier-7 drops) takes ~90 active hours in area 7. Tier 8 is near
 # mythical: 1 in 5000 parts in area 7 (1 in 20000 in area 6), so most players never see one and the luckiest get one.
 # Guarded by tests/test_smithing.py::test_tier_pace.
-# How many traits a freshly dropped part rolls, by tier 1..8 (capped by the 3 generic part traits that exist now).
+# Traits a SHOP or legacy-reset part rolls, by tier 1..8 (dropped parts use part_rolled below).
 fresh_traits = [1, 2, 2, 2, 3, 3, 3, 3]   # TODO(balance). Dropped parts beat shop parts (1 trait) from T2 up.
 
-# Weapon parts: traits rolled per fresh part by tier 1..8, as [min, max] (T5 is where 4 starts). Kept per part: weapon_kept.
-# Phase 2: a weapon part gives the weapon up to weapon_kept[tier] of its traits (picked at smithing). TODO(balance)
-weapon_fresh_traits = [[1, 2], [1, 2], [3, 3], [3, 3], [3, 4], [3, 4], [3, 4], [4, 4]]
+# Tool AND weapon parts share one tier table (owner decision). Traits rolled per dropped part by tier 1..8, as [min, max] (T5 is where 4 starts); part_kept = how many of them a part gives the finished tool or weapon.
+# TODO(balance)
+part_rolled = [[1, 2], [1, 2], [3, 3], [3, 3], [3, 4], [3, 4], [3, 4], [4, 4]]
 violent_cap = 0.30                        # most chance to act again at once that Violent stacks to
-weapon_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # traits a weapon part gives the weapon, by the part's tier (2 parts: 2/2/2/4/4/4/6/8 in total)
+part_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # traits a weapon part gives the weapon, by the part's tier (2 parts: 2/2/2/4/4/4/6/8 in total)
 
 [tiers]
 # Power a part gives at tier 1..8 (index 0 = tier 1). Three tier-1 parts ~ today's starter tool power (3).
@@ -68,10 +69,11 @@ weights = [0, 300, 750, 1250, 1300, 1100, 299, 1]      # TODO(balance)
 # Traits: a named bonus picked from one part. `stat` is a stat name the engines already read (the same names
 # enchants use). `amounts` = the value at each quality grade (Crude, Fine, Superb, Masterwork), scaled by quality mult.
 # `kinds` = which tool kinds the trait fits.
-# Part traits are GENERIC only (any part fits any tool kind). The skill traits (Vein Sense, Ore Bounty, Steady Hold, Sharp Cut,
-# Seasoned, Lure, Deepcall, Fertile Blade, Gleaner) live on accessories now (configs/accessories.toml). TODO(balance) for more generic ones.
-# Traits are STAT bonuses only. Abilities (double_hook, double_strike, seedkeeper, steady_line, soloist)
-# stay enchants, one per tool. Amounts are in each stat's own unit: TODO(balance) in step 4.
+# 11 TOOL traits (owner decision 2026-11-22): 3 generic (any tool) + 2 signature per kind (only that kind can pick them).
+# A part can roll any of them; one that doesn't suit the kind you are smithing is trade fodder. There is no cap on a finished
+# tool's total traits: the parts' tier limits (part_kept) decide it, and only Power Core, Scholar's Edge and Bountiful can stack usefully.
+# Traits are STAT bonuses only. Abilities (double_hook, double_strike, seedkeeper, steady_line, soloist) stay enchants, one per tool.
+# Amounts are in each stat's own unit: TODO(balance) all of them.
 [[trait]]
 id = "power_core"
 name = "Power Core"
@@ -82,19 +84,7 @@ kinds = ["pickaxe", "rod", "axe", "can"]
 id = "scholar_edge"
 name = "Scholar's Edge"
 stat = "scholar"
-amounts = [0.02, 0.04, 0.06, 0.08]                    # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can"]
-[[trait]]
-id = "appraiser_eye"
-name = "Appraiser's Eye"
-stat = "appraise"
-amounts = [0.02, 0.04, 0.06, 0.08]                    # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can"]
-[[trait]]
-id = "lucky_charm"
-name = "Lucky Charm"
-stat = "rare_luck"                        # fishing: rare fish likelier; mining, foraging, farming: a missed rare drop may roll again
-amounts = [0.03, 0.05, 0.07, 0.10]        # TODO(balance)
+amounts = [0.02, 0.04, 0.06, 0.08]        # TODO(balance)
 kinds = ["pickaxe", "rod", "axe", "can"]
 [[trait]]
 id = "bountiful"
@@ -102,7 +92,54 @@ name = "Bountiful"
 stat = "drop_amount"                      # bigger drops: ore (mining), tree drops, farm byproducts, extra fish (+ per catch)
 amounts = [0.03, 0.05, 0.07, 0.10]        # TODO(balance)
 kinds = ["pickaxe", "rod", "axe", "can"]
-
+[[trait]]
+id = "vein_sense"
+name = "Vein Sense"
+stat = "rich_chance"                      # richer lodes
+amounts = [0.03, 0.045, 0.06, 0.09]       # TODO(balance)
+kinds = ["pickaxe"]
+[[trait]]
+id = "steady_hold"
+name = "Steady Hold"
+stat = "danger_reduction"                 # less pressure in the mine
+amounts = [0.03, 0.045, 0.06, 0.09]       # TODO(balance)
+kinds = ["pickaxe"]
+[[trait]]
+id = "sharp_cut"
+name = "Sharp Cut"
+stat = "good_chop"                        # more good chops
+amounts = [0.05, 0.075, 0.10, 0.15]       # TODO(balance)
+kinds = ["axe"]
+[[trait]]
+id = "seasoned"
+name = "Seasoned"
+stat = "wear_slow"                        # spots wear out slower
+amounts = [0.15, 0.20, 0.30, 0.45]        # TODO(balance)
+kinds = ["axe"]
+[[trait]]
+id = "lure"
+name = "Lure"
+stat = "bite_speed"                       # faster bites
+amounts = [0.10, 0.15, 0.20, 0.30]        # TODO(balance)
+kinds = ["rod"]
+[[trait]]
+id = "forgiving_line"
+name = "Forgiving Line"
+stat = "slips"                            # one more wrong arrow forgiven (whole numbers; the quality mult rounds down)
+amounts = [1, 1, 1, 2]                    # TODO(balance)
+kinds = ["rod"]
+[[trait]]
+id = "fertile_blade"
+name = "Fertile Blade"
+stat = "crop_yield"                       # bigger harvests
+amounts = [0.06, 0.09, 0.12, 0.18]        # TODO(balance)
+kinds = ["can"]
+[[trait]]
+id = "gleaner"
+name = "Gleaner"
+stat = "drop_luck"                        # better farm drop luck
+amounts = [0.12, 0.18, 0.24, 0.36]        # TODO(balance)
+kinds = ["can"]
 
 # WEAPON traits (plan: weapon-parts.md). The combat engine reads these stats (services/combat.py build_player); Violent is capped at
 # `violent_cap` in total. Amounts are fractions per quality grade. TODO(balance) all.

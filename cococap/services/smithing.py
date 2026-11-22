@@ -89,6 +89,14 @@ TRAIT_WORDS = {
     "appraise": ("sell price", "items of this tool's skill sell for more in the Shop."),
     "rare_luck": ("rare drop luck", "a missed rare drop may get a second roll (fishing: rare fish bite more)."),
     "drop_amount": ("bigger drops", "more ore, wood, fish or crops per drop."),
+    "rich_chance": ("richer lodes", "rich ore lodes turn up more often."),
+    "danger_reduction": ("less pressure", "the mine creaks less, so runs last longer."),
+    "good_chop": ("good chops", "more chops land well."),
+    "wear_slow": ("slower spot wear", "a tree spot lasts more chops."),
+    "bite_speed": ("faster bites", "fish bite sooner."),
+    "slips": ("forgiven arrow(s)", "more wrong arrows forgiven while reeling in."),
+    "crop_yield": ("bigger harvests", "crops give more."),
+    "drop_luck": ("better farm drops", "farm drops come up more often."),
     "crit_chance": ("crit chance", "your hits crit more often."),
     "crit_damage": ("crit damage", "your crits hit harder."),
     "speed_pct": ("speed", "your turn comes around sooner."),
@@ -136,8 +144,8 @@ def _part_info(tier: int, traits: list[str], flag: dict) -> dict:
 
 
 def kept_for(rules: SmithingRules, kind: str, tier: int) -> int:
-    """How many traits a part of this tier may give a tool/weapon of `kind` (tools: one each, weapons by the tier table)."""
-    return rules.weapon_kept_for(tier) if kind in WEAPON_KINDS else 1
+    """How many traits a part of this tier may give a tool or weapon (the same tier table for both; `kind` is kept for callers)."""
+    return rules.kept_count(tier)
 
 
 def _flag(part) -> dict:
@@ -184,11 +192,10 @@ async def roll_part(
     tier = rng.choices(range(1, PART_TIERS + 1), weights=rules.weights_for_area(area))[0]
     if is_weapon_part(part_type):
         pool = [t.id for t in rules.weapon_trait_pool]
-        lo, hi = rules.fresh_weapon_trait_range(tier)
-        count = rng.randint(lo, hi)
     else:
         pool = [t.id for t in rules.trait_pool]
-        count = rules.fresh_trait_count(tier)
+    lo, hi = rules.rolled_range(tier)
+    count = rng.randint(lo, hi)
     traits = rng.sample(pool, min(count, len(pool)))
     rolled = {"tier": tier}
     if rng.random() < rules.restricted.chance:
@@ -326,8 +333,6 @@ async def _build(
             if not _fits(rules, trait, kind):
                 raise GameRuleError("That trait does not fit this kind of tool.")
         slot_traits[slot] = wanted
-    if kind not in WEAPON_KINDS and sum(len(t) for t in slot_traits.values()) > rules.max_traits:
-        raise GameRuleError("A tool holds at most three traits.")
 
     # A bonus trait sometimes lands on a free slot when fewer than max_traits were picked (tools only: a weapon's
     # traits are all its own parts' picks).
@@ -367,7 +372,7 @@ async def grant_tool(
     if len(set(traits)) != len(traits):
         raise GameRuleError("Each trait can be picked once.")
     slots = slots_for(kind)
-    room = sum(kept_for(rules, kind, tier) for _ in slots) if kind in WEAPON_KINDS else min(rules.max_traits, len(slots))
+    room = sum(kept_for(rules, kind, tier) for _ in slots)
     if len(traits) > room:
         raise GameRuleError(f"A {kind} of tier {tier} holds at most {room} traits.")
     for t in traits:
@@ -445,7 +450,6 @@ async def swap_part(
     new_part = await _owned_part(user, part_id, slot)
 
     parts = {s: dict(p) for s, p in tool.parts.items()}
-    others = sum(len(part_traits(parts[s])) for s in parts if s != slot)
     wanted = [] if trait_id is None else [trait_id] if isinstance(trait_id, str) else list(trait_id)
     limit = kept_for(rules, kind, _part_tier(new_part))
     if len(set(wanted)) != len(wanted) or len(wanted) > limit:
@@ -455,8 +459,6 @@ async def swap_part(
             raise GameRuleError("That trait is not on that part.")
         if not _fits(rules, t, kind):
             raise GameRuleError("That trait does not fit this kind of tool.")
-    if kind not in WEAPON_KINDS and others + len(wanted) > rules.max_traits:
-        raise GameRuleError("A tool holds at most three traits.")
 
     old = parts[slot]
     if is_restricted(new_part) and any(is_restricted(p) for s, p in parts.items() if s != slot):

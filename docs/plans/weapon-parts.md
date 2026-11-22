@@ -1,4 +1,4 @@
-Status: PHASE 1 + 2a BUILT (2026-11-22). 2b (tool trait rework), art and balance still to do.
+Status: PHASES 1, 2a, 2b BUILT (2026-11-22). Art, weapon part shops and balance still to do.
 
 ## Phase 1 (built)
 Weapon parts exist and weapons are smithed only from them: items `part_core` / `part_binding`, `smithing.smith_weapon` (two parts; `smith` refuses weapon kinds),
@@ -11,10 +11,15 @@ Salvage and swap work on whatever parts the tool holds.
   `violent_cap` = 30%, max hp, defense, Thorns, Leech, Second Wind). Trait stats are `*_pct` where they would clash with power-derived stats.
 - A weapon part gives up to `weapon_kept[tier]` traits (parts store `traits` when more than one; `smithing.part_traits` reads either shape); the Smithing tab uses a
   multi-select for those parts. Stacking the same trait on both parts adds up. Combat part drop is 2% per won fight (owner trying it).
-## Phase 2b (not built)
-- Tool parts following the same rolled/kept tier table, and the 11 tool traits (3 generic + 2 per kind) described below (needs a decision on the total-trait cap, `max_traits` is 3 today).
+## Phase 2b (built)
+- Tool parts and weapon parts share ONE tier table (`part_rolled` traits rolled, `part_kept` traits given to the finished tool). Tools have NO total trait cap (owner: no cap).
+  The old `fresh_traits` list now only feeds shop and legacy-reset parts.
+- The 11 tool traits: 3 generic (Power Core, Scholar's Edge, Bountiful) + 2 per kind (Vein Sense, Steady Hold / Sharp Cut, Seasoned / Lure, Forgiving Line / Fertile Blade, Gleaner).
+  Lucky Charm and Appraiser's Eye are gone from tool traits (the stats still exist for pets, enchants and accessories). Amounts TODO(balance).
+## Still to do
 - Art: 16 icons `part_core_t1..t8`, `part_binding_t1..t8` (make-emoji, owner approves). Until then they fall back to the 🧩 emoji.
-- Weapon part shops (area shops sell tool parts only). Balance pass on all weapon trait amounts (`scripts/balance.py` row).
+- Weapon part shops (area shops sell tool parts only). Balance pass on all trait amounts and the drop rates (`scripts/balance.py` row).
+- Accessories redesign (`docs/plans/accessories.md`) is separate; accessory traits still share some names (Vein Sense, Steady Hold, ...) with the tool traits.
 
 ## Decided
 - **Weapon parts are 2: Core + Binding** (core = blade / limbs / crystal / face; binding = grip / string / handle / strap). Tools keep Base / Trim / Accent. Weapons are smithed from weapon parts only, tools from tool parts only.

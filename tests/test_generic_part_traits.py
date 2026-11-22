@@ -1,4 +1,5 @@
-"""Lucky Charm (rare_luck) and Bountiful (drop_amount): generic smithing part traits that work in all four skills."""
+"""The rare_luck stat and Bountiful (drop_amount, a generic smithing part trait): both work in all four skills.
+(Lucky Charm left the tool traits; rare_luck stays as a stat that pets, enchants and accessories can give.)"""
 
 from collections import Counter
 from random import Random
@@ -11,15 +12,14 @@ from cococap.services.equipment import EffectiveStats
 from cococap.user import User
 
 REG = get_registry()
-LUCKY, BOUNTY = REG.smithing.trait("lucky_charm"), REG.smithing.trait("bountiful")
-LUCK, AMOUNT = LUCKY.amounts[-1], BOUNTY.amounts[-1]
+BOUNTY = REG.smithing.trait("bountiful")
+LUCK, AMOUNT = 0.10, BOUNTY.amounts[-1]
 
 
-def test_the_traits_exist_for_every_tool_kind_and_grow_with_quality():
-    assert (LUCKY.stat, BOUNTY.stat) == ("rare_luck", "drop_amount")
-    for trait in (LUCKY, BOUNTY):
-        assert set(trait.kinds) == {"pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield"}
-        assert list(trait.amounts) == sorted(trait.amounts) and len(trait.amounts) == 4
+def test_bountiful_exists_for_every_tool_kind_and_grows_with_quality():
+    assert BOUNTY.stat == "drop_amount"
+    assert set(BOUNTY.kinds) == {"pickaxe", "rod", "axe", "can"}
+    assert list(BOUNTY.amounts) == sorted(BOUNTY.amounts) and len(BOUNTY.amounts) == 4
 
 
 async def _run_with(monkeypatch, **stats):

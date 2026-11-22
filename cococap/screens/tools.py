@@ -22,6 +22,8 @@ STAT_WORDS = {
     "boss_luck": ("more bosses", "pct"), "braces": ("extra brace(s)", "int"),
     "power": ("tool power", "int"), "scholar": ("skill xp", "pct"), "appraise": ("sell price", "pct"), "drop_amount": ("bigger drops", "pct"),
     "rich_chance": ("richer lodes", "pct"),
+    "good_chop": ("good chops", "pct"), "wear_slow": ("slower spot wear", "pct"), "crop_yield": ("bigger harvests", "pct"),
+    "drop_luck": ("better farm drops", "pct"),
     "crit_chance": ("crit chance", "pct"), "crit_damage": ("crit damage", "pct"), "speed_pct": ("speed", "pct"),
     "extra_turn": ("chance to act again", "pct"), "max_hp_pct": ("max hp", "pct"), "defense_pct": ("defense", "pct"),
     "thorns": ("damage reflected", "pct"), "leech": ("damage healed back", "pct"), "regen": ("max hp regained a turn", "pct"),

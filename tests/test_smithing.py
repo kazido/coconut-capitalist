@@ -138,7 +138,7 @@ async def test_weapon_parts_roll_weapon_traits_by_tier():
     weapon_traits = {t.id for t in RULES.weapon_trait_pool}
     for tier_seed in range(60):
         part = await smithing.roll_part(user, 7, random.Random(tier_seed), "core", registry=REG)
-        lo, hi = RULES.fresh_weapon_trait_range(part.rolled["tier"])
+        lo, hi = RULES.rolled_range(part.rolled["tier"])
         assert part.template_id == "part_core" and lo <= len(part.traits) <= hi
         assert set(part.traits) <= weapon_traits and len(set(part.traits)) == len(part.traits)
 
@@ -218,7 +218,8 @@ async def test_roll_part_never_exceeds_area_plus_cap():
             part = await smithing.roll_part(user, area, rng, registry=REG)
             tier = part.rolled["tier"]
             assert 1 <= tier <= min(PART_TIERS, area + RULES.area_cap)
-            assert len(part.traits) == RULES.fresh_trait_count(tier)
+            lo, hi = RULES.rolled_range(tier)
+            assert lo <= len(part.traits) <= hi
             assert len(set(part.traits)) == len(part.traits)
             await user.delete_instance(part.id)
 
@@ -481,7 +482,7 @@ async def test_grant_tool_gives_finished_tool_without_using_parts():
     tool = await smithing.grant_tool(user, kind, 5, fit, quality="Fine")
     assert tool.quality == "Fine"
     assert [tool.parts[s]["tier"] for s in PARTS] == [5, 5, 5]
-    assert [tool.parts[s]["trait"] for s in PARTS if tool.parts[s]["trait"]] == fit
+    assert [t for s in PARTS for t in smithing.part_traits(tool.parts[s])] == fit  # tier 5 parts keep two traits each
     assert smithing.tool_power(tool.parts, tool.quality, RULES) == RULES.tier_power(5) * 3 * RULES.quality("Fine").mult
 
 
@@ -498,3 +499,45 @@ async def test_grant_tool_rejects_bad_input():
         await smithing.grant_tool(user, "sword", 5, ["not_a_trait"])
     with pytest.raises(GameRuleError):
         await smithing.grant_tool(user, "sword", 5, quality="Shiny")
+
+
+# ---- 2b: the shared tier table and the 11 tool traits ---------------------------------------------------------
+def test_there_are_eleven_tool_traits_three_generic_and_two_per_kind():
+    kinds_of = {t.id: set(t.kinds) for t in RULES.trait_pool}
+    assert len(kinds_of) == 11
+    tool_kinds = {"pickaxe", "rod", "axe", "can"}
+    assert sum(1 for k in kinds_of.values() if k == tool_kinds) == 3
+    for kind in tool_kinds:
+        assert sum(1 for k in kinds_of.values() if k == {kind}) == 2
+    assert not any(k & {"sword", "bow", "staff", "shield"} for k in kinds_of.values())
+
+
+async def test_tool_parts_keep_as_many_traits_as_their_tier_allows_and_the_tool_has_no_total_cap():
+    user = await player(level=10)
+    pool = [t.id for t in RULES.trait_pool]
+    tier = 8
+    keep = RULES.kept_count(tier)
+    assert keep > 1
+    ids, picks = {}, {}
+    for slot in PARTS:
+        part = await give_part(user, slot, tier, pool[:keep])
+        ids[slot], picks[part.id] = part.id, pool[:keep]  # stacking: every part gives the same traits
+    too_many = {ids["base"]: pool[: keep + 1]}
+    with pytest.raises(GameRuleError):
+        await smith_with(user, ids, picks=too_many, kind="can")
+    wanted = [t for t in pool if "can" in RULES.trait(t).kinds][:keep]
+    ids2 = {}
+    picks = {}
+    for slot in PARTS:
+        part = await give_part(user, slot, tier, wanted)
+        ids2[slot], picks[part.id] = part.id, wanted
+    tool = await smith_with(user, ids2, picks=picks, kind="can")
+    assert sum(len(smithing.part_traits(tool.parts[s])) for s in PARTS) == 3 * keep  # more than the old cap of three
+
+
+async def test_a_signature_trait_only_fits_its_own_kind():
+    user = await player(level=10)
+    ids = await three_parts(user, traits=("vein_sense", None, None))
+    with pytest.raises(GameRuleError):
+        await smith_with(user, ids, picks={ids["base"]: "vein_sense"}, kind="axe")
+    await smith_with(user, ids, picks={ids["base"]: "vein_sense"}, kind="pickaxe")

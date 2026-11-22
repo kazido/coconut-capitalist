@@ -1897,8 +1897,8 @@ class SmithingRules(_Data):
     weapon_part_types: list[str] = Field(min_length=2, max_length=2)  # core, binding
     combat_part_drop_chance: float = Field(0.0, ge=0, le=1)  # a won fight drops a weapon part
     weapon_trickle: float = Field(0.0, ge=0, le=1)  # gathering drops weapon parts at this share of part_drop_chance
-    weapon_fresh_traits: list[tuple[int, int]] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # [min, max] rolled by tier
-    weapon_kept: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # traits a weapon part gives the weapon, by tier
+    part_rolled: list[tuple[int, int]] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # [min, max] traits a dropped part rolls, by tier (tool and weapon parts)
+    part_kept: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # traits a part gives the tool or weapon, by tier (tool and weapon parts)
     violent_cap: float = Field(0.30, ge=0, le=1)  # total Violent (act again at once) a weapon can reach
     weapon_trait_pool: list[SmithTrait] = Field(alias="weapon_trait", min_length=1)
     area_cap: int = Field(ge=0)
@@ -1925,8 +1925,8 @@ class SmithingRules(_Data):
             raise ValueError("part_types must be exactly base, trim, accent")
         if self.weapon_part_types != ["core", "binding"]:
             raise ValueError("weapon_part_types must be exactly core, binding")
-        if any(lo < 0 or hi < lo for lo, hi in self.weapon_fresh_traits):
-            raise ValueError("weapon_fresh_traits must be [min, max] pairs with 0 <= min <= max")
+        if any(lo < 0 or hi < lo for lo, hi in self.part_rolled):
+            raise ValueError("part_rolled must be [min, max] pairs with 0 <= min <= max")
         weapon_ids = [t.id for t in self.weapon_trait_pool]
         if len(set(ids_ := [t.id for t in self.trait_pool] + weapon_ids)) != len(ids_):
             raise ValueError("trait ids must be unique across tool and weapon traits")
@@ -1965,11 +1965,11 @@ class SmithingRules(_Data):
         cap = self.max_tier_for_area(area)
         return [w if i + 1 <= cap else 0 for i, w in enumerate(row.weights)]
 
-    def weapon_kept_for(self, tier: int) -> int:
-        return self.weapon_kept[tier - 1]
+    def kept_count(self, tier: int) -> int:
+        return self.part_kept[tier - 1]
 
-    def fresh_weapon_trait_range(self, tier: int) -> tuple[int, int]:
-        return self.weapon_fresh_traits[tier - 1]
+    def rolled_range(self, tier: int) -> tuple[int, int]:
+        return self.part_rolled[tier - 1]
 
     def trait(self, trait_id: str) -> SmithTrait:
         return next(t for t in (*self.trait_pool, *self.weapon_trait_pool) if t.id == trait_id)
@@ -2091,3 +2091,30 @@ class MarketRules(_Data):
     merchant: MarketShop
     black_market: MarketShop
     area_parts: AreaPartRules = AreaPartRules()
+
+
+# ---- Level rewards (configs/levels.toml, services/levels.py) -----------------------------------------------------------------------------
+class LevelMilestone(_Data):
+    """Extra rewards on some levels: every `every` levels, or at the levels in `at` (one of the two)."""
+
+    every: int | None = Field(default=None, ge=1)
+    at: list[int] = Field(default_factory=list)
+    items: dict[str, int] = Field(default_factory=dict)
+    bits_mult: float = Field(default=1.0, ge=1)
+    part: bool = False
+
+    @model_validator(mode="after")
+    def _when(self):
+        if (self.every is None) == (not self.at):
+            raise ValueError("a milestone needs `every` or `at` (one of them)")
+        return self
+
+    def hits(self, level: int) -> bool:
+        return level in self.at if self.at else level % self.every == 0
+
+
+class LevelRules(_Data):
+    bits_per_level: int = Field(ge=0)
+    stat_step: float = Field(gt=0)
+    stats: dict[str, list[str]]  # skill -> its stat cycle
+    milestones: list[LevelMilestone] = Field(default_factory=list)

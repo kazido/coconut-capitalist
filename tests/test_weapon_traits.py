@@ -149,7 +149,7 @@ async def test_a_part_keeps_as_many_traits_as_its_tier_allows(db):
     await smithing.add_smithing_xp(user, User.level_to_xp(10) + 50)
     pool = [t.id for t in RULES.weapon_trait_pool]
     for tier in (1, 4, 8):
-        keep = RULES.weapon_kept_for(tier)
+        keep = RULES.kept_count(tier)
         core = await user.give_instance("part_core", rolled={"tier": tier}, traits=pool[:4])
         binding = await user.give_instance("part_binding", rolled={"tier": tier}, traits=pool[4:8])
         with pytest.raises(GameRuleError):  # one more than the tier allows
