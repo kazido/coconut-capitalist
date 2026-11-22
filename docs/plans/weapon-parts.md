@@ -29,10 +29,14 @@ Status: DESIGN IN PROGRESS (owner interview 2026-11-22). Weapon trait list and p
 - A drop that levels up a trait (a one-time boost).
 - Cadrega City **Customs shop**: swap parts out to try different traits (builds on `smithing.swap_part`).
 
-## Tool traits (not decided)
-- Skill traits (Vein Sense, Ore Bounty, Steady Hold, Sharp Cut, Seasoned, Lure, Deepcall, Fertile Blade, Gleaner) move from accessories onto parts as kind-specific traits.
-  A part can hold generic and kind-specific traits; kind-specific ones are only pickable when smithing that kind, generic ones work on any. Accessories then need a new role.
-- Open: the full 7-10 tool trait list, whether tool parts use the tier table above, tool trait caps.
+## Tool traits (decided 2026-11-22; amounts TODO(balance))
+- **11 tool traits = 3 generic + 2 signature per kind.** Generic (any tool): **Power Core** (power), **Scholar's Edge** (skill xp), **Bountiful** (drop amount).
+  Signature (only that kind can pick them): pickaxe **Vein Sense** (rich lodes) + **Steady Hold** (less pressure); axe **Sharp Cut** (good chops) + **Seasoned** (spots wear slower);
+  rod **Lure** (faster bites) + **Forgiving Line** (stat `slips`, one more wrong arrow forgiven); can **Fertile Blade** (crop yield) + **Gleaner** (drop luck).
+- Leaving tools: Lucky Charm, Appraiser's Eye (selling is a bad stat: players would swap it in only to sell), Deepcall (duplicates Lucky Charm), Ore Bounty (overlaps Bountiful).
+- Tool parts follow the SAME tier table as weapon parts (rolled and kept traits grow with tier; stacking allowed). A part can hold generic and kind-specific traits; kind-specific ones
+  are only pickable when smithing that kind. A part whose traits don't suit what you're smithing is trade fodder.
+- Accessories are redesigned separately: `docs/plans/accessories.md` ("Redesign 2026-11-22").
 
 ## Touch points
 `configs/smithing.toml` (trait tables, part types per family, `fresh_traits`), `registry/models.py`, `services/smithing.py` (`smith`, `_fits`, `roll_part`, `swap_part`),
