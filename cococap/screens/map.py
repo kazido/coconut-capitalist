@@ -31,16 +31,13 @@ class MapScreen(Screen):
         st = await areas.state(self.user, reg)
         here = reg.areas.areas[st.current]
         built = reg.areas.ship_tiers[st.tier - 1] if st.tier else None
-        lines = [f"### {here.emoji} {here.name}", f"-# {here.description}"]
-        body = [*self.note_block(), gallery("attachment://map.png"), text("\n".join(lines)), sep()]
-        body += await self._skill_rows(st.current)
-        body.append(sep())
         ship_name = f"{built.emoji} {built.name}" if built else "none yet"
         ship_art = emojis.image_url("ship", re.sub(r"[^a-z0-9]+", "_", built.name.lower()).strip("_")) if built else None
-        body.append(section_art(f"### {emojis.icon('ship', '🚢')} Ship\n{ship_name}", ship_art,
-                                fallback=button("Open", on_click=self._opener("ship"))))
-        if ship_art:  # (a picture takes the accessory slot, so the button goes under it)
-            body.append(row(button("Open Ship", emoji=emojis.icon("ship", "🚢"), on_click=self._opener("ship"))))
+        head = f"### {here.emoji} {here.name}\n-# {here.description}"
+        body = [*self.note_block(), gallery("attachment://map.png"), section_art(head, ship_art), sep()]  # (the ship's picture sits beside where you are)
+        body += await self._skill_rows(st.current)
+        body.append(sep())
+        body.append(section(f"### {emojis.icon('ship', '🚢')} Ship\n{ship_name}", accessory=button("Open", on_click=self._opener("ship"))))
         if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
             body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
         if here.shop and await areas.is_open(self.user, "shop", reg):  # (hidden until the shop opens: the level-up/arrival says when)
