@@ -49,6 +49,14 @@ def _no_legacy_reset_in_ui_tests(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _tool_images_in_tmp(tmp_path, monkeypatch):
+    """The Tools page caches tool pictures on disk; tests must not write into the real data/ folder."""
+    from cococap import art_runtime
+
+    monkeypatch.setattr(art_runtime, "CACHE_DIR", tmp_path / "tool_images")
+
+
+@pytest.fixture(autouse=True)
 def _no_fight_pauses(monkeypatch):
     """The fight screen sleeps between the steps of a round; tests don't wait."""
     from cococap.screens import fight

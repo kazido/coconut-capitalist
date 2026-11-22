@@ -1,4 +1,4 @@
-Status: BUILT and on master except: (a) the big Pillow tool picture on the Tools detail page + cosmetics (step 9, next, owner said hold until usage resets), (b) step 10 docs. Part tier = rarity (1 Common .. 8 Celestial), shops never sell tier 7-8.
+Status: BUILT and on master except: (a) cosmetics in the big tool picture (the picture itself is live on the Tools page for pickaxe/axe/rod/can; weapons need layered art first), (b) step 10 docs. Part tier = rarity (1 Common .. 8 Celestial), shops never sell tier 7-8.
 
 # Tools rework: generic parts + Smithing (replaces the upgrade ladder)
 

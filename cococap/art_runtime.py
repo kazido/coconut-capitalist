@@ -12,6 +12,7 @@ from PIL import Image
 _DATA_PATH = Path(__file__).resolve().parent / "assets" / "tool_layers.json"
 _OUTLINE = (0x2A, 0x1E, 0x2A, 255)
 _DATA: dict | None = None
+CACHE_DIR = Path("data/tool_images")  # tests point this at a temp folder (tests/conftest.py)
 
 
 def _data() -> dict:
@@ -69,13 +70,18 @@ def _draw(kind: str, base: int, trim: int, accent: int, scale: int) -> bytes:
     return buf.getvalue()
 
 
+def has_kind(kind: str) -> bool:
+    """Whether this kind has layered art to render (weapons do not yet: they show their emoji only)."""
+    return kind in _data()["kinds"]
+
+
 def render_tool(
     kind: str,
     base: int,
     trim: int,
     accent: int,
     scale: int = 8,
-    cache_dir: Path | None = Path("data/tool_images"),
+    cache_dir: Path | None | str = "default",
 ) -> bytes:
     """Return PNG bytes for a tool of `kind` with the given base/trim/accent tiers.
 
@@ -87,6 +93,8 @@ def render_tool(
     _check_tier("trim", trim)
     _check_tier("accent", accent)
 
+    if cache_dir == "default":
+        cache_dir = CACHE_DIR
     path = None
     if cache_dir is not None:
         path = Path(cache_dir) / f"{kind}_{base}{trim}{accent}_x{scale}.png"
