@@ -380,21 +380,21 @@ max_foes = 3
 rare = "scrap_titan"
 rare_chance = 8  # TODO(balance)
 
-[zones.canal_alleys]
+[zones.gale_cliffs]
 enemies = ["canal_gator", "alley_cutpurse"]
 max_foes = 3
 
-[zones.clockwork_district]
+[zones.sky_ruins]
 enemies = ["brass_automaton", "gear_sprite"]
 max_foes = 3
 rare = "clockwork_regent"
 rare_chance = 8  # TODO(balance)
 
-[zones.cloud_ridge]
+[zones.rift_edge]
 enemies = ["cloud_harpy", "mist_elemental"]
 max_foes = 3
 
-[zones.storm_garden]
+[zones.shadow_garden]
 enemies = ["storm_wisp", "thorn_bloom"]
 max_foes = 3
 rare = "storm_roc"

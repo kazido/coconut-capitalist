@@ -49,7 +49,7 @@ soil(g, 8, 13, 1, 10)
 for x in (3, 6, 9):
     sprout(g, x, 7); sprout(g, x, 10) if x != 9 else None
 fill(g, ell(12.5, 12, 2.6, 1.6), "S"); fill(g, ell(12, 11.6, 1.3, 0.7), "s"); put(g, 11, 11, "W")
-add("location_slimeside_garden", g, {**SOIL, "S": "#4cd07a", "s": "#8affb4", "W": "#eafff2"})
+add("location_alley_plots", g, {**SOIL, "S": "#4cd07a", "s": "#8affb4", "W": "#eafff2"})
 
 # Meadow Farmstead: a red barn with a white-trimmed door beside a wheat field.
 g = blank()
@@ -62,7 +62,7 @@ rect(g, 4, 10, 7, 13, "W"); rect(g, 5, 11, 6, 13, "k")  # white-framed open door
 for x in range(11, 15):
     line(g, x, 9, x, 13, "Y" if x % 2 else "y")
     put(g, x, 8, "Y")
-add("location_meadow_farmstead", g, {"k": "#3a1a1c", "R": "#8a3a3a", "r": "#5a2430", "B": "#d84a3a", "b": "#a0302c", "W": "#f4f0e8", "Y": "#ffe07a", "y": "#d8a83a"})
+add("location_wall_farm", g, {"k": "#3a1a1c", "R": "#8a3a3a", "r": "#5a2430", "B": "#d84a3a", "b": "#a0302c", "W": "#f4f0e8", "Y": "#ffe07a", "y": "#d8a83a"})
 
 # Dusk Terraces: green terraced steps down a hillside, a dusk sun behind.
 g = blank()
@@ -74,7 +74,7 @@ rect(g, 1, 14, 14, 14, "e")
 for x0, y0 in ((9, 6), (6, 8), (3, 10), (1, 12)):
     for x in range(x0, 15, 2):
         put(g, x, y0, "g")
-add("location_dusk_terraces", g, {"O": "#ff8a5a", "o": "#ffe08a", "G": "#8ad05a", "g": "#5aa03c", "E": "#8a5a3a", "e": "#5a3826"})
+add("location_floating_furrows", g, {"O": "#ff8a5a", "o": "#ffe08a", "G": "#8ad05a", "g": "#5aa03c", "E": "#8a5a3a", "e": "#5a3826"})
 
 # Oasis Orchard: a row of orange trees on desert sand, a little pool in front.
 g = blank()
@@ -84,7 +84,7 @@ for cx, cy in ((3, 7), (8, 5.5), (12.5, 7.5)):
     blob(g, circ(cx, cy, 2.5), cx - 1, cy - 1, 2.5, "HmsD")
     put(g, int(cx) - 1, int(cy), "O"); put(g, int(cx) + 1, int(cy) + 1, "O"); put(g, int(cx), int(cy) - 1, "o")
 fill(g, ell(5, 13.2, 2.6, 0.9), "A"); put(g, 4, 13, "a")
-add("location_oasis_orchard", g, {"Y": "#ffe0a0", "y": "#d8b068", "B": "#7a4c30", "H": "#9ad25a", "m": "#5aa83a",
+add("location_wind_orchard", g, {"Y": "#ffe0a0", "y": "#d8b068", "B": "#7a4c30", "H": "#9ad25a", "m": "#5aa83a",
                                   "s": "#357a30", "D": "#1e4a24", "O": "#ffb040", "o": "#ffd890", "A": "#4ae0d0", "a": "#e8fff8"})
 
 # Scrapyard Allotments: a veg bed edged with scrap plates, a wrench stuck in the soil.
@@ -99,7 +99,7 @@ line(g, 11, 4, 11, 12, "W"); line(g, 12, 4, 12, 12, "w")  # wrench handle, uprig
 for y in (1, 2):
     put(g, 10, y, "W"); put(g, 13, y, "w")  # open jaw (a U)
 rect(g, 10, 3, 13, 3, "W"); put(g, 13, 3, "w")
-add("location_scrapyard_allotments", g, {**SOIL, "M": "#a8b0bc", "m": "#5e6472", "r": "#c0683a", "W": "#e4ecf6", "w": "#7e88a0"})
+add("location_dark_allotments", g, {**SOIL, "M": "#a8b0bc", "m": "#5e6472", "r": "#c0683a", "W": "#e4ecf6", "w": "#7e88a0"})
 
 # Hydroponic Bays: a glass tank of water with a plant growing out of it, a pipe feeding it.
 g = blank()
@@ -111,7 +111,7 @@ for x, top in ((6, 3), (9, 2)):
     line(g, x, top + 1, x, 8, "l")
     put(g, x - 1, top + 1, "L"); put(g, x + 1, top, "L"); put(g, x, top, "L"); put(g, x - 1, top + 3, "L"); put(g, x + 1, top + 2, "l")
 rect(g, 13, 9, 14, 9, "P"); rect(g, 14, 10, 14, 13, "P")
-add("location_hydroponic_bays", g, {"G": "#c8e8f4", "H": "#ffffff", "q": "#6a8a9a", "A": "#5ab8e8", "a": "#a8e4ff", "R": "#f0e0b0",
+add("location_echo_beds", g, {"G": "#c8e8f4", "H": "#ffffff", "q": "#6a8a9a", "A": "#5ab8e8", "a": "#a8e4ff", "R": "#f0e0b0",
                                     "L": "#8ade5a", "l": "#4ea03c", "P": "#b8c2d0"})
 
 # Market Gardens: a market stall under a striped awning, its counter piled with greens, carrots and a cabbage.

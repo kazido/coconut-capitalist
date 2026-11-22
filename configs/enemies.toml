@@ -188,7 +188,7 @@ hp = 662
 speed = 100
 skills = ["rattle", "strike"]
 xp = 84
-drops = "canal_alleys"
+drops = "gale_cliffs"
 drop_chance = 65
 
 [alley_cutpurse]
@@ -199,7 +199,7 @@ hp = 430
 speed = 115
 skills = ["venom_spit", "strike"]
 xp = 84
-drops = "canal_alleys"
+drops = "gale_cliffs"
 drop_chance = 65
 
 [brass_automaton]
@@ -211,7 +211,7 @@ defense = 9
 speed = 85
 skills = ["armor_slam", "strike"]
 xp = 169
-drops = "clockwork_district"
+drops = "sky_ruins"
 drop_chance = 65
 
 [gear_sprite]
@@ -222,7 +222,7 @@ hp = 488
 speed = 115
 skills = ["static_shock", "strike"]
 xp = 141
-drops = "clockwork_district"
+drops = "sky_ruins"
 drop_chance = 65
 
 [cloud_harpy]
@@ -233,7 +233,7 @@ hp = 545
 speed = 115
 skills = ["sand_blast", "strike"]
 xp = 83
-drops = "cloud_ridge"
+drops = "rift_edge"
 drop_chance = 65
 
 [mist_elemental]
@@ -244,7 +244,7 @@ hp = 838
 speed = 100
 skills = ["grave_chill", "strike"]
 xp = 83
-drops = "cloud_ridge"
+drops = "rift_edge"
 drop_chance = 65
 
 [storm_wisp]
@@ -255,7 +255,7 @@ hp = 602
 speed = 115
 skills = ["static_shock", "strike"]
 xp = 122
-drops = "storm_garden"
+drops = "shadow_garden"
 drop_chance = 65
 
 [thorn_bloom]
@@ -266,7 +266,7 @@ hp = 926
 speed = 100
 skills = ["venom_spit", "strike"]
 xp = 122
-drops = "storm_garden"
+drops = "shadow_garden"
 drop_chance = 65
 
 [comet_imp]
@@ -410,7 +410,7 @@ speed = 95
 skills = ["static_shock", "armor_slam", "strike"]
 xp = 1125
 boss = true
-drops = "clockwork_district"
+drops = "sky_ruins"
 drop_chance = 100
 
 [storm_roc]
@@ -423,7 +423,7 @@ speed = 95
 skills = ["static_shock", "sand_blast", "strike"]
 xp = 973
 boss = true
-drops = "storm_garden"
+drops = "shadow_garden"
 drop_chance = 100
 
 [star_warden]

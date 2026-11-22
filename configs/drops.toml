@@ -78,7 +78,7 @@ entries = [
     { weight = 22, item = "key_dungeon_t4" },  # TODO(balance) about 1 in 50 kills
 ]
 
-[canal_alleys]
+[gale_cliffs]
 entries = [
     { weight = 400, bits_min = 13800, bits_max = 41400 },
     { weight = 140, item = "material_silver_ore", min = 2, max = 8 },
@@ -87,7 +87,7 @@ entries = [
     { weight = 22, item = "key_dungeon_t5" },  # TODO(balance) about 1 in 50 kills
 ]
 
-[clockwork_district]
+[sky_ruins]
 entries = [
     { weight = 400, bits_min = 15400, bits_max = 46200 },
     { weight = 140, item = "material_gold_ore", min = 2, max = 8 },
@@ -96,7 +96,7 @@ entries = [
     { weight = 22, item = "key_dungeon_t5" },  # TODO(balance) about 1 in 50 kills
 ]
 
-[cloud_ridge]
+[rift_edge]
 entries = [
     { weight = 400, bits_min = 17000, bits_max = 51000 },
     { weight = 140, item = "material_platinum_ore", min = 2, max = 9 },
@@ -105,7 +105,7 @@ entries = [
     { weight = 22, item = "key_dungeon_t6" },  # TODO(balance) about 1 in 50 kills
 ]
 
-[storm_garden]
+[shadow_garden]
 entries = [
     { weight = 400, bits_min = 18600, bits_max = 55800 },
     { weight = 140, item = "material_garnet", min = 2, max = 9 },

@@ -260,7 +260,7 @@ rect(g, 5, 5, 10, 5, "i")
 rect(g, 6, 2, 9, 4, "Y")
 pts(g, ((6, 2), (7, 2)), "W")
 pts(g, ((9, 4), (8, 4)), "y")
-add("location_canal_alleys", g, {"W": "#ffffff", "B": "#58b8f0", "b": "#2c78c0", "w": "#a8e8ff", "i": "#3a3848", "I": "#6a6880", "Y": "#ffe070", "y": "#f0a030"})
+add("location_gale_cliffs", g, {"W": "#ffffff", "B": "#58b8f0", "b": "#2c78c0", "w": "#a8e8ff", "i": "#3a3848", "I": "#6a6880", "Y": "#ffe070", "y": "#f0a030"})
 
 # clockwork district: brick clock tower with a teal roof and a brass clock
 g = blank()
@@ -275,7 +275,7 @@ shade(g, ell(7.5, 8, 2.1, 2.1), "WWCC")
 pts(g, ((7, 6), (7, 7), (7, 8), (8, 8), (9, 8)), "k")
 rect(g, 7, 12, 8, 14, "k")
 pts(g, ((5, 11), (10, 13), (5, 6)), "d")
-add("location_clockwork_district", g, {"T": "#4cc0b0", "t": "#2a7c80", "B": "#d07a54", "b": "#a0503a", "d": "#6a3028", "Y": "#ffe488", "y": "#e0a838", "u": "#a8701c", "W": "#fffaf0", "C": "#e8dcc0", "k": "#3a2a30"})
+add("location_sky_ruins", g, {"T": "#4cc0b0", "t": "#2a7c80", "B": "#d07a54", "b": "#a0503a", "d": "#6a3028", "Y": "#ffe488", "y": "#e0a838", "u": "#a8701c", "W": "#fffaf0", "C": "#e8dcc0", "k": "#3a2a30"})
 
 # cloud ridge: a floating rock island, grassy top, clouds drifting past its base
 g = blank()
@@ -283,7 +283,7 @@ shade(g, lambda x, y: 5 <= y <= 13 and abs(x - 7.5) <= 6.4 - (y - 5) * 0.8, "Hms
 shade(g, ell(7.5, 5.2, 6.4, 1.6), "LGgq")
 pts(g, ((4, 3), (10, 3), (11, 3)), "G")
 shade(g, lambda x, y: ell(3, 10.6, 2.6, 1.6)(x, y) or ell(12.4, 9.6, 2.4, 1.5)(x, y), "WWcc")
-add("location_cloud_ridge", g, {"H": "#b4aac4", "m": "#847a9c", "s": "#5a5278", "D": "#3a3456", **GRASS, "W": "#ffffff", "c": "#c4dcf4"})
+add("location_rift_edge", g, {"H": "#b4aac4", "m": "#847a9c", "s": "#5a5278", "D": "#3a3456", **GRASS, "W": "#ffffff", "c": "#c4dcf4"})
 
 # storm garden: violet storm bloom with a crackling yellow heart, sparks around it
 g = blank()
@@ -294,7 +294,7 @@ petals = lambda x, y: any(ell(7.5 + 2.6 * math.cos(a * math.pi / 3), 6 + 2.6 * m
 shade(g, petals, "VvPp")
 shade(g, ell(7.5, 6, 1.6, 1.6), "WYYy")
 pts(g, ((1, 2), (2, 3), (1, 4), (14, 1), (13, 2), (14, 3), (13, 9), (14, 10)), "Y")
-add("location_storm_garden", g, {"V": "#d8b8ff", "v": "#a078f0", "P": "#7048c8", "p": "#44288c", "W": "#ffffff", "Y": "#ffe858", "y": "#f0a830", **GRASS})
+add("location_shadow_garden", g, {"V": "#d8b8ff", "v": "#a078f0", "P": "#7048c8", "p": "#44288c", "W": "#ffffff", "Y": "#ffe858", "y": "#f0a830", **GRASS})
 
 # comet fields: icy comet head with a wide burning tail, two stars
 g = blank()

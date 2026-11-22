@@ -444,7 +444,7 @@ async def test_each_boss_drops_only_its_own_scroll(db):
 
 def test_double_hook_and_steady_line_have_one_source_each():
     assert [b.name for b in REG.fishing.boss.bosses if b.scroll and b.scroll.item == DOUBLE.id] == ["Grandfather Carp"]
-    assert [w.id for w in REG.fishing.waters if w.scroll and w.scroll.item == STEADY.id] == ["cadrega_canals"]
+    assert [w.id for w in REG.fishing.waters if w.scroll and w.scroll.item == STEADY.id] == ["comet_pond"]
     assert not any(r.item in (DOUBLE.id, STEADY.id) for r in (*REG.fishing.treasure.loot, *REG.fishing.boss.loot))
     assert scrolls.scroll_skills(DOUBLE.id, REG) == ["fishing"] and scrolls.scroll_skills(STEADY.id, REG) == ["fishing"]
 
@@ -457,7 +457,7 @@ async def test_a_water_drops_its_scroll_only_in_that_water(db):
         for arrow in list(cast.truth):
             cast.press(arrow, cast.bite_at + 2)
         await f.land(user, cast, REG, now=cast.bite_at + 3, rng=Always(2))  # every 1-in-N roll hits
-    assert await user.item_quantity(STEADY.id) == 1  # only the cadrega_canals catch dropped it
+    assert await user.item_quantity(STEADY.id) == 1  # only the comet_pond catch dropped it
 
 
 # ---- Golden Sprout and Seedkeeper (watering can enchant; one source each: anomaly harvests, and lemon) ----------------------

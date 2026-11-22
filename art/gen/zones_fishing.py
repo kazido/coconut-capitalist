@@ -117,7 +117,7 @@ for y in range(2, 14):
             put(g, x, y, "k" if (x + y) % 4 else "q")
 for x, y, c in ((6, 5, "P"), (7, 5, "C"), (8, 6, "Y"), (8, 7, "P"), (7, 8, "C"), (6, 8, "Y"), (5, 7, "P"), (9, 9, "C"), (6, 11, "Y"), (7, 11, "P")):
     put(g, x, y, c)
-add("location_oilslick_canal", g, {"H": "#a8a0a0", "m": "#7a7070", "s": "#4e4646", "k": "#1c1a24", "q": "#2c2a3a",
+add("location_lock_basin", g, {"H": "#a8a0a0", "m": "#7a7070", "s": "#4e4646", "k": "#1c1a24", "q": "#2c2a3a",
                                    "P": "#d070f0", "C": "#5af0e0", "Y": "#fff07a"})
 
 # Rustwater Reservoir: a riveted rusty tank brimming with orange-brown water, a valve wheel on the side.
@@ -129,7 +129,7 @@ fill(g, ell(6.5, 5.6, 5, 1.6), "O")
 fill(g, ell(6.5, 5.9, 3.6, 0.9), "o")
 rect(g, 12, 8, 14, 8, "V"); rect(g, 12, 9, 14, 9, "v")  # outflow pipe
 put(g, 14, 11, "o"); put(g, 14, 13, "O")  # drips
-add("location_rustwater_reservoir", g, {"R": "#c0683a", "H": "#e8905a", "r": "#7a3a20", "q": "#ffc890", "O": "#c88a3c",
+add("location_fountain_square", g, {"R": "#c0683a", "H": "#e8905a", "r": "#7a3a20", "q": "#ffc890", "O": "#c88a3c",
                                         "o": "#8a5424", "V": "#b8c2d0", "v": "#6a7486"})
 
 # Cadrega Canals: a gondola on canal water beside a striped mooring pole.
@@ -143,7 +143,7 @@ put(g, 13, 9, "k"); put(g, 13, 8, "k"); put(g, 14, 7, "k"); put(g, 14, 6, "S")  
 put(g, 2, 9, "k"); put(g, 2, 8, "k")  # stern
 line(g, 9, 3, 9, 8, "T")  # gondolier's oar
 shine(g, ((2, 12), (3, 12), (11, 13), (12, 13)))
-add("location_cadrega_canals", g, {"R": "#e04040", "r": "#9a2830", "W": "#ffffff", "w": "#c8ccd8", "Y": "#ffd84a", "B": "#3a8ad0",
+add("location_comet_pond", g, {"R": "#e04040", "r": "#9a2830", "W": "#ffffff", "w": "#c8ccd8", "Y": "#ffd84a", "B": "#3a8ad0",
                                    "d": "#24508a", "k": "#1c1a24", "q": "#3a3648", "S": "#e4ecf6", "T": "#a87048"})
 
 # Grand Harbor: a big steel anchor over waves.
@@ -163,7 +163,7 @@ put(g, 2, 9, "A"); put(g, 13, 9, "a"); put(g, 1, 10, "A"); put(g, 14, 10, "a")
 for x in range(1, 15):
     put(g, x, 13, "B")
     put(g, x, 12, "W" if x % 4 in (1, 2) else "B" if x % 4 == 3 else ".")
-add("location_grand_harbor", g, {"A": "#e4ecf6", "a": "#8a96ac", "B": "#3a8ad0", "W": "#c8ecff"})
+add("location_crown_harbor", g, {"A": "#e4ecf6", "a": "#8a96ac", "B": "#3a8ad0", "W": "#c8ecff"})
 
 # Cloud Pools: a fluffy cloud holding a small pool on top.
 g = blank()

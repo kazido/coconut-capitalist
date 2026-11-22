@@ -20,7 +20,7 @@ server). At startup ``refresh(bot)`` fetches them, so data files and code only n
   mine type    ``mine_<id>``     ``mine_crystal``
   water        ``water_<id>``    ``water_lake``
   rank         ``rank_<id>``     ``rank_3``
-  location     ``location_<id>`` ``location_slimewood_thicket``
+  location     ``location_<id>`` ``location_cloudpine_grove``
   area         ``area_<id>``     ``area_rust_belt``
   ship tier    ``ship_<slug>``   ``ship_dune_skiff`` (slug = the tier's name)
   enemy        ``enemy_<id>``    ``enemy_zombie``

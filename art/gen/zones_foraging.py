@@ -64,7 +64,7 @@ for cx, cy, r, sx in ((5, 7, 3.4, 4), (11, 9, 2.6, 10), (8, 11.5, 2, 7)):
 for x, y in ((4, 5), (6, 6), (10, 8), (7, 10)):
     put(g, x, y, "D")  # slime spots
 put(g, 3, 9, "S"); put(g, 3, 10, "S")  # a drip
-add("location_slimewood_thicket", g, {"G": "#b4ff8a", "g": "#6ad85a", "S": "#3ca04a", "s": "#226a34", "D": "#e8ffd8",
+add("location_cloudpine_grove", g, {"G": "#b4ff8a", "g": "#6ad85a", "S": "#3ca04a", "s": "#226a34", "D": "#e8ffd8",
                                       "W": "#f0e8d8", "w": "#c0b098"})
 
 # Jellybough Grove: a tree hung with wobbly purple jelly fruit.
@@ -73,7 +73,7 @@ trunk(g, 7, 8, 10, 14)
 canopy(g, union(circ(7.5, 6, 5), circ(4, 8, 2.8), circ(11, 8, 2.8)), "Hmsd")
 for x, y in ((3, 7), (6, 3), (9, 3), (12, 7), (5, 9), (10, 9), (7, 6), (2, 10), (13, 10)):
     put(g, x, y, "J"); put(g, x, y + 1, "j"); put(g, x - 1, y, "K")
-add("location_jellybough_grove", g, {"H": "#a8e070", "m": "#6cb048", "s": "#407a34", "d": "#244a26", "J": "#e8a0ff", "j": "#9a48d0",
+add("location_breeze_thicket", g, {"H": "#a8e070", "m": "#6cb048", "s": "#407a34", "d": "#244a26", "J": "#e8a0ff", "j": "#9a48d0",
                                      "K": "#fbe0ff", **BARK})
 
 # Duskthorn Scrub: a big dusk sun sinking behind a tangle of thorny branches.
@@ -92,7 +92,7 @@ for x0, y0, x1, y1 in branches:  # thorns: short spurs off each branch, alternat
 for x, y in ((4, 6), (6, 4), (12, 5)):
     put(g, x, y, "t")
 rect(g, 1, 13, 14, 13, "T")
-add("location_duskthorn_scrub", g, {"O": "#ff8a5a", "o": "#ffb870", "W": "#ffe8a0", "T": "#3a2440", "t": "#c05aa0"})
+add("location_silverleaf_wood", g, {"O": "#ff8a5a", "o": "#ffb870", "W": "#ffe8a0", "T": "#3a2440", "t": "#c05aa0"})
 
 # Oasis Palms: two palm trees on a sandy rise.
 g = blank()
@@ -109,14 +109,14 @@ def palm(g, bx, by, tx, ty):
 
 palm(g, 4, 12, 4, 4)
 palm(g, 10, 12, 11, 2)
-add("location_oasis_palms", g, {"Y": "#ffe0a0", "y": "#d8b068", "P": "#7ed04c", "p": "#3c8c34", "c": "#7a4a2a", "B": "#b07a48", "b": "#6a4428"})
+add("location_royal_gardens", g, {"Y": "#ffe0a0", "y": "#d8b068", "P": "#7ed04c", "p": "#3c8c34", "c": "#7a4a2a", "B": "#b07a48", "b": "#6a4428"})
 
 # Rustleaf Woods: a tree in rust-orange autumn leaves, one leaf falling.
 g = blank()
 trunk(g, 6, 8, 10, 14)
 canopy(g, union(circ(7.5, 6, 5.2), circ(4, 7.5, 3.2), circ(11, 7.5, 3.2)), "HmsD", 7.5, 6, 6)
 put(g, 13, 12, "m"); put(g, 12, 13, "s")
-add("location_rustleaf_woods", g, {"H": "#ffc060", "m": "#e07a30", "s": "#a84a24", "D": "#6a2a1c", **BARK})
+add("location_ashen_wood", g, {"H": "#ffc060", "m": "#e07a30", "s": "#a84a24", "D": "#6a2a1c", **BARK})
 
 # Cogbark Copse: a tree with a brass gear set into its trunk.
 g = blank()
@@ -129,7 +129,7 @@ for y in range(N):
         if g[y][x] == "Y" and (x - 7.5) + (y - 10.5) > 0.5:
             put(g, x, y, "y")
 fill(g, lambda x, y: math.hypot(x - 7.5, y - 10.5) <= 0.8, "k")
-add("location_cogbark_copse", g, {"H": "#a8d870", "m": "#62a848", "s": "#3a7436", "d": "#224a26", "Y": "#e0a858", "y": "#9a6428", "k": "#2a1a14", "B": "#8a8a98", "b": "#55556a"})
+add("location_null_copse", g, {"H": "#a8d870", "m": "#62a848", "s": "#3a7436", "d": "#224a26", "Y": "#e0a858", "y": "#9a6428", "k": "#2a1a14", "B": "#8a8a98", "b": "#55556a"})
 
 # Canal Park Arboretum: a clipped round tree in a stone planter by the water.
 g = blank()

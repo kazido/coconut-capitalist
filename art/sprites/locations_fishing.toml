@@ -92,7 +92,7 @@ rows = [
   "................",
 ]
 
-[location_oilslick_canal]
+[location_lock_basin]
 kind = "free"
 outline = true
 palette = { H = "#a8a0a0", m = "#7a7070", s = "#4e4646", k = "#1c1a24", q = "#2c2a3a", P = "#d070f0", C = "#5af0e0", Y = "#fff07a" }
@@ -115,7 +115,7 @@ rows = [
   "................",
 ]
 
-[location_rustwater_reservoir]
+[location_fountain_square]
 kind = "free"
 outline = true
 palette = { R = "#c0683a", H = "#e8905a", r = "#7a3a20", q = "#ffc890", O = "#c88a3c", o = "#8a5424", V = "#b8c2d0", v = "#6a7486" }
@@ -138,7 +138,7 @@ rows = [
   "................",
 ]
 
-[location_cadrega_canals]
+[location_comet_pond]
 kind = "free"
 outline = true
 palette = { R = "#e04040", r = "#9a2830", W = "#ffffff", w = "#c8ccd8", Y = "#ffd84a", B = "#3a8ad0", d = "#24508a", k = "#1c1a24", S = "#e4ecf6", T = "#a87048" }
@@ -161,7 +161,7 @@ rows = [
   "................",
 ]
 
-[location_grand_harbor]
+[location_crown_harbor]
 kind = "free"
 outline = true
 palette = { A = "#e4ecf6", a = "#8a96ac", B = "#3a8ad0", W = "#c8ecff" }

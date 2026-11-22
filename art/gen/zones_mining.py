@@ -51,7 +51,7 @@ for x, n in ((3, 3), (6, 4), (10, 2), (12, 3)):  # drips with a rounded drop at 
     for y in range(top, top + n):
         put(g, x, y, "g")
     put(g, x, top + n, "G")
-add("location_slimy_burrow", g, {"H": "#b08a5a", "m": "#86603c", "s": "#5c3e2a", "D": "#3c281e", "k": "#1c1420",
+add("location_scrap_shaft", g, {"H": "#b08a5a", "m": "#86603c", "s": "#5c3e2a", "D": "#3c281e", "k": "#1c1420",
                                  "G": "#8affb4", "g": "#2ec46a", "W": "#eafff2"})
 
 # Gumdrop Quarry: a sugared gumdrop dome.
@@ -65,7 +65,7 @@ for y in range(8, 14):
         e = ((x - 7.5) / 2.6) ** 2 + ((y - 13.5) / 5) ** 2
         if e <= 1:
             put(g, x, y, "k" if e <= 0.62 else "d")
-add("location_gumdrop_quarry", g, {"k": "#2a0e2a", "W": "#fff0fa", "H": "#ffc8f0", "h": "#ffa8e0", "P": "#f070c8", "p": "#b83c9c", "d": "#702a6c"})
+add("location_rivet_pit", g, {"k": "#2a0e2a", "W": "#fff0fa", "H": "#ffc8f0", "h": "#ffa8e0", "P": "#f070c8", "p": "#b83c9c", "d": "#702a6c"})
 
 # Duskstone Quarry: stepped violet quarry ledges under a low dusk sun.
 g = blank()
@@ -82,7 +82,7 @@ for x0, y0 in ((8, 4), (5, 7), (2, 10)):  # three ledges, each one step lower an
 rect(g, 2, 11, 12, 12, "m"); rect(g, 2, 13, 13, 13, "s")
 for x, y in ((10, 5), (7, 8), (4, 11), (11, 12)):
     put(g, x, y, "d")  # chisel marks
-add("location_duskstone_quarry", g, {"O": "#ffe08a", "o": "#ff8a5a", "H": "#d4c0f0", "m": "#8a72b8", "s": "#5a4688", "d": "#352858"})
+add("location_sewer_dig", g, {"O": "#ffe08a", "o": "#ff8a5a", "H": "#d4c0f0", "m": "#8a72b8", "s": "#5a4688", "d": "#352858"})
 
 # Glassfall Caverns: a cluster of cyan crystals.
 g = blank()
@@ -93,7 +93,7 @@ def crystal(x0, top, h, w=2):
     put(g, x0, top - 1, "W")
 crystal(7, 2, 12, 2); crystal(4, 6, 8, 2); crystal(10, 5, 9, 2); crystal(2, 10, 4, 2); crystal(12, 9, 5, 2)
 rect(g, 1, 14, 14, 14, "d")
-add("location_glassfall_caverns", g, {"W": "#ffffff", "C": "#a8f4ff", "c": "#3cb4e0", "d": "#2a5a80"})
+add("location_vault_tunnels", g, {"W": "#ffffff", "C": "#a8f4ff", "c": "#3cb4e0", "d": "#2a5a80"})
 
 # Scrapheap Tunnels: a rusty gear half-buried in scrap.
 def gear(g, cx, cy, r, teeth, ramp, hole=1.4):
@@ -123,7 +123,7 @@ line(g, 2, 11, 6, 11, "P"); line(g, 2, 12, 6, 12, "p")  # a pipe
 for x, y in ((10, 11), (12, 12)):  # bolts
     put(g, x, y, "B")
 rect(g, 8, 12, 9, 13, "R")  # a rust plate
-add("location_scrapheap_tunnels", g, {"R": "#e8905a", "r": "#b0582e", "q": "#6c3020", "S": "#9aa4b0", "s": "#5a5f6c",
+add("location_starglass_mine", g, {"R": "#e8905a", "r": "#b0582e", "q": "#6c3020", "S": "#9aa4b0", "s": "#5a5f6c",
                                       "P": "#c8d0dc", "p": "#7a8494", "B": "#fff0a8", "k": "#2a1a1c"})
 
 # Foundry Depths: a crucible brimming with molten metal, sparks flying.
@@ -142,7 +142,7 @@ for y in range(N):
             put(g, x, y, "M" if e <= 0.35 else "F" if e <= 0.75 else "f")
 for x, y in ((4, 2), (8, 1), (11, 3), (6, 3)):
     put(g, x, y, "M" if (x + y) % 2 else "F")
-add("location_foundry_depths", g, {"G": "#ff9a5a", "m": "#5c5c6c", "s": "#34343f", "M": "#fff6b0", "F": "#ffb030", "f": "#e0501e"})
+add("location_crown_quarry", g, {"G": "#ff9a5a", "m": "#5c5c6c", "s": "#34343f", "M": "#fff6b0", "F": "#ffb030", "f": "#e0501e"})
 
 # Subway Catacombs: a stone tunnel arch with a train's face coming out of the dark.
 g = blank()
@@ -157,7 +157,7 @@ rect(g, 5, 7, 10, 13, "T"); rect(g, 5, 7, 5, 13, "t"); rect(g, 10, 7, 10, 13, "q
 rect(g, 6, 8, 9, 9, "w")  # windshield
 put(g, 6, 11, "Y"); put(g, 9, 11, "Y")  # headlights
 rect(g, 5, 13, 10, 13, "q")
-add("location_subway_catacombs", g, {"H": "#d0c0b0", "m": "#9a8878", "s": "#6a5a4e", "k": "#140e16", "T": "#b8c4d4", "t": "#e4ecf6",
+add("location_void_drift", g, {"H": "#d0c0b0", "m": "#9a8878", "s": "#6a5a4e", "k": "#140e16", "T": "#b8c4d4", "t": "#e4ecf6",
                                      "q": "#6c7890", "w": "#2c4a7a", "Y": "#fff27a"})
 
 # Clockwork Vaults: a brass clock face with gear teeth.
@@ -168,7 +168,7 @@ for y in range(N):
         if math.hypot(x - 7.5, y - 7.5) <= 3.4:
             put(g, x, y, "W")
 line(g, 7, 7, 7, 5, "k"); line(g, 8, 8, 9, 8, "k"); put(g, 7, 8, "k")
-add("location_clockwork_vaults", g, {"Y": "#ffd870", "y": "#d09a30", "b": "#8a5a1c", "W": "#fff8e8", "k": "#3a2a30"})
+add("location_nullstone_pit", g, {"Y": "#ffd870", "y": "#d09a30", "b": "#8a5a1c", "W": "#fff8e8", "k": "#3a2a30"})
 
 # Cloudstone Crags: a slate peak with a snow cap, a bright cloud wrapped round its waist.
 g = blank()

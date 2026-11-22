@@ -254,3 +254,32 @@ def test_reroll_part_traits_migration_redraws_traits_and_keeps_tier(tmp_path):
     assert len(rows[0][0]) == 3 and len(set(rows[0][0])) == 3 and rows[0][1] == {"tier": 6, "restricted": 1}
     assert len(rows[1][0]) == 1
     assert rows[2][0] == ["power_core"]  # not a part: untouched
+
+
+def test_rename_map_spots_migration_swaps_saved_location_ids(tmp_path):
+    """Migration 0016: the 28 map spots renamed for their new area keep players' saved places, pots and stats."""
+    import json
+    import sqlite3
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    upgrade_sync(url, "0015")
+    con = sqlite3.connect(tmp_path / "old.db")
+    ucols = [(r[1], r[2]) for r in con.execute("PRAGMA table_info(users)") if r[3] and r[4] is None and not r[5]]
+    values = {name: ("x" if "CHAR" in kind.upper() or kind.upper() == "TEXT" else 0) for name, kind in ucols}
+    values.update(discord_id=7, settings=json.dumps({"zones": {"mining": "slimy_burrow", "fishing": "pond", "combat": "storm_garden"}}))
+    con.execute(f"INSERT INTO users ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
+    con.execute("INSERT INTO user_skills (user_id, skill, xp, data) VALUES (7, 'fishing', 0, ?)",
+                [json.dumps({"pots": [{"water": "grand_harbor"}, {"water": "pond"}]})])
+    con.execute("INSERT INTO community_state (key, data) VALUES ('k', ?)", [json.dumps({"zone": "canal_alleys", "storm_garden": 2})])
+    con.execute("INSERT INTO user_stats (user_id, name, value) VALUES (7, 'kills_storm_garden', 3), (7, 'kills_shadow_garden', 1), (7, 'grand_harbor_x', 5)")
+    con.commit()
+    con.close()
+    upgrade_sync(url)
+    con = sqlite3.connect(tmp_path / "old.db")
+    zones = json.loads(con.execute("SELECT settings FROM users WHERE discord_id = 7").fetchone()[0])["zones"]
+    assert zones == {"mining": "scrap_shaft", "fishing": "pond", "combat": "shadow_garden"}
+    pots = json.loads(con.execute("SELECT data FROM user_skills WHERE user_id = 7").fetchone()[0])["pots"]
+    assert [p["water"] for p in pots] == ["crown_harbor", "pond"]
+    assert json.loads(con.execute("SELECT data FROM community_state WHERE key = 'k'").fetchone()[0]) == {"zone": "gale_cliffs", "shadow_garden": 2}
+    stats = dict(con.execute("SELECT name, value FROM user_stats WHERE user_id = 7").fetchall())
+    assert stats == {"kills_shadow_garden": 4, "crown_harbor_x": 5}  # summed into the existing row, renamed as a whole token

@@ -253,7 +253,7 @@ rows = [
   "................",
 ]
 
-[location_canal_alleys]
+[location_gale_cliffs]
 kind = "free"
 outline = true
 palette = { W = "#ffffff", B = "#58b8f0", b = "#2c78c0", w = "#a8e8ff", i = "#3a3848", I = "#6a6880", Y = "#ffe070", y = "#f0a030" }
@@ -276,7 +276,7 @@ rows = [
   "................",
 ]
 
-[location_clockwork_district]
+[location_sky_ruins]
 kind = "free"
 outline = true
 palette = { T = "#4cc0b0", t = "#2a7c80", B = "#d07a54", b = "#a0503a", d = "#6a3028", Y = "#ffe488", y = "#e0a838", u = "#a8701c", W = "#fffaf0", C = "#e8dcc0", k = "#3a2a30" }
@@ -299,7 +299,7 @@ rows = [
   "................",
 ]
 
-[location_cloud_ridge]
+[location_rift_edge]
 kind = "free"
 outline = true
 palette = { H = "#b4aac4", m = "#847a9c", s = "#5a5278", L = "#a8e070", G = "#68b048", g = "#3e7a38", q = "#285a2c", W = "#ffffff", c = "#c4dcf4" }
@@ -322,7 +322,7 @@ rows = [
   "................",
 ]
 
-[location_storm_garden]
+[location_shadow_garden]
 kind = "free"
 outline = true
 palette = { V = "#d8b8ff", v = "#a078f0", P = "#7048c8", p = "#44288c", W = "#ffffff", Y = "#ffe858", L = "#a8e070", G = "#68b048", g = "#3e7a38" }

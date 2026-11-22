@@ -2,29 +2,29 @@
 # `locations.min_levels[n - 1]` from configs/areas.toml, so area and level are NOT written here. Ids are saved in player state:
 # fishing's first four (pond, river, reef, deep_sea) must stay as they are. Other ids are free to rename before release.
 
-[foraging.slimewood_thicket]
-name = "Slimewood Thicket"
-emoji = "🍄"
+[foraging.cloudpine_grove]
+name = "Cloudpine Grove"
+emoji = "☁️"
 
-[foraging.jellybough_grove]
-name = "Jellybough Grove"
-emoji = "🍇"
+[foraging.breeze_thicket]
+name = "Breeze Thicket"
+emoji = "🌳"
 
-[foraging.duskthorn_scrub]
-name = "Duskthorn Scrub"
-emoji = "🌵"
+[foraging.silverleaf_wood]
+name = "Silverleaf Wood"
+emoji = "⭐"
 
-[foraging.oasis_palms]
-name = "Oasis Palms"
-emoji = "🌴"
+[foraging.royal_gardens]
+name = "Royal Gardens"
+emoji = "👑"
 
-[foraging.rustleaf_woods]
-name = "Rustleaf Woods"
+[foraging.ashen_wood]
+name = "Ashen Wood"
 emoji = "🍂"
 
-[foraging.cogbark_copse]
-name = "Cogbark Copse"
-emoji = "🌳"
+[foraging.null_copse]
+name = "Null Copse"
+emoji = "🕳️"
 
 [foraging.canal_park_arboretum]
 name = "Canal Park Arboretum"
@@ -58,37 +58,37 @@ emoji = "🪵"
 name = "The Withered Rift"
 emoji = "🥀"
 
-[mining.slimy_burrow]
-name = "Slimy Burrow"
-emoji = "🪱"
-
-[mining.gumdrop_quarry]
-name = "Gumdrop Quarry"
-emoji = "🍬"
-
-[mining.duskstone_quarry]
-name = "Duskstone Quarry"
-emoji = "🪨"
-
-[mining.glassfall_caverns]
-name = "Glassfall Caverns"
-emoji = "💎"
-
-[mining.scrapheap_tunnels]
-name = "Scrapheap Tunnels"
+[mining.scrap_shaft]
+name = "Scrap Shaft"
 emoji = "🔩"
 
-[mining.foundry_depths]
-name = "Foundry Depths"
-emoji = "🔥"
+[mining.rivet_pit]
+name = "Rivet Pit"
+emoji = "⚙️"
 
-[mining.subway_catacombs]
-name = "Subway Catacombs"
-emoji = "🚇"
+[mining.sewer_dig]
+name = "Sewer Dig"
+emoji = "🪨"
 
-[mining.clockwork_vaults]
-name = "Clockwork Vaults"
-emoji = "⏰"
+[mining.vault_tunnels]
+name = "Vault Tunnels"
+emoji = "💎"
+
+[mining.starglass_mine]
+name = "Starglass Mine"
+emoji = "✨"
+
+[mining.crown_quarry]
+name = "Crown Quarry"
+emoji = "⭐"
+
+[mining.void_drift]
+name = "Void Drift"
+emoji = "🌑"
+
+[mining.nullstone_pit]
+name = "Nullstone Pit"
+emoji = "🕳️"
 
 [mining.cloudstone_crags]
 name = "Cloudstone Crags"
@@ -130,20 +130,20 @@ emoji = "🪸"
 name = "Sandglass Cenote"
 emoji = "🌊"
 
-[fishing.oilslick_canal]
-name = "Oilslick Canal"
-emoji = "⛽"
-
-[fishing.rustwater_reservoir]
-name = "Rustwater Reservoir"
-emoji = "🚰"
-
-[fishing.cadrega_canals]
-name = "Cadrega Canals"
+[fishing.lock_basin]
+name = "Lock Basin"
 emoji = "🛶"
 
-[fishing.grand_harbor]
-name = "Grand Harbor"
+[fishing.fountain_square]
+name = "Fountain Square"
+emoji = "🚰"
+
+[fishing.comet_pond]
+name = "Comet Pond"
+emoji = "☄️"
+
+[fishing.crown_harbor]
+name = "Crown Harbor"
 emoji = "⚓"
 
 [fishing.cloud_pools]
@@ -170,28 +170,28 @@ emoji = "🖤"
 name = "The Bottomless"
 emoji = "🐙"
 
-[farming.slimeside_garden]
-name = "Slimeside Garden"
+[farming.alley_plots]
+name = "Alley Plots"
 emoji = "🌱"
 
-[farming.meadow_farmstead]
-name = "Meadow Farmstead"
+[farming.wall_farm]
+name = "Wall Farm"
 emoji = "🌾"
 
-[farming.dusk_terraces]
-name = "Dusk Terraces"
-emoji = "🌅"
+[farming.floating_furrows]
+name = "Floating Furrows"
+emoji = "☁️"
 
-[farming.oasis_orchard]
-name = "Oasis Orchard"
+[farming.wind_orchard]
+name = "Wind Orchard"
 emoji = "🍊"
 
-[farming.scrapyard_allotments]
-name = "Scrapyard Allotments"
-emoji = "🔧"
+[farming.dark_allotments]
+name = "Dark Allotments"
+emoji = "🌑"
 
-[farming.hydroponic_bays]
-name = "Hydroponic Bays"
+[farming.echo_beds]
+name = "Echo Beds"
 emoji = "🪴"
 
 [farming.market_gardens]
@@ -251,21 +251,21 @@ emoji = "🔩"
 name = "Rusted Foundry"
 emoji = "🏭"
 
-[combat.canal_alleys]
-name = "Canal Alleys"
-emoji = "🛶"
-
-[combat.clockwork_district]
-name = "Clockwork District"
-emoji = "⚙️"
-
-[combat.cloud_ridge]
-name = "Cloud Ridge"
+[combat.gale_cliffs]
+name = "Gale Cliffs"
 emoji = "🌥️"
 
-[combat.storm_garden]
-name = "Storm Garden"
-emoji = "⛈️"
+[combat.sky_ruins]
+name = "Sky Ruins"
+emoji = "🏛️"
+
+[combat.rift_edge]
+name = "Rift Edge"
+emoji = "🕳️"
+
+[combat.shadow_garden]
+name = "Shadow Garden"
+emoji = "🌑"
 
 [combat.comet_fields]
 name = "Comet Fields"

@@ -1,6 +1,6 @@
 # Map-first world: the ship is the main menu
 
-Status: APPROVED (2026-11-22). Phases 1-3 BUILT; phase 4 BUILT except 4d (spot renames), which waits for the owner's OK on the names below. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
+Status: APPROVED (2026-11-22). Phases 1-4 BUILT; phase 5 (later plans) and the balance/art follow-ups below are open. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
 become the unlock mechanism here).
 
 ## Why
@@ -79,10 +79,12 @@ each mechanic in turn. The owner may wipe the live DB after this is tried on the
 - 4c BUILT: farm zones grow every seed whose field level is <= the zone's level (top fixed zone grows all); Storm Garden also drops the
   T7/T8 dungeon keys. Guard: test_nothing_drops_only_at_rotating_spots.
 - 4e BUILT: merchant_line per area shop, a line for each part shop and the forge, shown on the Map.
-- 4d PROPOSED (owner: "rename + new ids"): only FIXED spots that moved away from their theme. Rotating spots already sit in their
+- 4d BUILT (owner approved 2026-11-22; migration 0016 swaps saved ids in settings, skill data, community state and stat names):
+  only FIXED spots that moved away from their theme. Rotating spots already sit in their
   themed area and keep their names. Needs a migration of saved ids (settings.zones, crab pot waters, stats) + config keys
   (locations, fishing waters, mining mines, combat zones, drops tables, art sprite tomls) + emoji files; lands on master alone.
-  Combat zones keep their enemies (themed for the old area) until a content pass.
+  Combat zones keep their enemies (themed for the old area) until a content pass. ART TODO: the 28 `location_<new id>` emoji
+  need re-rendering/uploading (sprite keys are renamed; until then the plain fallback emoji shows).
 
   | Skill | Area | old id -> new id (name) |
   |---|---|---|

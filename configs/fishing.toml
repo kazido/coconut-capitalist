@@ -342,8 +342,8 @@ fish_megaladegalodon = 400  # TODO(balance): Ahna's mega shark
 fish_leviathan_pup = 2500
 
 [[waters]]
-id = "oilslick_canal"
-description = "Slick, warm and stinking. Mutant fish bite wherever the oil spreads."
+id = "lock_basin"
+description = "Stone locks and slow canal water under the city walls. Mutant fish bite where the barges pass."
 wait_multiplier = 1.55
 xp = 97  # TODO(balance)
 [waters.fish]
@@ -357,8 +357,8 @@ fish_pufferfish = 3
 fish_tuna = 1
 
 [[waters]]
-id = "rustwater_reservoir"
-description = "Old pipes and rusty water. The big muskie hide under the scrap."
+id = "fountain_square"
+description = "The city's great fountain, full of wishes and coins. The big muskie hide under the statues."
 wait_multiplier = 1.6
 xp = 103  # TODO(balance)
 [waters.fish]
@@ -372,8 +372,8 @@ fish_swordfish = 3
 fish_tuna = 1
 
 [[waters]]
-id = "cadrega_canals"
-description = "Narrow canals and busy gondola lanes. Swordfish cruise the traffic."
+id = "comet_pond"
+description = "A pond that fell from the sky, still glowing. Swordfish circle its silver shallows."
 wait_multiplier = 1.65
 xp = 111  # TODO(balance)
 scroll = { item = "scroll_steady_line", odds = 200 }  # TODO(balance): the only source of Steady Line, about one every 5 hours of catches here
@@ -387,8 +387,8 @@ fish_swordfish = 2
 fish_tuna = 1
 
 [[waters]]
-id = "grand_harbor"
-description = "Anchors, nets and wet rope. Giant squid come in on the tide."
+id = "crown_harbor"
+description = "The Kingdom's royal harbor: anchors, nets and starlit rope. Giant squid come in on the tide."
 wait_multiplier = 1.7
 xp = 119  # TODO(balance)
 [waters.fish]
