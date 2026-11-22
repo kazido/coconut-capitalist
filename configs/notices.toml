@@ -14,7 +14,7 @@
 id = "combat_rework_2026_11"
 date = "2026-11-20"
 title = "Combat is back"
-body = "Smith a sword, bow, staff or shield to pick a class. Explore zones from Skills -> Combat. Keys open dungeons you can run with your party. Dungeon runs are lost if the bot restarts."
+body = "Smith a weapon (sword, axe, daggers, bow, crossbow, sling, staff, wand, orb, shield, mace or gauntlets) to pick a class. Explore zones from Skills -> Combat. Keys open dungeons you can run with your party. Dungeon runs are lost if the bot restarts."
 
 [[notice]]
 id = "fuel_overdrive_2026_11"

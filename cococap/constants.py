@@ -63,7 +63,15 @@ class GamblingChannels(Enum):
 STARTER_TOOLS = ("tool_pickaxe_rookie", "tool_axe_starter", "tool_rod_starter", "tool_can_tin")
 
 # Weapons are smithed, never given at signup (so not in STARTER_TOOLS).
-WEAPON_TEMPLATES = ("tool_sword_starter", "tool_bow_starter", "tool_staff_starter", "tool_shield_starter")
+# The 12 weapon types (plan: docs/plans/weapon-types.md), by class. The melee axe is `battleaxe` because the foraging tool kind `axe` exists.
+WEAPON_KINDS_BY_CLASS = {
+    "melee": ("sword", "battleaxe", "daggers"),
+    "archer": ("bow", "crossbow", "sling"),
+    "wizard": ("staff", "wand", "orb"),
+    "tank": ("shield", "mace", "gauntlets"),
+}
+WEAPON_KINDS = tuple(k for kinds in WEAPON_KINDS_BY_CLASS.values() for k in kinds)
+WEAPON_TEMPLATES = tuple(f"tool_{k}_starter" for k in WEAPON_KINDS)
 
 
 class Rarities(Enum):

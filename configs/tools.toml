@@ -72,3 +72,52 @@ attack = 2.6
 hp = 6
 defense = 0.6
 speed = 0
+
+# The other eight weapon types start from their class's profile above. TODO(balance): every number below
+[battleaxe]
+attack = 3.4
+hp = 2
+defense = 0.15
+speed = 0
+
+[daggers]
+attack = 2.6
+hp = 2
+defense = 0.15
+speed = 2
+
+[crossbow]
+attack = 3.4
+hp = 1
+defense = 0.1
+speed = 1
+
+[sling]
+attack = 3.0
+hp = 1
+defense = 0.1
+speed = 1
+
+[wand]
+attack = 2.8
+hp = 0.5
+defense = 0
+speed = 0
+
+[orb]
+attack = 2.4
+hp = 0.5
+defense = 0
+speed = 0
+
+[mace]
+attack = 2.9
+hp = 5
+defense = 0.5
+speed = 0
+
+[gauntlets]
+attack = 2.6
+hp = 3
+defense = 0.3
+speed = 1

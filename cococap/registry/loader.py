@@ -402,21 +402,27 @@ def _validate_combat(reg: "Registry", rules: CombatRules) -> list[str]:
             problems.append(f"combat.toml kits.{kit}: the first skill must have no cooldown")
     if "default" not in rules.kits:
         problems.append("combat.toml kits: a 'default' kit is needed")
-    weapons = [c.weapon for c in rules.classes.values()]
-    for kind in ("sword", "bow", "staff", "shield"):
+    weapons = [w for c in rules.classes.values() for w in c.weapons]
+    for kind in weapons:
         if weapons.count(kind) != 1:
             problems.append(f"combat.toml classes: weapon '{kind}' needs exactly one class")
-    for cid, cls in rules.classes.items():
-        kit = cls.kit
-        problems += [f"combat.toml classes.{cid}: unknown skill '{k.skill}'" for k in kit if k.skill not in rules.skills]
+        if kind not in rules.weapons:
+            problems.append(f"combat.toml classes: weapon '{kind}' has no [weapons.{kind}] skill pool")
+    problems += [f"combat.toml weapons.{kind}: no class lists this weapon" for kind in rules.weapons if kind not in weapons]
+    for kind, weapon in rules.weapons.items():
+        kit = weapon.kit
+        problems += [f"combat.toml weapons.{kind}: unknown skill '{k.skill}'" for k in kit if k.skill not in rules.skills]
         if not kit or len(kit) > 25:
-            problems.append(f"combat.toml classes.{cid}: 1 to 25 skills (the pool; the loadout picker is one dropdown)")
+            problems.append(f"combat.toml weapons.{kind}: 1 to 25 skills (the pool; the loadout picker is one dropdown)")
             continue
         first = rules.skills.get(kit[0].skill)
-        if kit[0].level != 0 or (first and (first.cooldown or first.cost)):
-            problems.append(f"combat.toml classes.{cid}: the first skill must be level 0 with no cooldown or cost")
-        if any(a.level > b.level for a, b in zip(kit, kit[1:], strict=False)):
-            problems.append(f"combat.toml classes.{cid}: kit levels must not go down")
+        if kit[0].level != 0 or kit[0].tier != 1 or (first and (first.cooldown or first.cost)):
+            problems.append(f"combat.toml weapons.{kind}: the first skill must be level 0, tier 1, with no cooldown or cost")
+        if any(a.level > b.level or a.tier > b.tier for a, b in zip(kit, kit[1:], strict=False)):
+            problems.append(f"combat.toml weapons.{kind}: kit levels and tiers must not go down")
+        if sum(1 for k in kit if k.level == 0 and k.tier == 1) < 4:
+            problems.append(f"combat.toml weapons.{kind}: needs at least 4 skills at class level 0, tier 1 (the starting loadout)")
+    for cid, cls in rules.classes.items():
         if cls.resource not in rules.resources:
             problems.append(f"combat.toml classes.{cid}: resource '{cls.resource}' has no [resources.{cls.resource}]")
     if list(rules.zones) != [loc.id for loc in reg.locations.get("combat", [])]:
@@ -531,6 +537,7 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     raw = _read(config_dir, "combat")
     raw["skills"] = {k: {"id": k, **v} for k, v in raw.get("skills", {}).items()}
     raw["classes"] = {k: {"id": k, **v} for k, v in raw.get("classes", {}).items()}
+    raw["weapons"] = {k: {"id": k, **v} for k, v in raw.get("weapons", {}).items()}
     raw["encounters"] = [{"id": k, **v} for k, v in raw.get("encounters", {}).items()]
     raw["zones"] = {k: {"id": k, **v} for k, v in raw.get("zones", {}).items()}
     raw_dungeons = _read(config_dir, "dungeons")

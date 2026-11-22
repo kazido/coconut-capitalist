@@ -171,3 +171,24 @@ async def test_planned_fight_waits_for_ready_and_shows_only_the_next_turn(db):
     assert nav.screen.plan and foe.hp == foe.max_hp and not find_button(nav, "Ready").disabled  # nothing played yet
     await click(nav, inter, "Ready")
     assert nav.screen.plan is None and foe.hp < foe.max_hp
+
+
+async def test_the_class_tab_switches_between_weapon_types_of_one_class_and_shows_their_pools(db):
+    from tests.test_hub import choose, select_named
+
+    user = await nav_user()
+    sword = await user.give_instance("tool_sword_starter")
+    await user.give_instance("tool_daggers_starter")
+    await equipment.equip(user, "combat", sword.id)
+    nav, inter = await hub("combat", tab="class")
+    assert "Sword" in all_text(nav) and "Slash" in all_text(nav) and "weapon tier T1" in all_text(nav)
+    assert "unlocks at class level 6 and weapon tier T3" in all_text(nav)  # the 5th slot needs both
+    await choose(nav, inter, select_named(nav, "Change class"), "daggers")
+    assert "Daggers" in all_text(nav) and "Stab" in all_text(nav) and "Slash" not in all_text(nav)
+    assert (await nav.user.equipped_instance("combat")).template_id == "tool_daggers_starter"
+
+
+async def nav_user():
+    from cococap.user import User
+
+    return await User.get(1)

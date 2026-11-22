@@ -14,6 +14,7 @@ from cococap.services.equipment import TOOL_FOR_SKILL
 from cococap.services.inventory import instance_label
 from cococap.ui import Page, Screen
 from cococap.screens.craft import WorkbenchPane
+from cococap.screens.combat import weapon_emoji
 from cococap.ui.components import button, row, section_art, select, sep, text, xp_bar
 from cococap.ui.tabs import TabsScreen
 from cococap.user import User
@@ -55,6 +56,7 @@ class SmithingPane(Screen):
         super().__init__(nav)
         self.step: int = 0
         self.kind: str | None = None
+        self.klass: str | None = None  # a combat class picked on step 0, waiting for its weapon type
         self.chosen: dict[str, int | None] = {slot: None for slot in smithing.ALL_PART_TYPES}
         self.sub = "browse"  # "browse" parts of the slot, then "trait" to pick one of the picked part's traits
         self.idx: dict[str, int] = {slot: 0 for slot in smithing.ALL_PART_TYPES}
@@ -97,12 +99,17 @@ class SmithingPane(Screen):
             self.step = 1 + next(n for n, s in enumerate(self.slots) if self.chosen[s] is None)
 
         if self.step == 0:
-            body.append(text("**Kind**"))
-            body.append(row(select("Pick a tool kind...", [
-                discord.SelectOption(label=k.title(), value=k, default=k == self.kind,
-                                     emoji=emojis.skill(equipment.skill_for_tool(k) or "", "🔨") or None)
-                for k in smithing.KINDS
-            ], self._pick_kind)))
+            body.append(text("**What do you want to smith?**"))
+            body.append(row(select("Pick a tool or a class...", self._first_options(reg), self._pick_first)))
+            if self.klass:  # a class: its weapon types in a second dropdown (the weapon type picks the skill pool)
+                cls = reg.combat.classes[self.klass]
+                body.append(text(f"**{cls.name} weapons**\n" + "\n".join(
+                    f"**{reg.combat.weapons[k].name}**: {reg.combat.weapons[k].description}" for k in cls.weapons)))
+                body.append(row(select("Pick a weapon type...", [
+                    discord.SelectOption(label=reg.combat.weapons[k].name, value=k, default=k == self.kind,
+                                         description=reg.combat.weapons[k].description[:100], emoji=weapon_emoji(k))
+                    for k in cls.weapons
+                ], self._pick_kind)))
             return Page("Smithing", body, accent=0xB8860B)
 
         if self.step == self.preview_step:
@@ -230,6 +237,25 @@ class SmithingPane(Screen):
             await self.refresh(interaction)
         return handler
 
+    def _first_options(self, reg) -> list[discord.SelectOption]:
+        """The four tools, then the four classes (a class opens a second dropdown of its weapon types)."""
+        options = [discord.SelectOption(label=k.title(), value=k, default=k == self.kind and not self.klass,
+                                        emoji=emojis.skill(equipment.skill_for_tool(k) or "", "🔨") or None)
+                   for k in smithing.TOOL_KINDS]
+        options += [discord.SelectOption(label=f"{c.name} weapon", value=f"class:{cid}", default=cid == self.klass,
+                                         description=", ".join(reg.combat.weapons[k].name for k in c.weapons),
+                                         emoji=weapon_emoji(c.weapons[0]))
+                    for cid, c in reg.combat.classes.items()]
+        return options
+
+    async def _pick_first(self, interaction: discord.Interaction, values: list[str]) -> None:
+        if values[0].startswith("class:"):
+            self.klass = values[0].removeprefix("class:")
+            await self.refresh(interaction)
+            return
+        self.klass = None
+        await self._pick_kind(interaction, values)
+
     async def _pick_kind(self, interaction: discord.Interaction, values: list[str]) -> None:
         self.kind = values[0]
         self.picks = {}
@@ -252,7 +278,7 @@ class SmithingPane(Screen):
         self.picks = {}
         self.step, self.sub = 0, "browse"
         power = smithing.tool_power(tool.parts, tool.quality, reg.smithing)
-        await self.refresh(interaction, f"{emojis.icon('craft', '🔨')} Smithed a **{reg.item(tool.template_id).name}**: "
+        await self.refresh(interaction, f"{emojis.icon('craft', '🔨')} Smithed a **{instance_label(tool)}**: "
                                         f"{tool.quality} quality, power **{power:g}**.")
 
 

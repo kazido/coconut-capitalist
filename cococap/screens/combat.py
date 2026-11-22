@@ -15,11 +15,16 @@ from cococap.user import User
 
 BARE = "bare"
 WEAPON_GLYPHS = {"sword": "⚔️", "bow": "🏹", "staff": "🪄", "shield": "🛡️", None: "👊"}
+# The new weapon types have no art yet: they borrow their class's icon (TODO(art): ui_weapon_<kind> for each).
+WEAPON_ICON_FALLBACK = {"battleaxe": "sword", "daggers": "sword", "crossbow": "bow", "sling": "bow", "wand": "staff", "orb": "staff",
+                        "mace": "shield", "gauntlets": "shield"}
 
 
 def weapon_emoji(kind: str | None) -> str:
-    """The icon for a weapon kind (None = bare hands): its ui_weapon_<kind> emoji, else a plain glyph."""
-    return emojis.icon(f"weapon_{kind or 'unarmed'}", WEAPON_GLYPHS[kind])
+    """The icon for a weapon kind (None = bare hands): its ui_weapon_<kind> emoji, else its class's icon, else a plain glyph."""
+    base = WEAPON_ICON_FALLBACK.get(kind or "", kind)
+    glyph = WEAPON_GLYPHS[base]
+    return emojis.icon(f"weapon_{kind}", emojis.icon(f"weapon_{base}", glyph)) if kind in WEAPON_ICON_FALLBACK else emojis.icon(f"weapon_{kind or 'unarmed'}", glyph)
 
 
 class ExplorePane(Screen):
@@ -166,18 +171,18 @@ class ClassPane(Screen):
         reg = get_registry()
         rules = reg.combat
         level = User.xp_to_level((await self.user.skill("combat")).xp)
-        instance = await self.user.equipped_instance("combat")
-        kind = reg.item(instance.template_id).tool.kind if instance is not None else None
+        kind, tier = await combat.current_weapon(self.user, reg)
         cls = combat.class_for(kind, reg)
         body = [*self.note_block()]
-        # Quick class switch: bare hands, plus every class you own a weapon for (picking one equips your best weapon of that kind).
+        # Quick switch: bare hands, plus every weapon type you own (picking one equips your best weapon of that type; its class follows).
         have = await combat.best_weapons(self.user, reg)
         options = [discord.SelectOption(label="Bare hands", value=BARE, emoji=weapon_emoji(None), default=cls is None)]
-        options += [discord.SelectOption(label=f"{c.name} ({c.weapon})", value=cid, emoji=weapon_emoji(c.weapon), default=c is cls)
-                    for cid, c in rules.classes.items() if c.weapon in have]
+        options += [discord.SelectOption(label=f"{c.name} ({rules.weapons[k].name})", value=k, emoji=weapon_emoji(k), default=k == kind,
+                                         description=rules.weapons[k].description[:100])
+                    for c in rules.classes.values() for k in c.weapons if k in have]
         switch = row(select("Change class...", options, self._pick)) if len(options) > 1 else None
         if cls is None:
-            body.append(text(f"### Bare hands  ·  class level {(await combat.current_class(self.user, reg))[1]}\nEquip a sword, bow, staff or shield to pick a class. Weapons are smithed in **Smithing**.\n"
+            body.append(text(f"### Bare hands  ·  class level {(await combat.current_class(self.user, reg))[1]}\nEquip a weapon (sword, axe, bow, staff, shield...) to pick a class. Weapons are smithed in **Smithing**.\n"
                              + "\n".join(f"**{rules.skills[s].name}**: {rules.skills[s].description}" for s in rules.kits["default"])))
             if switch:
                 body.append(switch)
@@ -185,18 +190,23 @@ class ClassPane(Screen):
         res = cls.resource.title()
         key, class_level = await combat.current_class(self.user, reg)
         overflow, needed = User.xp_for_next_level((await self.user.skill("combat")).class_xp.get(key, 0))
-        body.append(text(f"### {cls.name}  ·  {kind}\n**Class level {class_level}**  {xp_bar(overflow / needed if needed else 0)}  {overflow:,}/{needed:,} xp\n"
+        weapon = rules.weapons[kind]
+        body.append(text(f"### {cls.name}  ·  {weapon.name}  ·  weapon tier T{tier}\n*{weapon.description}*\n**Class level {class_level}**  {xp_bar(overflow / needed if needed else 0)}  {overflow:,}/{needed:,} xp\n"
                          f"{cls.description}\n**{res}** (max {cls.resource_max})"))
         lines = []
-        for k in cls.kit:
+        for k in weapon.kit:
             sk = rules.skills[k.skill]
             facts = [f"{sk.cost} {res.lower()}" if sk.cost else None, f"recharge {sk.cooldown}" if sk.cooldown else None]
             line = f"**{sk.name}**: {sk.description}" + (f" *({', '.join(f for f in facts if f)})*" if any(facts) else "")
-            lines.append(line if k.level <= class_level else f"{emojis.icon('lock', '🔒')} ~~{sk.name}~~ unlocks at class level {k.level}")
+            if k.level <= class_level and k.tier <= tier:
+                lines.append(line)
+            else:  # what is missing: class level, weapon tier, or both
+                need = [f"class level {k.level}" if k.level > class_level else "", f"weapon tier T{k.tier}" if k.tier > tier else ""]
+                lines.append(f"{emojis.icon('lock', '🔒')} ~~{sk.name}~~ unlocks at {' and '.join(n for n in need if n)}")
         body.append(sep())
         body.append(text("\n".join(lines)))
         equipped = await combat.loadout(self.user, reg)
-        unlocked = [k.skill for k in cls.kit if k.level <= class_level]
+        unlocked = combat.unlocked_skills(kind, class_level, tier, reg)
         body.append(text(f"**Loadout** (your fight buttons): {', '.join(rules.skills[s].name for s in equipped)}"))
         body.append(row(select(f"Pick up to {combat.LOADOUT_SIZE} skills...",
                                [discord.SelectOption(label=rules.skills[s].name, value=s, default=s in equipped) for s in unlocked],
@@ -214,7 +224,7 @@ class ClassPane(Screen):
         await self.refresh(interaction)
 
     async def _pick(self, interaction: discord.Interaction, values: list[str]) -> None:
-        await combat.switch_class(self.user, None if values[0] == BARE else values[0])
+        await combat.switch_weapon(self.user, None if values[0] == BARE else values[0])
         await self.refresh(interaction)
 
 
