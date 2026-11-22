@@ -186,7 +186,7 @@ async def test_home_buttons_open_screens_and_back_returns(db):
     nav, inter = await hub("home")
     assert find_button(nav, "Home").disabled and find_button(nav, "Back").disabled
     sections = [c for c in nav.walk_children() if isinstance(c, ui.Section) and isinstance(c.accessory, ui.Button)]
-    assert len(sections) == 6  # skills, shipments, shop, inventory, pets, check-in
+    assert len(sections) == 5  # map, shipments, inventory, pets, check-in
     await sections[0].accessory.callback(inter)
     assert nav.screen.id != "home" and not find_button(nav, "Back").disabled
     await click(nav, inter, "Back")
@@ -643,7 +643,7 @@ def test_every_screen_is_reachable_by_following_links_from_home():
 
 
 async def test_home_links_really_open_the_declared_screens(db):
-    for parent in ("home", "more", "skills"):
+    for parent in ("home", "more", "map"):
         nav, inter = await hub(parent)
         openers = [c.accessory for c in nav.walk_children() if isinstance(c, ui.Section) and isinstance(c.accessory, ui.Button)
                    and not c.accessory.disabled and c.accessory.label == "Open"]
@@ -658,10 +658,21 @@ async def test_home_links_really_open_the_declared_screens(db):
         assert opened <= set(SCREENS[parent].links) and opened, (parent, opened)
 
 
-async def test_skills_page_lists_all_five_skills(db):
-    nav, _ = await hub("skills")
+async def go_to_area(user, index):
+    from cococap.services import areas, community
+
+    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(tier=index, current=index, highest=index))
+
+
+@pytest.mark.world
+async def test_a_new_players_map_has_fishing_open_combat_waiting_and_no_mining(db):
+    nav, _ = await hub("map")
     text = all_text(nav)
-    assert all(name in text for name in ("Mining", "Farming", "Foraging", "Fishing", "Combat"))
+    assert "Slime Hill" in text and "Fishing" in text and "Mining" not in text
+    gate = get_registry().areas.gate("combat")
+    assert "Combat" in text and f"{gate.skill} level {gate.level}" in text  # shown, but shut until the fishing level
+    opens = [b for b in buttons(nav) if b.label == "Open"]
+    assert [b.disabled for b in opens[:2]] == [False, True]  # Fishing open, Combat not yet
 
 
 async def test_shop_has_a_section_per_skill_and_filters(db):
@@ -1181,13 +1192,13 @@ async def test_reaching_the_floor_shows_the_vault_and_banks_it(db):
 async def test_the_first_page_is_short_and_the_rest_waits_on_more(db):
     nav, inter = await hub("home")
     text = all_text(nav)
-    assert "Skills" in text
+    assert "Map" in text and "Skills" not in text and "Shop" not in text  # the Map replaces both (docs/plans/map-world.md)
     for moved in ("Games", "Stats", "Settings", "Trade"):
         assert moved not in text, moved
-    assert "Party" not in text.split("Skills")[0]  # (no party line unless the player is in a party)
-    assert all(name in text for name in ("Check-in", "Inventory", "Shop", "Pets"))  # the main things are sections, one Open button each
-    assert {b.label for b in buttons(nav)} >= {"Party", "More", "Player", "Ranks", "Travel"}  # one row of smaller things at the bottom
-    assert len(text.splitlines()) <= 18  # (six main sections: a title and a line each)
+    assert "Party" not in text.split("Map")[0]  # (no party line unless the player is in a party)
+    assert all(name in text for name in ("Check-in", "Inventory", "Pets"))  # the main things are sections, one Open button each
+    assert {b.label for b in buttons(nav)} >= {"Party", "More", "Player", "Ranks"}  # one row of smaller things at the bottom
+    assert len(text.splitlines()) <= 16  # (five main sections: a title and a line each)
     await click(nav, inter, "More")
     assert nav.screen.id == "more"
     text = all_text(nav)
@@ -1288,10 +1299,11 @@ async def ripen(user, plot=1, seed="seed_apple"):
     await user.update_skill("farming", set_plot)
 
 
-async def test_farm_opens_from_skills_and_shows_the_grid(db):
-    nav, inter = await hub("skills")
-    farm = [b for b in buttons(nav) if b.label == "Open"]
-    await farm[1].callback(inter)
+async def test_farm_opens_from_the_map_and_shows_the_grid(db):
+    user = await User.get(1)
+    await go_to_area(user, get_registry().areas.host_areas("farming")[0])
+    nav, inter = await hub("map")
+    await open_row(nav, inter, "Farming")
     assert nav.screen.id == "farm"
     text = all_text(nav)
     assert "Rain" in text and "Blessings" in text and "Nothing is growing" in text
@@ -1518,9 +1530,18 @@ def freeze_time(monkeypatch, now=OPEN_HOUR, good_chops=False):
         monkeypatch.setattr(target, clock)
 
 
-async def test_foraging_opens_from_skills(db):
-    nav, inter = await hub("skills")
-    await [b for b in buttons(nav) if b.label == "Open"][2].callback(inter)
+async def open_row(nav, inter, title):
+    """Press the Open button of the Map row whose heading names `title`."""
+    row_ = next(c for c in nav.walk_children() if isinstance(c, ui.Section) and isinstance(c.accessory, ui.Button)
+                and title in " ".join(getattr(t, "content", "") for t in c.children))
+    await row_.accessory.callback(inter)
+
+
+async def test_foraging_opens_from_the_map(db):
+    user = await User.get(1)
+    await go_to_area(user, get_registry().areas.host_areas("foraging")[0])
+    nav, inter = await hub("map")
+    await open_row(nav, inter, "Foraging")
     assert nav.screen.id == "forage"
 
 
@@ -1949,14 +1970,16 @@ async def test_home_has_no_level_no_progress_button_and_no_picture(db):
     assert "tester" in text and "Check-in" in text  # your name, rank, balances and check-in are still there
 
 
-async def test_the_skills_page_shows_each_skill_with_its_level_and_no_blurb(db):
-    nav, _ = await hub("skills")
-    text = all_text(nav)
-    for skill in ("Mining", "Farming", "Foraging", "Fishing", "Combat", "Smithing"):
-        assert skill in text
-    for blurb in ("Push your luck", "wait for the rain", "Fell trees", "reel in the big one", "Turn-based"):
-        assert blurb not in text
-    assert len([b for b in buttons(nav) if b.label == "Open"]) == 6  # every skill, combat and smithing included
+async def test_the_map_shows_only_the_skills_this_area_has_each_with_its_level(db):
+    reg = get_registry()
+    user = await User.get(1)
+    for index, area in enumerate(reg.areas.areas):
+        await go_to_area(user, index)
+        nav, _ = await hub("map")
+        text = all_text(nav)
+        for skill in ("mining", "fishing", "foraging", "farming", "combat"):
+            assert (f"{skill.title()}  ·  Lv" in text) == (skill in area.skills), (area.id, skill)
+        assert "Smithing" in text  # the forge (open in the test world) is on every area's map
 
 
 async def test_a_scarab_can_turn_up_after_any_mine_and_never_says_level_six(db, monkeypatch):
@@ -1986,13 +2009,13 @@ async def test_the_scarab_gives_you_more_time_than_it_used_to(db):
 
 async def test_back_goes_up_one_level_instead_of_undoing_the_last_click(db):
     nav, inter = await hub("home")
-    await nav.show(inter, "skills")
+    await nav.show(inter, "map")
     await nav.show(inter, "fish")
     await nav.show(inter, "radar")
     await nav.show(inter, "fish")  # (the radar's own way back to the fishing page)
-    assert nav.stack == ["home", "skills", "fish"]  # the radar is not left behind as a place to "go back" to
+    assert nav.stack == ["home", "map", "fish"]  # the radar is not left behind as a place to "go back" to
     await nav.back(inter)
-    assert nav.screen.id == "skills"
+    assert nav.screen.id == "map"
     await nav.back(inter)
     assert nav.screen.id == "home"
 

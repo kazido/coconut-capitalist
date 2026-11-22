@@ -1,0 +1,100 @@
+import discord
+
+from cococap import emojis, map_runtime
+from cococap.registry import get_registry
+from cococap.services import areas, smithing
+from cococap.services.stats import SKILL_PAGE_ICONS
+from cococap.ui import Page, Screen
+from cococap.ui.components import button, gallery, row, section, select, sep, text
+from cococap.user import User
+
+# skill -> the screen that plays it
+SKILL_SCREENS = {"fishing": "fish", "combat": "combat", "mining": "mining", "smithing": "smithing", "farming": "farm", "foraging": "forage"}
+
+
+class MapScreen(Screen):
+    """The map is the main menu (docs/plans/map-world.md): where you are, what this area holds (its skill spots, today's bonus
+    spot, its merchant), a dropdown to sail, and the Ship for upgrades, fuel and overdrive. A skill is played from the areas
+    that have it, so a row only shows here when this area has that skill."""
+
+    id = "map"
+    label = "Map"
+    emoji = emojis.icon("ship", "🚢")  # (no map icon yet: ART TODO ui_map)
+    description = "Where you are, what is here, and where to sail"
+    links = ("ship", "shop", *SKILL_SCREENS.values())
+
+    async def build(self) -> Page:
+        reg = get_registry()
+        st = await areas.state(self.user, reg)
+        here = reg.areas.areas[st.current]
+        built = reg.areas.ship_tiers[st.tier - 1] if st.tier else None
+        lines = [f"### {here.emoji} {here.name}", f"-# {here.description}",
+                 f"Ship: {built.emoji + ' ' + built.name if built else 'none yet'}"]
+        body = [*self.note_block(), gallery("attachment://map.png"), text("\n".join(lines)), sep()]
+        body += await self._skill_rows(st.current)
+        if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
+            body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
+        if here.shop:
+            problem = await areas.gate_problem(self.user, "shop", reg)
+            body.append(section(f"### {emojis.icon('sell', '🛒')} Merchant\n-# {problem or 'Buys anything; ' + self._bonus_text(here)}",
+                                accessory=button("Open", disabled=problem is not None, on_click=self._opener("shop"))))
+        body.append(sep())
+        body.append(section(f"### {emojis.icon('ship', '🚢')} Ship\n-# Upgrade, craft fuel, overdrive. Each ship level: sail farther, +1% xp in every skill.",
+                            accessory=button("Open", on_click=self._opener("ship"))))
+        if options := self._sail_options(st, reg):
+            body.append(row(select("Sail to...", options, self._sail)))
+        return Page("Map", body, accent=0x2E86C1, files=[("map.png", map_runtime.render_map(st.current, st.highest))])
+
+    async def _skill_rows(self, area_index: int) -> list:
+        """One row per skill this area has: its level and Open, or why it is still shut."""
+        reg = get_registry()
+        here = reg.areas.areas[area_index]
+        names = [s for s in SKILL_SCREENS if s in here.skills or s == "smithing"]  # (smithing is the forge: every area once it opens)
+        out = []
+        for name in names:
+            problem = await areas.gate_problem(self.user, name, reg)
+            if name == "smithing" and problem is not None and reg.areas.area_index(reg.areas.gate("smithing").area) > area_index:
+                continue  # the forge is not on the map before its area
+            xp = await smithing.smithing_xp(self.user) if name == "smithing" else (await self.user.skill(name)).xp
+            icon = emojis.skill(name, SKILL_PAGE_ICONS[name])
+            line = f"### {icon} {name.title()}  ·  Lv {User.xp_to_level(xp)}\n-# {problem or self._spot_text(name, area_index)}"
+            out.append(section(line, accessory=button("Open", style=discord.ButtonStyle.primary, disabled=problem is not None,
+                                                      on_click=self._opener(SKILL_SCREENS[name]))))
+        return out
+
+    @staticmethod
+    def _spot_text(skill: str, area_index: int) -> str:
+        if skill == "smithing":
+            return "The forge: smith parts into tools."
+        spots = areas.spots_at(area_index, skill)
+        return ", ".join(f"{loc.emoji} {loc.name} (Lv {loc.min_level})" for loc in spots)[:200]
+
+    @staticmethod
+    def _bonus_text(area) -> str:
+        if not area.sell_bonus:
+            return "no special prices here."
+        return "pays more for " + ", ".join(f"{cat} (x{mult:g})" for cat, mult in area.sell_bonus.items()) + "."
+
+    @staticmethod
+    def _sail_options(st, reg) -> list[discord.SelectOption]:
+        """Any area you have reached is free; the next new one burns fuel and needs the matching ship tier."""
+        options = []
+        for i, area in enumerate(reg.areas.areas[: min(st.highest + 2, len(reg.areas.areas))]):
+            if i == st.current:
+                continue
+            note = "free" if i <= st.highest else ("burns fuel" if st.tier >= i else f"needs ship tier {i}")
+            options.append(discord.SelectOption(label=area.name, value=area.id, emoji=area.emoji, description=note))
+        return options
+
+    async def _sail(self, interaction: discord.Interaction, values: list[str]) -> None:
+        before = (await areas.state(self.user)).highest
+        area = await areas.travel(self.user, values[0])
+        first = (await areas.state(self.user)).highest > before
+        note = f"{area.emoji} You sail to **{area.name}**." + (f"\n*{area.arrival_text}*" if first and area.arrival_text else "")
+        await self.refresh(interaction, note)
+
+    def _opener(self, screen_id: str):
+        async def go(interaction: discord.Interaction) -> None:
+            await self.go(interaction, screen_id)
+
+        return go

@@ -11,17 +11,20 @@ from tests.test_hub import all_text, buttons, choose, click, hub, select_named
 REG = get_registry()
 
 
-async def test_build_then_sail_to_the_next_area(db):
+async def test_build_on_the_ship_page_then_sail_from_the_map_and_hear_the_arrival(db):
     user = await User.get(1)
     await stock_tier(user, 1)
     await stock_fuel(user, 1)
     nav, inter = await hub("ship")
-    assert "none yet" in all_text(nav)
+    assert "none yet" in all_text(nav) and "xp to every skill" in all_text(nav)
     await click(nav, inter, "Build")
     assert (await areas.state(user)).tier == 1
-    await choose(nav, inter, select_named(nav, "Sail"), REG.areas.areas[1].id)
+    nav, inter = await hub("map")
+    nxt = REG.areas.areas[1]
+    await choose(nav, inter, select_named(nav, "Sail"), nxt.id)
     st = await areas.state(user)
     assert st.current == 1 and st.highest == 1
+    assert nxt.arrival_text[:30] in all_text(nav)  # the story beat, the first time only
 
 
 async def test_a_short_ship_says_why_and_changes_nothing(db):

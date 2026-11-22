@@ -771,7 +771,7 @@ A pass over the busiest pages to cut text without cutting information. The rules
   about a third of the iron Masterwork needs). In the balance simulation the vault was about 75% of mining's bits, so **ore sell prices doubled**
   (copper 20, iron 200, gold 2,000) to keep mining near where it was: mining is now about 85% of foraging per click at that simple strategy
   (it was ahead). The upgrade bits costs did not change. Gems are unchanged.
-- **Skills page:** each skill is its name, level and xp bar and an Open button; no blurbs.
+- **Map page** (replaced the Skills page): each skill THIS area has is its name, level, spots and an Open button (or why it is shut); no blurbs.
 
 ## Inventory, the upgrade page, and how fast each skill upgrades its tool (decided)
 - **Inventory** lists stacks only (tools are on the Tools page) and has **Sell** (opens the shop in sell mode) and **Tools** buttons; Enchant lives on the Tools page.
@@ -887,7 +887,7 @@ so the choice is also a choice of what you go out and collect.
 - **Upgrade paths**: a tool at a fork shows one path at a time, swapped with a "Pick a path" dropdown; tools are still one per page.
 - **Shipments cooldown**: deliberately none. Materials are the limit and shipping only pays a modest premium over selling.
 
-- **Shipments page**: one shipment per page, swapped with a "Pick a shipment" dropdown (your crates, then the community one). It has its own section on Home between Skills and Minigames (no longer on the Skills page).
+- **Shipments page**: one shipment per page, swapped with a "Pick a shipment" dropdown (your crates, then the community one). It has its own section on Home right after the Map.
 
 ## Easier shipments and gifting
 
@@ -897,7 +897,7 @@ so the choice is also a choice of what you go out and collect.
 ## Shipments by skill, and the Home layout
 
 - **Shipments**: every skill has a *basic* crate (unlocks at that skill's level 10) and a *hard* one (level 30, about 4x the value and a better rate), sized by that skill's level so a player at the unlock level can finish it. Crates are mostly the skill's own materials with a few from others, shipped for xp in the skills involved. Old three-crate saves are cleared and whatever was inside is handed back. **Community shipments are off** (`[community] enabled = false`); the rules and code stay.
-- **Home**: page 1 is balance + check-in + party line, then Skills, Shipments, Minigames, and two rows of buttons (Check-in, Inventory, Shop, Trade / Party, Pets, More). More holds Profile, Rank, Leaderboard, Stats, Bestiary, Wiki, Settings.
+- **Home** (map world): balance + check-in + party line, then sections Map, Shipments, Inventory, Pets, Check-in, and one row (Player, Ranks, Party, More). More holds News, Trade, Games, Bestiary, Wiki, Settings. There is no Shop or Skills row: both are reached from the Map (`screens/map.py`).
 
 ## Tool lines: three plain upgrades, then the split
 
@@ -1171,7 +1171,7 @@ it is meant for foragers who keep their rares for it. Lower the quantities or th
 **Selling keeps nothing back.** Sell all (and its craft-input and upgrade-material holds) was removed with the skill pages' bulk sell; selling is one item at a time in the Shop.
 
 ## Fuel overdrive and auto-craft
-Each fuel recipe needs the previous fuel (Twilight is the base). Burning any held fuel (`areas.burn_fuel`, Travel page dropdown) for a reached area starts an overdrive:
+Each fuel recipe needs the previous fuel (Twilight is the base). Burning any held fuel (`areas.burn_fuel`, Ship page dropdown, opened from the Map) for a reached area starts an overdrive:
 `[area.x].overdrive {xp, drop_amount}` in `configs/areas.toml`, `[overdrive] minutes/max_minutes` for the timer. State is `overdrive {area, until}` in the `ship:{id}` community doc.
 xp factor is in `party.xp_multiplier`, `drop_amount` is added in `equipment.equipped_stats`. `crafting.plan` expands missing craftable inputs (no level needed) when
 `settings.auto_craft` is on; one `payment.pay` takes the whole chain, so it is all or nothing. Tests: `tests/test_overdrive.py`.

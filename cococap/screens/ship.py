@@ -4,17 +4,17 @@ from cococap import emojis
 from cococap.registry import get_registry
 from cococap.services import areas, crafting
 from cococap.ui import Page, Screen
-from cococap import map_runtime
-from cococap.ui.components import button, gallery, needs_text, row, select, text
+from cococap.ui.components import button, needs_text, row, select, text
 
 
 class ShipScreen(Screen):
-    """The ship: where you are, build/upgrade the ship, sail to an area, and craft the fuel the next new area burns."""
+    """The ship (opened from the Map): build/upgrade it, craft the fuel the next new area burns, and burn fuel for overdrive.
+    Sailing itself is on the Map page."""
 
     id = "ship"
-    label = "Travel"
+    label = "Ship"
     emoji = emojis.icon('ship', '🚢')
-    description = "Sail to new areas and upgrade your ship"
+    description = "Upgrade your ship, craft fuel and burn overdrive"
     links = ("smithing",)
 
     async def build(self) -> Page:
@@ -27,11 +27,11 @@ class ShipScreen(Screen):
         tier = areas.next_tier(st, reg)
         built = reg.areas.ship_tiers[st.tier - 1] if st.tier else None
 
+        xp = st.tier * reg.areas.ship_xp_per_tier
         lines = [f"### {here.emoji} {here.name}", f"-# {here.description}",
-                 f"Ship: {built.emoji + ' ' + built.name if built else 'none yet'}"]
-        # The world map: reached areas, the one ahead, and a red X where you are now.
-        map_png = map_runtime.render_map(st.current, st.highest)
-        body = [*self.note_block(), gallery("attachment://map.png"), text("\n".join(lines))]
+                 f"Ship: {built.emoji + ' ' + built.name if built else 'none yet'}  ·  +{xp:.0%} xp in every skill",
+                 f"-# Every ship level lets you sail one area farther and adds +{reg.areas.ship_xp_per_tier:.0%} xp to every skill."]
+        body = [*self.note_block(), text("\n".join(lines))]  # (the world map picture is on the Map page)
 
         if tier is not None:
             levels = await areas._levels(self.user)
@@ -43,19 +43,6 @@ class ShipScreen(Screen):
                              f"{emojis.icon('check', '✅') if ok else emojis.icon('cross', '❌')} Level **{floor}** in any one skill (your best is {best})"))
             body.append(row(button("Build" if not st.tier else "Upgrade", emoji=emojis.icon('craft', '🔨'), style=discord.ButtonStyle.success,
                                    on_click=self._upgrade)))
-
-        # Sailing: any area you have reached is free; the next new one burns fuel and needs the matching ship tier.
-        options = []
-        for i, area in enumerate(all_areas[: min(st.highest + 2, len(all_areas))]):
-            if i == st.current:
-                continue
-            if i <= st.highest:
-                note = "free"
-            else:
-                note = "burns fuel" if st.tier >= i else f"needs ship tier {i}"
-            options.append(discord.SelectOption(label=area.name, value=area.id, emoji=area.emoji, description=note))
-        if options:
-            body.append(row(select("Sail to...", options, self._sail)))
 
         # Fuel for the next unreached area, with a button to craft it when the Workbench can.
         if st.highest + 1 < len(all_areas):
@@ -78,15 +65,11 @@ class ShipScreen(Screen):
                 for a in all_areas[: st.highest + 1] if a.fuel and owned.get(next(iter(a.fuel)), 0) > 0]
         if burn:
             body.append(row(select("Burn a fuel...", burn, self._burn)))
-        return Page("Ship", body, accent=0x2E86C1, files=[("map.png", map_png)])
+        return Page("Ship", body, accent=0x2E86C1)
 
     async def _upgrade(self, interaction: discord.Interaction) -> None:
         tier = await areas.upgrade_ship(self.user)
         await self.refresh(interaction, f"{tier.emoji} You now have the **{tier.name}**.")
-
-    async def _sail(self, interaction: discord.Interaction, values: list[str]) -> None:
-        area = await areas.travel(self.user, values[0])
-        await self.refresh(interaction, f"{area.emoji} You sail to **{area.name}**.")
 
     async def _burn(self, interaction: discord.Interaction, values: list[str]) -> None:
         area = await areas.burn_fuel(self.user, values[0])

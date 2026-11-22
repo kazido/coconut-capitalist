@@ -1,6 +1,6 @@
 # Map-first world: the ship is the main menu
 
-Status: APPROVED (2026-11-22). Phases 1 (data) and 2 (rules) BUILT; phase 3 (screens) next. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
+Status: APPROVED (2026-11-22). Phases 1 (data), 2 (rules) and 3 (screens) BUILT; phase 4 (content) next. Supersedes and absorbs `area-gating.md` (its `[[gate]]` table + `services/areas.py: gate/require`
 become the unlock mechanism here).
 
 ## Why
@@ -59,8 +59,12 @@ each mechanic in turn. The owner may wipe the live DB after this is tried on the
   crashing where a skill has no spots. Tests: open world by default, `@pytest.mark.world` for map tests.
 
 ## Open (phase 3+)
-- Phase 3 screens: Map page (ship upgrade + fuel + "+1% xp per ship level" text + the area's rows), Play page Shop row -> Map,
-  Skills page out, skill pages reached from the map. The old Shop page still works but only lists this area's merchant.
+- Phase 3 built: `screens/map.py` (area header + world map picture, one row per skill this area has with its spots or why it is
+  shut, today's bonus spot, the Merchant row (the old Shop page, now this area's merchant), a Ship row, "Sail to..."; the first
+  arrival shows the area's `arrival_text`). The Ship page keeps build/upgrade, fuel and overdrive and says "+1% xp per ship level".
+  Home: Map replaces the Skills and Shop rows, Travel left the bottom row; `screens/skills.py` is gone. Smithing (the forge) shows
+  on every area's map once it opens. Slash commands (/mine, /shop, ...) still open their pages directly (the rules still apply).
+- Phase 3 left over: an NPC line per merchant/site; traveling merchant and black market rows (phase 5); a `ui_map` icon.
 - Materials of a skill's rotating-pool spots (its top locations) only drop on their day: move them into fixed spots' tables (phase 4).
 - Spots are now in new areas (e.g. Slime Hill's mines are Rust Belt's): rename/re-theme them (content/art pass).
 - Community/party trees still pick forests on the ladder by forest number (`foraging.zone_level`); realign in the balance pass.

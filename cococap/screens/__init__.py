@@ -33,11 +33,11 @@ from .reactor import ReactorScreen
 from .radar import RadarScreen
 from .rank import RankScreen
 from .settings import SettingsScreen
+from .map import MapScreen
 from .ship import ShipScreen
 from .shipments import ShipmentsScreen
 from .shop import ShopScreen
 from .smithing import SmithingScreen
-from .skills import SkillsScreen
 from .tools import ToolsScreen
 from .trade import TradeScreen
 from .wiki import WikiScreen
@@ -57,7 +57,7 @@ SCREENS: dict[str, type[Screen]] = {
         TradeScreen,
         MasteryScreen,
         CheckInScreen,
-        SkillsScreen,
+        MapScreen,
         SmithingScreen,
         FarmScreen,
         CombatScreen,

@@ -6,12 +6,12 @@ Setup and moving machines: `docs/DEVELOPING.md`. Working rules: `CLAUDE.md`. Las
 ## Built and live in the code
 Skills: mining (14 mines, descent, wyrmholes, reactor, magnet with auto-aim), fishing (14 waters, radar, quests, books, bosses), foraging (14 forests, community
 and party trees, Releaf Foundation), farming (14 zones picked on the Farm page, per-zone byproduct materials, market twice a day). Pets (25 flame wisps), mastery trees, shipments by skill,
-trading, parties, casino and minigames, crafting, ranks, wiki, per-skill stats pages, areas and the ship (Travel), the channel janitor (ops).
+trading, parties, casino and minigames, crafting, ranks, wiki, per-skill stats pages, areas and the ship (the Map page is the main menu into the world), the channel janitor (ops).
 Screens are consolidated into tab pages (33 registered). Item ids are prefixed (`<category>_<name>`), emoji named by id. Combat is live again (classes by weapon, 14 zones, tiered party dungeons; DESIGN.md "Combat").
 
 ## Plans still open (`docs/plans/`)
 - `tools-smithing.md`: APPROVED. Tools become 3 dropped parts (base + trim + accent), Smithing light skill, salvage, accessories, notices/changelog first.
-- `map-world.md`: APPROVED, phases 1-2 built (gates, spots per area, area shops, ship xp). Phase 3 (Map screen) next. Map replaces the Shop row and Skills page; per-area shops, skills unlock by area + level, ship XP bonus. Absorbs `area-gating.md`.
+- `map-world.md`: APPROVED, phases 1-3 built (gates, spots per area, area shops, ship xp, Map page replaces the Shop and Skills rows). Phase 4 (content) next. ART TODO: a `ui_map` icon (the Map uses the ship icon for now). Map replaces the Shop row and Skills page; per-area shops, skills unlock by area + level, ship XP bonus. Absorbs `area-gating.md`.
 - `foraging-materials-needed.md`: foraging has too few materials; needs designer input.
 - `starred-materials.md`: drops wired in all 4 skills; open: zone->forest text rename, late upgrade costs, UI check.
 - `pet-score-1000.md`: pet score out of 1000 + traits + Mythical/Celestial pets. Direction approved, not built.

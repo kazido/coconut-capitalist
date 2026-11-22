@@ -9,9 +9,9 @@ from cococap.ui.components import bits, button, row, section, sep, text
 from cococap.user import Cooldowns
 
 # The main things to do, each its own section with an Open button; one row of smaller things at the bottom (then More, which also
-# holds Trade and the Minigames).
-FEATURED = ["skills", "shipments", "shop", "inventory", "pets", "checkin"]
-SECOND_ROW = ["ship", "player", "rank", "party"]
+# holds Trade and the Minigames). The Map is the way into the world: skills, merchants and the ship live there (docs/plans/map-world.md).
+FEATURED = ["map", "shipments", "inventory", "pets", "checkin"]
+SECOND_ROW = ["player", "rank", "party"]
 MORE_LINKS = ["news", "trade", "games", "bestiary", "wiki", "settings"]
 PARTY_NAMES_SHOWN = 4
 

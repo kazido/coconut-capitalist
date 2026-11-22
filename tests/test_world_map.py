@@ -72,8 +72,8 @@ def test_cache_returns_identical_bytes(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_travel_page_attaches_the_map(db):
-    nav, _ = await hub("ship")
+async def test_the_map_page_attaches_the_map(db):
+    nav, _ = await hub("map")
     assert [name for name, _ in nav._files] == ["map.png"]
     assert nav._attachments()[0].filename == "map.png"
 
