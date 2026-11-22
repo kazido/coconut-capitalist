@@ -3,6 +3,8 @@
 # Everything here is balance data. TODO(balance) marks first guesses. Plan: docs/plans/tools-smithing.md.
 
 part_types = ["base", "trim", "accent"]   # a tool needs exactly one part of each type
+# WEAPONS (sword, bow, staff, shield) are smithed from their own two parts, never from tool parts (plan: weapon-parts.md).
+weapon_part_types = ["core", "binding"]   # core = blade/limbs/crystal/face, binding = grip/string/handle/strap
 
 # A player in area A can roll parts of tier up to A + area_cap. Weights above that cap are ignored.
 area_cap = 2
@@ -10,6 +12,10 @@ area_cap = 2
 max_traits = 3
 bonus_trait_chance = 0.25                 # TODO(balance)
 cosmetic_chance = 0.10                    # chance a smithed tool gets a cosmetic look (palette/frame/overlay)
+# Combat is the main source of weapon parts: chance that a WON fight drops one (tier from the area you are in).
+combat_part_drop_chance = 0.05            # TODO(balance)
+# Gathering actions drop weapon parts too, at this share of part_drop_chance, so non-fighters can build a weapon.
+weapon_trickle = 0.1
 # Chance that ONE skill action (a mine banked, a fish landed, a tree felled, a crop harvested) also drops a part.
 part_drop_chance = 0.01                  # TODO(balance)
 # One-time reset of old tools: enchants come back as scrolls, but only this many in total per player (the strongest
@@ -24,6 +30,11 @@ legacy_scroll_cap = 2
 # Guarded by tests/test_smithing.py::test_tier_pace.
 # How many traits a freshly dropped part rolls, by tier 1..8 (capped by the 3 generic part traits that exist now).
 fresh_traits = [1, 2, 2, 2, 3, 3, 3, 3]   # TODO(balance). Dropped parts beat shop parts (1 trait) from T2 up.
+
+# Weapon parts: traits rolled per fresh part by tier 1..8, as [min, max] (T5 is where 4 starts). Kept per part: weapon_kept.
+# PHASE 1 keeps one trait per part (weapon_kept is phase 2). TODO(balance)
+weapon_fresh_traits = [[1, 2], [1, 2], [3, 3], [3, 3], [3, 4], [3, 4], [3, 4], [4, 4]]
+weapon_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # NOT USED YET (phase 2): traits a part gives the weapon, by tier
 
 [tiers]
 # Power a part gives at tier 1..8 (index 0 = tier 1). Three tier-1 parts ~ today's starter tool power (3).
@@ -65,32 +76,89 @@ id = "power_core"
 name = "Power Core"
 stat = "power"
 amounts = [1, 2, 3, 4]                    # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield"]
+kinds = ["pickaxe", "rod", "axe", "can"]
 [[trait]]
 id = "scholar_edge"
 name = "Scholar's Edge"
 stat = "scholar"
 amounts = [0.02, 0.04, 0.06, 0.08]                    # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield"]
+kinds = ["pickaxe", "rod", "axe", "can"]
 [[trait]]
 id = "appraiser_eye"
 name = "Appraiser's Eye"
 stat = "appraise"
 amounts = [0.02, 0.04, 0.06, 0.08]                    # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield"]
+kinds = ["pickaxe", "rod", "axe", "can"]
 [[trait]]
 id = "lucky_charm"
 name = "Lucky Charm"
 stat = "rare_luck"                        # fishing: rare fish likelier; mining, foraging, farming: a missed rare drop may roll again
 amounts = [0.03, 0.05, 0.07, 0.10]        # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield"]
+kinds = ["pickaxe", "rod", "axe", "can"]
 [[trait]]
 id = "bountiful"
 name = "Bountiful"
 stat = "drop_amount"                      # bigger drops: ore (mining), tree drops, farm byproducts, extra fish (+ per catch)
 amounts = [0.03, 0.05, 0.07, 0.10]        # TODO(balance)
-kinds = ["pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield"]
+kinds = ["pickaxe", "rod", "axe", "can"]
 
+
+# WEAPON traits (plan: weapon-parts.md). PHASE 1: parts roll and carry them, but the combat engine does not read the stats
+# yet (phase 2 adds the hooks; Violent is capped at 30% total). Amounts are fractions per quality grade. TODO(balance) all.
+[[weapon_trait]]
+id = "keen_edge"
+name = "Keen Edge"
+stat = "crit_chance"
+amounts = [0.02, 0.03, 0.04, 0.06]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "brutal"
+name = "Brutal"
+stat = "crit_damage"
+amounts = [0.10, 0.15, 0.20, 0.30]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "swift"
+name = "Swift"
+stat = "speed"
+amounts = [0.02, 0.03, 0.04, 0.06]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "violent"
+name = "Violent"
+stat = "extra_turn"
+amounts = [0.02, 0.03, 0.04, 0.05]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "vital"
+name = "Vital"
+stat = "max_hp"
+amounts = [0.03, 0.05, 0.07, 0.10]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "bulwark"
+name = "Bulwark"
+stat = "defense"
+amounts = [0.03, 0.05, 0.07, 0.10]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "thorns"
+name = "Thorns"
+stat = "thorns"
+amounts = [0.03, 0.05, 0.07, 0.10]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "leech"
+name = "Leech"
+stat = "leech"
+amounts = [0.02, 0.03, 0.04, 0.06]
+kinds = ["sword", "bow", "staff", "shield"]
+[[weapon_trait]]
+id = "second_wind"
+name = "Second Wind"
+stat = "regen"
+amounts = [0.01, 0.015, 0.02, 0.03]
+kinds = ["sword", "bow", "staff", "shield"]
 
 # Quality grades a smithed tool can get. `mult` scales the tool's power and every trait amount.
 # `base_odds` are percent weights; `levels.quality_shift_per_level` moves percent points off Crude per smithing level.

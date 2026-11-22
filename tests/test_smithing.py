@@ -108,11 +108,85 @@ async def test_smith_consumes_parts_and_records_smith_id_parts_and_quality():
     assert await smithing.smithing_xp(user) > 0
 
 
-async def test_a_bow_can_be_smithed():
+async def test_a_bow_is_smithed_from_a_core_and_a_binding():
+    user = await player(level=10)
+    core, binding = await give_part(user, "core", 2), await give_part(user, "binding", 3)
+    tool = await smithing.smith_weapon(user, "bow", core.id, binding.id, {}, random.Random(0), registry=REG)
+    assert REG.item(tool.template_id).tool.kind == "bow"
+    assert set(tool.parts) == {"core", "binding"}  # two parts, not three
+    assert smithing.tool_power(tool.parts, "Crude", RULES) == RULES.tier_power(2) + RULES.tier_power(3)
+    assert not [i for i in await user.instances() if i.template_id.startswith("part_")]  # both parts used up
+
+
+async def test_weapons_and_tools_do_not_share_parts():
     user = await player(level=10)
     ids = await three_parts(user)
-    tool = await smith_with(user, ids, kind="bow")
-    assert REG.item(tool.template_id).tool.kind == "bow"
+    with pytest.raises(GameRuleError):  # a weapon cannot be smithed from tool parts (the old three-part call)
+        await smith_with(user, ids, kind="sword")
+    core, binding = await give_part(user, "core"), await give_part(user, "binding")
+    with pytest.raises(GameRuleError):  # and a tool cannot take weapon parts
+        await smithing.smith_weapon(user, "pickaxe", core.id, binding.id, {}, random.Random(0), registry=REG)
+    with pytest.raises(GameRuleError):
+        await smithing.smith(user, "pickaxe", core.id, binding.id, ids["accent"], {}, random.Random(0), registry=REG)
+    # tool traits never fit a weapon, weapon traits never fit a tool
+    assert not {t.id for t in RULES.trait_pool} & {t.id for t in RULES.traits_for("sword")}
+    assert not {t.id for t in RULES.weapon_trait_pool} & {t.id for t in RULES.traits_for("pickaxe")}
+
+
+async def test_weapon_parts_roll_weapon_traits_by_tier():
+    user = await player()
+    weapon_traits = {t.id for t in RULES.weapon_trait_pool}
+    for tier_seed in range(60):
+        part = await smithing.roll_part(user, 7, random.Random(tier_seed), "core", registry=REG)
+        lo, hi = RULES.fresh_weapon_trait_range(part.rolled["tier"])
+        assert part.template_id == "part_core" and lo <= len(part.traits) <= hi
+        assert set(part.traits) <= weapon_traits and len(set(part.traits)) == len(part.traits)
+
+
+async def test_weapon_trait_picked_at_smithing_is_added_to_the_weapon_stats():
+    from cococap.services import equipment
+
+    user = await player(level=10)
+    trait = RULES.weapon_trait_pool[0]
+    core, binding = await give_part(user, "core", 1, [trait.id]), await give_part(user, "binding")
+    tool = await smithing.smith_weapon(user, "sword", core.id, binding.id, {core.id: trait.id}, random.Random(0), registry=REG)
+    assert tool.parts["core"]["trait"] == trait.id
+    stats = equipment.effective_stats(tool, REG).stats
+    grade = [q.name for q in RULES.grades].index(tool.quality)
+    assert stats[trait.stat] == pytest.approx(trait.amounts[grade] * RULES.quality(tool.quality).mult)
+
+
+async def test_salvaging_a_weapon_gives_back_its_two_weapon_parts():
+    user = await player()
+    sword = await user.give_instance(
+        "tool_sword_starter", smith_id=user.id + 1000,
+        parts={"core": {"tier": 4, "trait": None}, "binding": {"tier": 2, "trait": None}}, quality="Crude")
+    parts = await smithing.salvage(user, sword.id, registry=REG)
+    assert [p.template_id for p in parts] == ["part_core", "part_binding"]
+    assert [p.rolled["tier"] for p in parts] == [4, 2]
+
+
+async def test_gathering_drops_weapon_parts_at_the_trickle_rate(monkeypatch):
+    rules = RULES.model_copy(update={"part_drop_chance": 0.5, "weapon_trickle": 0.2})
+    monkeypatch.setattr(smithing, "_rules", lambda registry=None: rules)
+    user = await player()
+    kinds = {"tool": 0, "weapon": 0, "none": 0}
+    for seed in range(400):
+        part = await smithing.maybe_drop_part(user, random.Random(seed), REG)
+        slot = None if part is None else part.template_id.removeprefix("part_")
+        kinds["none" if slot is None else "weapon" if smithing.is_weapon_part(slot) else "tool"] += 1
+    assert kinds["tool"] > kinds["weapon"] > 0  # about 5 tool parts for every weapon part (0.5 vs 0.1)
+
+
+async def test_a_won_fight_can_drop_a_weapon_part(monkeypatch):
+    rules = RULES.model_copy(update={"combat_part_drop_chance": 1.0})
+    monkeypatch.setattr(smithing, "_rules", lambda registry=None: rules)
+    user = await player()
+    part = await smithing.maybe_drop_weapon_part(user, random.Random(1), REG)
+    assert part is not None and smithing.is_weapon_part(part.template_id.removeprefix("part_"))
+    rules0 = RULES.model_copy(update={"combat_part_drop_chance": 0.0})
+    monkeypatch.setattr(smithing, "_rules", lambda registry=None: rules0)
+    assert await smithing.maybe_drop_weapon_part(user, random.Random(1), REG) is None
 
 
 async def test_bonus_trait_only_when_fewer_than_max_traits_are_picked():
@@ -402,7 +476,7 @@ async def test_remove_enchant_is_gated_by_level_and_returns_the_scroll():
 async def test_grant_tool_gives_finished_tool_without_using_parts():
     """Admin helper: a finished tool of one tier with chosen traits; fitting kinds only, distinct, within the cap."""
     user = await player()
-    kind = "staff"
+    kind = "pickaxe"
     fit = traits_fitting(kind)[: RULES.max_traits]
     tool = await smithing.grant_tool(user, kind, 5, fit, quality="Fine")
     assert tool.quality == "Fine"

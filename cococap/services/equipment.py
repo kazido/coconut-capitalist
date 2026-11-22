@@ -57,7 +57,7 @@ def effective_stats(instance: ItemInstance, registry: Registry | None = None) ->
         stats["power"] = float(smithing.tool_power(instance.parts, instance.quality, rules))
         grade = [q.name for q in rules.grades].index(instance.quality)
         mult = rules.quality(instance.quality).mult
-        for slot in smithing.PART_TYPES:  # each picked trait adds its amount for this grade, times the grade's mult
+        for slot in instance.parts:  # each picked trait adds its amount for this grade, times the grade's mult
             trait_id = (instance.parts.get(slot) or {}).get("trait")
             if trait_id:
                 trait = rules.trait(trait_id)

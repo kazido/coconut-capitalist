@@ -2314,6 +2314,28 @@ category = "part"
 price = 0
 sell_price = 0
 
+[part_core]
+name = "Core Part"
+description = "Blade, limbs, crystal or face: the heart of a weapon. Its tier sets its power; picked traits go on the finished weapon."
+wiki = "Dropped by fights (and a little by skill work). Smith a core and a binding into a weapon at the Smithy."
+emoji = "part_core"
+rarity = 2
+skill = "combat"
+category = "part"
+price = 0
+sell_price = 0
+
+[part_binding]
+name = "Binding Part"
+description = "Grip, string, handle or strap: what holds a weapon together. Its tier sets its power; picked traits go on the finished weapon."
+wiki = "Dropped by fights (and a little by skill work). Smith a core and a binding into a weapon at the Smithy."
+emoji = "part_binding"
+rarity = 2
+skill = "combat"
+category = "part"
+price = 0
+sell_price = 0
+
 # Accessories (configs/accessories.toml): unique instances like parts. Shop price: the basic ones mirror shop_price in accessories.toml (a test keeps them equal).
 [acc_mining_gloves]
 name = "Work Gloves"

@@ -239,7 +239,7 @@ class FightScreen(Screen):
         if won:
             paid = paid or combat.Settlement()
             self.result = rewards_result("Victory!", items=paid.items, bits=paid.bits, xp=paid.xp, emoji=emojis.icon("record", "🏆"),
-                                         accent=0x2ECC71, notes=[] if paid.items or paid.bits or paid.xp else ["Nothing dropped this time."], **kw)
+                                         accent=0x2ECC71, notes=[paid.part_line] if paid.part_line else ([] if paid.items or paid.bits or paid.xp else ["Nothing dropped this time."]), **kw)
         else:
             lines = ["The dungeon run is over for you." if self.run else "You wake up back at the camp, a little bruised. Nothing was lost but the time."]
             self.result = Result("Defeated", lines, emoji=emojis.icon("skull", "💀"), accent=0xE74C3C, **kw)

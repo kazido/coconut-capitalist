@@ -112,8 +112,9 @@ class InventoryScreen(Screen):
             return None
         rules = reg.smithing
         slot, tier = inst.template_id.removeprefix("part_"), int(inst.rolled.get("tier", 1))
+        family = "Weapon" if smithing.is_weapon_part(slot) else "Tool"
         lines = [f"### {smithing.part_label(slot, tier, smithing.is_restricted(inst))}",
-                 f"**Rarity**: *{Rarities.from_value(rules.part_rarity(tier)).rarity_name}*  ·  **Type**: *Tool {slot.title()}*"]
+                 f"**Rarity**: *{Rarities.from_value(rules.part_rarity(tier)).rarity_name}*  ·  **Type**: *{family} {slot.title()}*"]
         if smithing.is_restricted(inst):
             lines.append("**Restricted**: a tool may hold only one restricted part; it adds a second enchant slot.")
         if inst.traits:

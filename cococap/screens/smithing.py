@@ -1,4 +1,4 @@
-"""Smithing panes: build a tool from three parts (Smithing tab) and manage your parts and salvage (Parts tab).
+"""Smithing panes: build a tool from three parts (or a weapon from a core and a binding) (Smithing tab) and manage your parts and salvage (Parts tab).
 
 Both are tabs of the Tools page (screens/tools.py), not registered screens. Rules live in services/smithing.py.
 """
@@ -55,17 +55,26 @@ class SmithingPane(Screen):
         super().__init__(nav)
         self.step: int = 0
         self.kind: str | None = None
-        self.chosen: dict[str, int | None] = {slot: None for slot in smithing.PART_TYPES}
+        self.chosen: dict[str, int | None] = {slot: None for slot in smithing.ALL_PART_TYPES}
         self.sub = "browse"  # "browse" parts of the slot, then "trait" to pick one of the picked part's traits
-        self.idx: dict[str, int] = {slot: 0 for slot in smithing.PART_TYPES}
+        self.idx: dict[str, int] = {slot: 0 for slot in smithing.ALL_PART_TYPES}
         self.picks: dict[int, str | None] = {}  # part id -> trait taken from it (None = no trait)
+
+    @property
+    def slots(self) -> tuple[str, ...]:
+        """The part types the picked kind needs (a weapon: core + binding; a tool: base + trim + accent)."""
+        return smithing.slots_for(self.kind) if self.kind else smithing.PART_TYPES
+
+    @property
+    def preview_step(self) -> int:
+        return len(self.slots) + 1
 
     async def build(self) -> Page:
         reg = get_registry()
         rules = reg.smithing
         level = await smithing.smithing_level(self.user)
         mine = await self.user.instances()
-        parts = {slot: [] for slot in smithing.PART_TYPES}
+        parts = {slot: [] for slot in smithing.ALL_PART_TYPES}
         for inst in mine:
             if _slot_of(inst) in parts:
                 parts[_slot_of(inst)].append(inst)
@@ -79,13 +88,13 @@ class SmithingPane(Screen):
             return Page("Smithing", body, accent=0xB8860B)
 
         # Forget picks whose part was used up.
-        for slot in smithing.PART_TYPES:
+        for slot in smithing.ALL_PART_TYPES:
             if self.chosen[slot] not in {i.id for i in parts[slot]}:
                 self.chosen[slot] = None
         self.picks = {pid: self.picks.get(pid) for pid in self.chosen.values() if pid is not None}
-        # A preview needs all three parts; fall back to the first missing slot.
-        if self.step == 4 and not all(self.chosen.values()):
-            self.step = 1 + next(n for n, s in enumerate(smithing.PART_TYPES) if self.chosen[s] is None)
+        # A preview needs every part of the kind; fall back to the first missing slot.
+        if self.step == self.preview_step and not all(self.chosen[s] for s in self.slots):
+            self.step = 1 + next(n for n, s in enumerate(self.slots) if self.chosen[s] is None)
 
         if self.step == 0:
             body.append(text("**Kind**"))
@@ -96,13 +105,13 @@ class SmithingPane(Screen):
             ], self._pick_kind)))
             return Page("Smithing", body, accent=0xB8860B)
 
-        if self.step == 4:
+        if self.step == self.preview_step:
             return self._preview(body, parts, rules)
 
-        slot = smithing.PART_TYPES[self.step - 1]
-        summary = " · ".join(f"{s.title()}: {self._summary_of(s, parts, rules)}" for s in smithing.PART_TYPES)
+        slot = self.slots[self.step - 1]
+        summary = " · ".join(f"{s.title()}: {self._summary_of(s, parts, rules)}" for s in self.slots)
         body.append(text(f"-# {summary}"))
-        body.append(text(f"**Step {self.step}/3 · {slot.title()}**"))
+        body.append(text(f"**Step {self.step}/{len(self.slots)} · {slot.title()}**"))
         mine_slot = parts[slot]
         if not mine_slot:
             body.append(text(f"-# No {slot} parts at your tier."))
@@ -158,10 +167,10 @@ class SmithingPane(Screen):
         return f"T{_tier(inst)}" + (f" {smithing.trait_icons([trait], rules)}" if trait else "")
 
     def _preview(self, body: list, parts: dict, rules) -> Page:
-        picked = {slot: next(i for i in parts[slot] if i.id == self.chosen[slot]) for slot in smithing.PART_TYPES}
+        picked = {slot: next(i for i in parts[slot] if i.id == self.chosen[slot]) for slot in self.slots}
         power = smithing.tool_power({s: {"tier": _tier(i)} for s, i in picked.items()}, rules.grades[0].name, rules)
         body.append(text("**Preview**"))
-        for slot in smithing.PART_TYPES:
+        for slot in self.slots:
             inst = picked[slot]
             trait = self.picks.get(inst.id)
             icon = smithing.trait_icons([trait] if trait else [], rules)
@@ -182,19 +191,19 @@ class SmithingPane(Screen):
         await self.refresh(interaction)
 
     async def _browse_to(self, interaction: discord.Interaction, values: list[str]) -> None:
-        self.idx[smithing.PART_TYPES[self.step - 1]] = int(values[0])
+        self.idx[self.slots[self.step - 1]] = int(values[0])
         await self.refresh(interaction)
 
     def _step_part(self, delta: int):
         async def handler(interaction: discord.Interaction) -> None:
-            slot = smithing.PART_TYPES[self.step - 1]
+            slot = self.slots[self.step - 1]
             count = len([i for i in await self.user.instances() if _slot_of(i) == slot])
             self.idx[slot] = (self.idx[slot] + delta) % max(count, 1)
             await self.refresh(interaction)
         return handler
 
     async def _pick_part(self, interaction: discord.Interaction) -> None:
-        slot = smithing.PART_TYPES[self.step - 1]
+        slot = self.slots[self.step - 1]
         part = [i for i in await self.user.instances() if _slot_of(i) == slot][self.idx[slot]]
         old = self.chosen[slot]
         if old is not None and old != part.id:
@@ -218,19 +227,22 @@ class SmithingPane(Screen):
     async def _pick_kind(self, interaction: discord.Interaction, values: list[str]) -> None:
         self.kind = values[0]
         self.picks = {}
-        self.chosen = {slot: None for slot in smithing.PART_TYPES}
+        self.chosen = {slot: None for slot in smithing.ALL_PART_TYPES}
         self.step, self.sub = 1, "browse"
         await self.refresh(interaction)
 
     async def _smith(self, interaction: discord.Interaction) -> None:
         reg = get_registry()
-        if self.kind is None or not all(self.chosen.values()):
-            await self.refresh(interaction, "Pick a tool kind and three parts first.")
+        if self.kind is None or not all(self.chosen[s] for s in self.slots):
+            await self.refresh(interaction, "Pick a kind and all its parts first.")
             return
-        base, trim, accent = (self.chosen[s] for s in smithing.PART_TYPES)
-        picks = {pid: self.picks.get(pid) for pid in (base, trim, accent)}
-        tool = await smithing.smith(self.user, self.kind, base, trim, accent, picks, random.Random())
-        self.chosen = {slot: None for slot in smithing.PART_TYPES}
+        ids = [self.chosen[s] for s in self.slots]
+        picks = {pid: self.picks.get(pid) for pid in ids}
+        if self.kind in smithing.WEAPON_KINDS:
+            tool = await smithing.smith_weapon(self.user, self.kind, *ids, picks, random.Random())
+        else:
+            tool = await smithing.smith(self.user, self.kind, *ids, picks, random.Random())
+        self.chosen = {slot: None for slot in smithing.ALL_PART_TYPES}
         self.picks = {}
         self.step, self.sub = 0, "browse"
         power = smithing.tool_power(tool.parts, tool.quality, reg.smithing)
@@ -252,13 +264,14 @@ class PartsPane(Screen):
         rules = get_registry().smithing
         mine = await self.user.instances()
         body = [*self.note_block()]
-        for slot in smithing.PART_TYPES:
+        for slot in smithing.ALL_PART_TYPES:
             ps = [i for i in mine if _slot_of(i) == slot]
             lines = [f"{smithing.part_label(slot, _tier(i), smithing.is_restricted(i))} {smithing.trait_names(i.traits, rules)}" for i in ps] or ["none"]
-            body.append(text("\n".join([f"**{slot.title()}** ({len(ps)})", *lines])))
+            kind = "Weapon" if smithing.is_weapon_part(slot) else "Tool"
+            body.append(text("\n".join([f"**{kind} {slot}** ({len(ps)})", *lines])))
 
         tips = [f"{smithing.trait_icons([t.id], rules)} **{t.name}**: {smithing.trait_effect(t.id, rules)}, "
-                f"{smithing.TRAIT_WORDS.get(t.stat, ('', 'a bonus to the tool.'))[1]}" for t in rules.trait_pool]
+                f"{smithing.TRAIT_WORDS.get(t.stat, ('', 'a bonus to the tool.'))[1]}" for t in (*rules.trait_pool, *rules.weapon_trait_pool)]
         body += [sep(), text("\n".join(["**Tips: what the traits do**", *tips, "-# The amount depends on the tool's quality."])), sep(), text("**Salvage**")]
         equipped = {e.id for skill in TOOL_FOR_SKILL if (e := await self.user.equipped_instance(skill))}
         salvageable = [i for i in mine if i.parts and i.smith_id is not None and i.smith_id != self.user.id

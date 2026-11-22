@@ -1894,6 +1894,12 @@ class RemovalRules(_Data):
 
 class SmithingRules(_Data):
     part_types: list[str] = Field(min_length=3, max_length=3)
+    weapon_part_types: list[str] = Field(min_length=2, max_length=2)  # core, binding
+    combat_part_drop_chance: float = Field(0.0, ge=0, le=1)  # a won fight drops a weapon part
+    weapon_trickle: float = Field(0.0, ge=0, le=1)  # gathering drops weapon parts at this share of part_drop_chance
+    weapon_fresh_traits: list[tuple[int, int]] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # [min, max] rolled by tier
+    weapon_kept: list[int] = Field(min_length=PART_TIERS, max_length=PART_TIERS)  # kept per part by tier (phase 2)
+    weapon_trait_pool: list[SmithTrait] = Field(alias="weapon_trait", min_length=1)
     area_cap: int = Field(ge=0)
     max_traits: int = Field(ge=1)
     bonus_trait_chance: float = Field(ge=0, le=1)
@@ -1916,6 +1922,13 @@ class SmithingRules(_Data):
             raise ValueError("legacy_grant needs one row each for plain, fork and fork_up")
         if self.part_types != ["base", "trim", "accent"]:
             raise ValueError("part_types must be exactly base, trim, accent")
+        if self.weapon_part_types != ["core", "binding"]:
+            raise ValueError("weapon_part_types must be exactly core, binding")
+        if any(lo < 0 or hi < lo for lo, hi in self.weapon_fresh_traits):
+            raise ValueError("weapon_fresh_traits must be [min, max] pairs with 0 <= min <= max")
+        weapon_ids = [t.id for t in self.weapon_trait_pool]
+        if len(set(ids_ := [t.id for t in self.trait_pool] + weapon_ids)) != len(ids_):
+            raise ValueError("trait ids must be unique across tool and weapon traits")
         power = self.tiers.get("power", [])
         if len(power) != PART_TIERS or any(b <= a for a, b in zip(power, power[1:], strict=False)):
             raise ValueError(f"tiers.power must be {PART_TIERS} strictly increasing ints")
@@ -1951,11 +1964,15 @@ class SmithingRules(_Data):
         cap = self.max_tier_for_area(area)
         return [w if i + 1 <= cap else 0 for i, w in enumerate(row.weights)]
 
+    def fresh_weapon_trait_range(self, tier: int) -> tuple[int, int]:
+        return self.weapon_fresh_traits[tier - 1]
+
     def trait(self, trait_id: str) -> SmithTrait:
-        return next(t for t in self.trait_pool if t.id == trait_id)
+        return next(t for t in (*self.trait_pool, *self.weapon_trait_pool) if t.id == trait_id)
 
     def traits_for(self, kind: str) -> list[SmithTrait]:
-        return [t for t in self.trait_pool if kind in t.kinds]
+        """Traits a tool or weapon of this kind can take: tool parts carry tool traits, weapon parts weapon traits."""
+        return [t for t in (*self.trait_pool, *self.weapon_trait_pool) if kind in t.kinds]
 
     def quality(self, name: str) -> Quality:
         return next(q for q in self.grades if q.name == name)

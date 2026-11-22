@@ -132,17 +132,17 @@ async def test_part_line_names_tier_type_and_traits(db, monkeypatch):
     user = await User.get(1)
     part = await smithing.maybe_drop_part(user, Random(1), REG)
     line = smithing.part_line(part, REG)
-    assert "T3" in line and "Trim part" in line
+    assert "T3" in line and "Trim Part" in line
     assert smithing.trait_icons([RULES.trait_pool[0].id], RULES) in line
     assert "Smith with it" in line
 
 
-async def test_part_line_has_no_parentheses_without_traits(db, monkeypatch):
+async def test_part_line_has_no_empty_trait_list_without_traits(db, monkeypatch):
     fake_part_drop(monkeypatch, "base", 1, traits=[])
     user = await User.get(1)
     part = await smithing.maybe_drop_part(user, Random(1), REG)
     line = smithing.part_line(part, REG)
-    assert "Base part" in line and "(" not in line
+    assert "Base Part (T1)" in line and "()" not in line
 
 
 async def test_mining_result_screen_shows_the_part(db, monkeypatch):
@@ -154,7 +154,7 @@ async def test_mining_result_screen_shows_the_part(db, monkeypatch):
     mine._show_loot()
     await mine.refresh(inter)
     text = all_text(nav)
-    assert "T3" in text and "Trim part" in text
+    assert "T3" in text and "Trim Part" in text
 
 
 async def test_farm_harvest_screen_shows_the_part(db, monkeypatch):
@@ -169,4 +169,4 @@ async def test_farm_harvest_screen_shows_the_part(db, monkeypatch):
     nav, inter = await hub("farm")
     await click(nav, inter, "Harvest all")
     text = all_text(nav)
-    assert "T2" in text and "Accent part" in text
+    assert "T2" in text and "Accent Part" in text

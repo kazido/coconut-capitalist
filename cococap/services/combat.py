@@ -682,6 +682,7 @@ class Settlement:
     bits: int = 0
     bosses: int = 0
     slain: dict[str, int] = field(default_factory=dict)  # enemy id -> kills, for the Bestiary
+    part_line: str | None = None  # a weapon part this win dropped (smithing.part_line)
 
 
 async def start_fight(user: User, encounter_id: str, registry: Registry | None = None, rng: random.Random | None = None) -> Battle:
@@ -722,6 +723,10 @@ async def settle(user: User, battle: Battle, registry: Registry | None = None, r
             result.bits += drop.bits
             if drop.item_id:
                 result.items[drop.item_id] = result.items.get(drop.item_id, 0) + drop.quantity
+    from cococap.services import smithing  # (imported here: smithing imports the equipment module, which the engine also uses)
+
+    if part := await smithing.maybe_drop_weapon_part(user, rng, reg):
+        result.part_line = smithing.part_line(part, reg)
     class_key = (await current_class(user, reg))[0]
     if result.xp:
         await user.add_xp("combat", result.xp)

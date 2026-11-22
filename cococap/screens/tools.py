@@ -136,7 +136,7 @@ class ToolsPane(Screen):
         body = [text("\n".join(head))]
         if inst.parts:
             lines = ["**Parts**"]
-            for slot in smithing.PART_TYPES:
+            for slot in inst.parts:
                 part = inst.parts.get(slot, {})
                 trait = part.get("trait")
                 lines.append(f"{smithing.part_label(slot, int(part.get('tier', 1)), smithing.is_restricted(part))} "
@@ -168,7 +168,7 @@ class ToolsPane(Screen):
             grade = rules.quality(inst.quality)
             lines.append(f"{inst.quality} quality: x{grade.mult:g} on its power and on every trait's amount")
             idx = [q.name for q in rules.grades].index(inst.quality)
-            for slot in smithing.PART_TYPES:
+            for slot in inst.parts:
                 trait_id = (inst.parts.get(slot) or {}).get("trait")
                 if trait_id:
                     trait = rules.trait(trait_id)

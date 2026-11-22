@@ -1,4 +1,5 @@
 """Smithing: a tool is built from three PARTS (base, trim, accent) and up to three TRAITS picked from those parts.
+A WEAPON (sword, bow, staff, shield) is built from two weapon parts instead: core and binding (plan: weapon-parts.md).
 
 Rules only (no Discord). All randomness comes from the `random.Random` the caller passes in, so tests can seed it.
 Numbers live in configs/smithing.toml; plan: docs/plans/tools-smithing.md.
@@ -13,13 +14,16 @@ from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import PART_TIERS, SmithingRules
 from cococap.services.equipment import skill_for_tool
+from cococap.services.tool_effects import WEAPON_KINDS
 from cococap.user import User
 
 class RestrictedPartError(GameRuleError):
     """A tool would end up with two restricted parts."""
 
 
-PART_TYPES = ("base", "trim", "accent")
+PART_TYPES = ("base", "trim", "accent")  # tool parts
+WEAPON_PART_TYPES = ("core", "binding")  # weapon parts
+ALL_PART_TYPES = (*PART_TYPES, *WEAPON_PART_TYPES)
 KINDS = ("pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield")
 XP_STAT = "smithing_xp"  # per-user counter; no migration needed
 
@@ -29,6 +33,15 @@ def _rules(registry: Registry | None) -> SmithingRules:
     if reg.smithing is None:
         raise RuntimeError("configs/smithing.toml is missing")
     return reg.smithing
+
+
+def slots_for(kind: str) -> tuple[str, ...]:
+    """The part types a tool kind is smithed from: core + binding for weapons, base + trim + accent for tools."""
+    return WEAPON_PART_TYPES if kind in WEAPON_KINDS else PART_TYPES
+
+
+def is_weapon_part(slot: str) -> bool:
+    return slot in WEAPON_PART_TYPES
 
 
 async def smithing_xp(user: User) -> int:
@@ -132,15 +145,22 @@ async def _owned_part(user: User, part_id: int, slot: str) -> ItemInstance:
 async def roll_part(
     user: User, area: int, rng: random.Random, part_type: str | None = None, registry: Registry | None = None
 ) -> ItemInstance:
-    """A new part from a skill action in `area`: random type (unless given), tier from the area's weights,
-    and fresh traits (distinct, from the whole pool) by the tier's rarity. Kind is chosen later, at smithing."""
+    """A new part from a skill action in `area`: random TOOL part type (unless given; a weapon type gives a weapon part),
+    tier from the area's weights, and fresh traits (distinct, from the matching pool) by the tier's rarity.
+    Kind is chosen later, at smithing."""
     rules = _rules(registry)
     part_type = part_type or rng.choice(PART_TYPES)
-    if part_type not in PART_TYPES:
+    if part_type not in ALL_PART_TYPES:
         raise GameRuleError("Unknown part type.")
     tier = rng.choices(range(1, PART_TIERS + 1), weights=rules.weights_for_area(area))[0]
-    pool = [t.id for t in rules.trait_pool]
-    traits = rng.sample(pool, min(rules.fresh_trait_count(tier), len(pool)))
+    if is_weapon_part(part_type):
+        pool = [t.id for t in rules.weapon_trait_pool]
+        lo, hi = rules.fresh_weapon_trait_range(tier)
+        count = rng.randint(lo, hi)
+    else:
+        pool = [t.id for t in rules.trait_pool]
+        count = rules.fresh_trait_count(tier)
+    traits = rng.sample(pool, min(count, len(pool)))
     rolled = {"tier": tier}
     if rng.random() < rules.restricted.chance:
         rolled["restricted"] = 1
@@ -156,26 +176,42 @@ def part_line(part: ItemInstance, registry: Registry | None = None) -> str:
     return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part))}**{named}! Smith with it on Tools → Smithing."
 
 
+async def _area_for_drops(user: User, rules: SmithingRules, registry: Registry | None) -> int:
+    from cococap.services import areas
+
+    area = (await areas.state(user, registry)).current + 1
+    # Areas past the last configured row use the last row's weights.
+    return min(area, max(w.area for w in rules.area_weights))
+
+
 async def maybe_drop_part(user: User, rng: random.Random, registry: Registry | None = None) -> ItemInstance | None:
     """Roll once for a part from a skill action (every skill calls this once per action). Most actions give nothing.
 
-    The part's tier comes from the AREA you are in (map world: you use the spots of the area you are in), so every skill
-    drops the same tiers in one area. Drops never give tier 1: T1 parts are bought from the area shops.
+    One roll: the low end is a tool part (part_drop_chance), the next slice a WEAPON part (the same chance times
+    weapon_trickle), so non-fighters can build a weapon slowly. The part's tier comes from the AREA you are in (map world),
+    so every skill drops the same tiers in one area. Drops never give tier 1: T1 parts are bought from the area shops.
     """
-    from cococap.services import areas
-
     rules = _rules(registry)
-    if rng.random() >= rules.part_drop_chance:
+    roll = rng.random()
+    if roll >= rules.part_drop_chance * (1 + rules.weapon_trickle):
         return None
-    area = (await areas.state(user, registry)).current + 1
-    # Areas past the last configured row use the last row's weights.
-    area = min(area, max(w.area for w in rules.area_weights))
-    return await roll_part(user, area, rng, registry=registry)
+    area = await _area_for_drops(user, rules, registry)
+    part_type = rng.choice(PART_TYPES) if roll < rules.part_drop_chance else rng.choice(WEAPON_PART_TYPES)
+    return await roll_part(user, area, rng, part_type, registry)
+
+
+async def maybe_drop_weapon_part(user: User, rng: random.Random, registry: Registry | None = None) -> ItemInstance | None:
+    """A won fight may drop a weapon part (combat is the main source), tier from the area you are in."""
+    rules = _rules(registry)
+    if rng.random() >= rules.combat_part_drop_chance:
+        return None
+    area = await _area_for_drops(user, rules, registry)
+    return await roll_part(user, area, rng, rng.choice(WEAPON_PART_TYPES), registry)
 
 
 def tool_power(parts: dict, quality: str, rules: SmithingRules) -> float:
-    """Sum of the three parts' tier power, times the quality grade's multiplier."""
-    return sum(rules.tier_power(parts[slot]["tier"]) for slot in PART_TYPES) * rules.quality(quality).mult
+    """Sum of the parts' tier power (three for a tool, two for a weapon), times the quality grade's multiplier."""
+    return sum(rules.tier_power(p["tier"]) for p in parts.values()) * rules.quality(quality).mult
 
 
 def _roll_quality(rules: SmithingRules, level: int, rng: random.Random) -> str:
@@ -202,20 +238,48 @@ async def smith(
     rng: random.Random,
     registry: Registry | None = None,
 ) -> ItemInstance:
-    """Build a tool of `kind` from three owned parts. `picks` maps a part id to the trait taken from it
+    """Build a TOOL of `kind` from three owned parts. `picks` maps a part id to the trait taken from it
     (at most one per part, at most max_traits in total). The three parts are used up."""
+    if kind in WEAPON_KINDS:
+        raise GameRuleError("Weapons are smithed from a core part and a binding part.")
+    return await _build(user, kind, {"base": base_id, "trim": trim_id, "accent": accent_id}, picks, rng, registry)
+
+
+async def smith_weapon(
+    user: User,
+    kind: str,
+    core_id: int,
+    binding_id: int,
+    picks: dict[int, str | list[str] | None],
+    rng: random.Random,
+    registry: Registry | None = None,
+) -> ItemInstance:
+    """Build a WEAPON (sword, bow, staff, shield) from a core part and a binding part. Phase 1: one trait per part."""
+    if kind not in WEAPON_KINDS:
+        raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
+    return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry)
+
+
+async def _build(
+    user: User,
+    kind: str,
+    ids: dict[str, int],
+    picks: dict[int, str | list[str] | None],
+    rng: random.Random,
+    registry: Registry | None,
+) -> ItemInstance:
     rules = _rules(registry)
     reg = registry or get_registry()
     if kind not in KINDS:
         raise GameRuleError("A tool can be a pickaxe, rod, axe, can, sword, bow, staff or shield.")
-    ids = {"base": base_id, "trim": trim_id, "accent": accent_id}
+    slots = tuple(ids)
     parts = {slot: await _owned_part(user, pid, slot) for slot, pid in ids.items()}
     level = await smithing_level(user)
 
     if sum(1 for p in parts.values() if is_restricted(p)) > 1:
         raise RestrictedPartError("A tool can hold only one restricted part.")
 
-    slot_trait: dict[str, str | None] = {slot: None for slot in PART_TYPES}
+    slot_trait: dict[str, str | None] = {slot: None for slot in slots}
     slot_of = {pid: slot for slot, pid in ids.items()}
     for pid, value in picks.items():
         if pid not in slot_of:
@@ -234,15 +298,16 @@ async def smith(
     if sum(1 for t in slot_trait.values() if t) > rules.max_traits:
         raise GameRuleError("A tool holds at most three traits.")
 
-    # A bonus trait sometimes lands on a free slot when fewer than max_traits were picked.
+    # A bonus trait sometimes lands on a free slot when fewer than max_traits were picked (tools only: a weapon's
+    # traits are all its own parts' picks).
     picked = {t for t in slot_trait.values() if t}
-    if len(picked) < rules.max_traits and rng.random() < rules.bonus_trait_chance:
-        open_slots = [s for s in PART_TYPES if slot_trait[s] is None]
+    if kind not in WEAPON_KINDS and len(picked) < rules.max_traits and rng.random() < rules.bonus_trait_chance:
+        open_slots = [s for s in slots if slot_trait[s] is None]
         candidates = [t.id for t in rules.traits_for(kind) if t.id not in picked]
         if open_slots and candidates:
             slot_trait[rng.choice(open_slots)] = rng.choice(candidates)
 
-    tool_parts = {slot: {"tier": _part_tier(parts[slot]), "trait": slot_trait[slot], **_flag(parts[slot])} for slot in PART_TYPES}
+    tool_parts = {slot: {"tier": _part_tier(parts[slot]), "trait": slot_trait[slot], **_flag(parts[slot])} for slot in slots}
     quality = _roll_quality(rules, level, rng)
     cosmetic = {"rolled": True} if rng.random() < rules.cosmetic_chance else {}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
@@ -270,16 +335,17 @@ async def grant_tool(
     traits = list(traits or [])
     if len(set(traits)) != len(traits):
         raise GameRuleError("Each trait can be picked once.")
-    if len(traits) > rules.max_traits:
-        raise GameRuleError(f"A tool holds at most {rules.max_traits} traits.")
+    slots = slots_for(kind)
+    if len(traits) > min(rules.max_traits, len(slots)):
+        raise GameRuleError(f"A {kind} holds at most {min(rules.max_traits, len(slots))} traits.")
     for t in traits:
-        if t not in {x.id for x in rules.trait_pool}:
+        if t not in {x.id for x in (*rules.trait_pool, *rules.weapon_trait_pool)}:
             raise GameRuleError(f"Unknown trait '{t}'.")
         if not _fits(rules, t, kind):
             raise GameRuleError(f"'{t}' does not fit a {kind}.")
     if quality not in {q.name for q in rules.grades}:
         raise GameRuleError("Unknown quality grade.")
-    parts = {slot: {"tier": tier, "trait": traits[i] if i < len(traits) else None} for i, slot in enumerate(PART_TYPES)}
+    parts = {slot: {"tier": tier, "trait": traits[i] if i < len(traits) else None} for i, slot in enumerate(slots)}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
     return await user.give_instance(template, smith_id=user.id, parts=parts, quality=quality, cosmetic={})
 
@@ -302,7 +368,7 @@ async def _smithed_tool(user: User, tool_id: int, registry: Registry | None) -> 
 
 
 async def salvage(user: User, tool_id: int, registry: Registry | None = None) -> list[ItemInstance]:
-    """Break a tool you did NOT smith down into its three parts. Each part keeps its tier and only the trait
+    """Break a tool you did NOT smith down into its parts (three, or two for a weapon). Each part keeps its tier and only the trait
     the smith picked from it. The tool is deleted."""
     rules = _rules(registry)
     tool, _kind = await _smithed_tool(user, tool_id, registry)
@@ -311,7 +377,7 @@ async def salvage(user: User, tool_id: int, registry: Registry | None = None) ->
     if tool.smith_id == user.id:
         raise GameRuleError("You can't salvage a tool you smithed yourself.")
     given: list[ItemInstance] = []
-    for slot in PART_TYPES:
+    for slot in tool.parts:
         info = tool.parts[slot]
         trait = info.get("trait")
         given.append(
@@ -338,16 +404,18 @@ async def swap_part(
     """Swap one part of a smithed tool for one of yours. The old part comes back as a part (with its picked
     trait only). Quality is kept. Needs the smithing level from levels.swap_unlock_level."""
     rules = _rules(registry)
-    if slot not in PART_TYPES:
+    if slot not in ALL_PART_TYPES:
         raise GameRuleError("Unknown part slot.")
     level = await smithing_level(user)
     if level < rules.levels.swap_unlock_level:
         raise GameRuleError(f"Swapping parts unlocks at smithing level {rules.levels.swap_unlock_level}.")
     tool, kind = await _smithed_tool(user, tool_id, registry)
+    if slot not in tool.parts:
+        raise GameRuleError(f"A {kind} has no {slot} part.")
     new_part = await _owned_part(user, part_id, slot)
 
-    parts = {s: dict(tool.parts[s]) for s in PART_TYPES}
-    others = sum(1 for s in PART_TYPES if s != slot and parts[s].get("trait"))
+    parts = {s: dict(p) for s, p in tool.parts.items()}
+    others = sum(1 for s in parts if s != slot and parts[s].get("trait"))
     if trait_id is not None:
         if trait_id not in new_part.traits:
             raise GameRuleError("That trait is not on that part.")

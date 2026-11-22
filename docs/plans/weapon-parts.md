@@ -1,4 +1,17 @@
-Status: DESIGN IN PROGRESS (owner interview 2026-11-22). Weapon trait list and part rules decided; tool trait list, amounts and build not started.
+Status: PHASE 1 BUILT (2026-11-22). Phase 2 + art + tool traits still to do.
+
+## Phase 1 (built)
+Weapon parts exist and weapons are smithed only from them: items `part_core` / `part_binding`, `smithing.smith_weapon` (two parts; `smith` refuses weapon kinds),
+tool traits no longer list weapon kinds, 9 `[[weapon_trait]]` rows in `configs/smithing.toml` (amounts TODO(balance)), `roll_part` rolls weapon traits by
+`weapon_fresh_traits` (min-max per tier). Drops: `maybe_drop_weapon_part` after a won fight (`combat_part_drop_chance`, also dungeon fights) and a gathering trickle
+(`weapon_trickle` x `part_drop_chance`). Smithing tab asks for core + binding for weapon kinds, Parts tab / inventory / tool detail show both families.
+Salvage and swap work on whatever parts the tool holds.
+## Phase 2 (not built)
+- Engine hooks for the 9 weapon traits in `combat.build_player` (today a weapon trait only adds its stat to `effective_stats`; nothing reads it) and the Violent 30% cap.
+- Keep several traits per part by tier (`weapon_kept` exists in config but is unused; parts still store ONE `trait`; phase 1 weapons hold at most 2 traits).
+- Tool parts following the same rolled/kept tier table; the 11 tool traits (3 generic + 2 per kind).
+- Art: 16 icons `part_core_t1..t8`, `part_binding_t1..t8` (make-emoji, owner approves). Until then they fall back to the 🧩 emoji.
+- Weapon part shops (area shops sell tool parts only), the `/admin_give_item` weapon parts work already.
 
 # Separate weapon parts and tool parts
 

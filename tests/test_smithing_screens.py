@@ -46,6 +46,27 @@ async def test_smithing_tab_builds_a_tool_from_three_parts(db):
     assert nav.screen.step == 0
 
 
+async def test_smithing_tab_builds_a_weapon_from_two_parts(db):
+    user_1 = await User.get(1)
+    trait = RULES.weapon_trait_pool[0].id
+    await _give_part(user_1, "core", 1, [trait])
+    await _give_part(user_1, "binding", 1)
+    await _give_part(user_1, "base", 1)  # a tool part must not be asked for
+
+    nav, inter = await hub("smithing", tab="smithing")
+    await choose(nav, inter, select_named(nav, "Pick a tool kind"), "sword")
+    assert "Step 1/2" in all_text(nav) and "Core" in all_text(nav)
+    await click(nav, inter, "Pick")
+    await choose(nav, inter, select_named(nav, "Core trait"), trait)
+    await click(nav, inter, "Pick")
+    assert "Preview" in all_text(nav)
+    await click(nav, inter, "Smith")
+
+    weapons = [i for i in await user_1.instances() if i.smith_id == user_1.id]
+    assert len(weapons) == 1 and set(weapons[0].parts) == {"core", "binding"} and weapons[0].parts["core"]["trait"] == trait
+    assert [i.template_id for i in await user_1.instances() if i.template_id.startswith("part_")] == ["part_base"]
+
+
 async def test_no_smithing_step_shows_more_than_two_dropdowns(db):
     user_1 = await User.get(1)
     kind = RULES.traits_for("pickaxe")[0].id
