@@ -1980,7 +1980,7 @@ async def test_the_map_shows_only_the_skills_this_area_has(db):
         nav, _ = await hub("map")
         text = all_text(nav)
         for skill in ("mining", "fishing", "foraging", "farming", "combat"):
-            assert (f"### " in text and skill.title() in text) == (skill in area.skills), (area.id, skill)
+            assert ("### " in text and skill.title() in text) == (skill in area.skills), (area.id, skill)
         assert "Smithing" not in text  # the forge lives on the Inventory page
 
 
