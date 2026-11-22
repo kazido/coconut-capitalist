@@ -40,6 +40,7 @@ class FightScreen(Screen):
         self.picking: str | None = None  # a skill waiting for the player to choose its target
         self.plan: tuple[str, str | None] | None = None  # (skill, target) chosen and waiting for Ready (solo fights)
         self.animating = False  # a round is being played out: no buttons until it ends
+        self.bars: dict | None = None  # unit id -> snapshot the bars show while animating (lags the log by one beat)
         self.shown: list[tuple[str, list[str]]] = []  # the round being played out (empty = show the log tail)
         self.run: dungeon.Run | None = None  # set when this fight is part of a dungeon run (a tile fight or the shared boss fight)
 
@@ -85,12 +86,12 @@ class FightScreen(Screen):
         reveal = me.has("reveal")
         body = [*self.note_block()]
         # while a round plays out, draw hp/alive as of the step on screen, not the end state
-        snaps = battle.snaps[len(self.shown) - 1] if self.animating and 0 < len(self.shown) <= len(battle.snaps) else {}
+        snaps = (self.bars or {}) if self.animating else {}
         snap = lambda u: snaps.get(u.id)  # noqa: E731
         for foe in foes:
             foe_alive = snap(foe)[3] if snap(foe) else foe.alive
             line = f"### {foe.emoji} {foe.name}" if foe_alive else f"### {emojis.icon('skull', '💀')} ~~{foe.name}~~"
-            if foe.alive:
+            if foe_alive:
                 line += f"\n{hp_line(foe, snap(foe))}"
                 if effect_line(foe):
                     line += f"\n{effect_line(foe)}"
@@ -188,19 +189,24 @@ class FightScreen(Screen):
         if self._boss:
             dungeon.boss_play(self.run, self.user, skill_id, target_id)
         else:
+            before = {u.id: (u.hp, u.shield, u.resource, u.alive) for u in self.battle.units}
             self.battle.play(skill_id, target_id, self.me_id)
-            steps = self.battle.steps
-            if len(steps) > 1:  # your move first, then pause, then the enemy's reply (the bars already show the end state)
+            steps, snaps = self.battle.steps, self.battle.snaps
+            if len(steps) > 1:  # each step: its text, a beat, then its bars move, a beat (text -> bars -> text -> bars)
                 self.shown, self.animating = steps[:1], True
+                self.bars = before
                 await self.refresh(interaction)
                 try:
-                    for i in range(1, len(steps)):
+                    for i in range(len(steps)):
+                        if i:
+                            self.shown = steps[: i + 1]
+                            await self.nav.update(interaction)
                         await asyncio.sleep(PAUSE)
-                        self.shown = steps[: i + 1]
+                        self.bars = snaps[i]
                         await self.nav.update(interaction)
-                    await asyncio.sleep(PAUSE)
+                        await asyncio.sleep(PAUSE)
                 finally:
-                    self.animating = False
+                    self.animating, self.bars = False, None
                 if self.battle.outcome:
                     await self._settle()
                 await self.nav.update(interaction)
