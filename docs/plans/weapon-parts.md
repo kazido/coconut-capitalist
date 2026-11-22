@@ -1,32 +1,32 @@
-Status: PHASES 1, 2a, 2b BUILT (2026-11-22). Art, weapon part shops and balance still to do.
+Status: BUILT on master (phases 1, 2a, 2b; 2026-11-22), not pushed. Next: 16 part icons (owner approves), weapon part shops, balance pass. Not pushed.
 
-## Phase 1 (built)
-Weapon parts exist and weapons are smithed only from them: items `part_core` / `part_binding`, `smithing.smith_weapon` (two parts; `smith` refuses weapon kinds),
-tool traits no longer list weapon kinds, 9 `[[weapon_trait]]` rows in `configs/smithing.toml` (amounts TODO(balance)), `roll_part` rolls weapon traits by
-`weapon_fresh_traits` (min-max per tier). Drops: `maybe_drop_weapon_part` after a won fight (`combat_part_drop_chance`, also dungeon fights) and a gathering trickle
-(`weapon_trickle` x `part_drop_chance`). Smithing tab asks for core + binding for weapon kinds, Parts tab / inventory / tool detail show both families.
-Salvage and swap work on whatever parts the tool holds.
-## Phase 2a (built)
-- Combat hooks for the 9 weapon traits in `combat.build_player` / `Battle` (crit chance and damage, speed, Violent bonus move that cannot chain and is capped by
-  `violent_cap` = 30%, max hp, defense, Thorns, Leech, Second Wind). Trait stats are `*_pct` where they would clash with power-derived stats.
-- A weapon part gives up to `weapon_kept[tier]` traits (parts store `traits` when more than one; `smithing.part_traits` reads either shape); the Smithing tab uses a
-  multi-select for those parts. Stacking the same trait on both parts adds up. Combat part drop is 2% per won fight (owner trying it).
-## Phase 2b (built)
-- Tool parts and weapon parts share ONE tier table (`part_rolled` traits rolled, `part_kept` traits given to the finished tool). Tools have NO total trait cap (owner: no cap).
-  The old `fresh_traits` list now only feeds shop and legacy-reset parts.
-- The 11 tool traits: 3 generic (Power Core, Scholar's Edge, Bountiful) + 2 per kind (Vein Sense, Steady Hold / Sharp Cut, Seasoned / Lure, Forgiving Line / Fertile Blade, Gleaner).
-  Lucky Charm and Appraiser's Eye are gone from tool traits (the stats still exist for pets, enchants and accessories). Amounts TODO(balance).
-## Still to do
-- Art: 16 icons `part_core_t1..t8`, `part_binding_t1..t8` (make-emoji, owner approves). Until then they fall back to the 🧩 emoji.
-- Weapon part shops (area shops sell tool parts only). Balance pass on all trait amounts and the drop rates (`scripts/balance.py` row).
-- Accessories redesign (`docs/plans/accessories.md`) is separate; accessory traits still share some names (Vein Sense, Steady Hold, ...) with the tool traits.
+## Built so far
+- Commits on `master` (checkout `/Users/ellalbrys/Coding/coconut-capitalist`): `4ec974c` phase 1 (core + binding parts, weapons smithed only from them, drops),
+  `4a3a107` phase 2a (weapon traits in combat, several traits per part), `3077cac` phase 2b (shared tier table, 11 tool traits, no tool trait cap).
+- Owner decisions made while building: combat part drop is 2% per won fight (5% felt too common, he will test it); tools have NO total trait cap;
+  test account is `dawgy` (id 730955069201317999), maxed in the live DB (backup `data/backups/cococap-before-dawgy-max-2026-11-22.db`).
+- Config (`configs/smithing.toml`): `weapon_part_types`, `combat_part_drop_chance`, `weapon_trickle`, `part_rolled` / `part_kept` (one tier table for tool and weapon parts),
+  `violent_cap`, `[[trait]]` (11 tool traits), `[[weapon_trait]]` (9). `fresh_traits` now only feeds shop and legacy-reset parts. Items `part_core`, `part_binding` in `configs/items.toml`.
+- Code (`cococap/services/smithing.py`): `smith` (tools only), `smith_weapon`, `_build`, `slots_for`, `kept_for`, `part_traits`, `_part_info`, `roll_part`, `maybe_drop_part`
+  (tool slice + weapon trickle), `maybe_drop_weapon_part` (called from `combat.settle`), `salvage`, `swap_part`, `grant_tool`. A part stores `trait` (first) and `traits` (only when several).
+- Combat (`cococap/services/combat.py`): `Unit` fields `crit_bonus, crit_dmg_bonus, extra_turn, thorns, leech, regen, used_skill, bonus_turn`; hooks in `_hit`, `_start_turn`, `_end_turn`, `build_player`.
+  Weapon trait stats `speed_pct`, `max_hp_pct`, `defense_pct` are named so they do not clash with power-derived stats.
+- Screens: `screens/smithing.py` (`SmithingPane.slots`, multi-select for parts keeping several traits, `PartsPane`), `screens/tools.py`, `screens/inventory.py`, `screens/fight.py` (part line on Victory).
+- Tests: `tests/test_smithing.py`, `test_smithing_screens.py`, `test_part_drops.py`, `test_weapon_traits.py` (Violent no-chain and Thorns mutation-checked), `test_generic_part_traits.py`.
+
+## Open notes
+- TODO(balance): every trait amount, `combat_part_drop_chance`, `weapon_trickle`, weapon power (2 parts vs 3), `part_rolled` / `part_kept`. No sim row in `scripts/balance.py` yet.
+- ART: `part_core_t1..t8` and `part_binding_t1..t8` do not exist (🧩 fallback); make with `make-emoji`, owner approves.
+- Area shops and part shops (`services/market.py`) sell tool parts only.
+- Accessory traits share names (Vein Sense, Steady Hold, ...) with the tool traits; the accessories redesign (`docs/plans/accessories.md`) is separate.
+- Full suite on 2026-11-22: 34 failures, none from this work (16 fail at a clean HEAD: extract, glyph, flair, popup, reward screen; 18 came from another session's uncommitted level-rewards work).
 
 ## Decided
 - **Weapon parts are 2: Core + Binding** (core = blade / limbs / crystal / face; binding = grip / string / handle / strap). Tools keep Base / Trim / Accent. Weapons are smithed from weapon parts only, tools from tool parts only.
   Needs T1-T8 art for both weapon parts (16 icons, via `make-emoji`, owner approves). Same power-per-tier table as tools for now (TODO(balance): 2 parts vs 3).
 - **Drops**: combat is the main source of weapon parts (by zone/area tier); gathering actions also have a small trickle (about a tenth of the tool-part rate) so non-fighters can build a weapon.
 - **Stacking is allowed**: the same trait can sit on both parts and add up. Builds are meant to differ: stack one trait, or spread. Hard caps on the dangerous stats (Violent: 30% total).
-- **Traits rolled and kept per part, by tier** (applies to weapon parts; whether tool parts follow it is still to decide):
+- **Traits rolled and kept per part, by tier** (applies to weapon AND tool parts: decided 2026-11-22):
 
 | Part tier | Rolled | Kept per part | Weapon total |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Salvage and swap work on whatever parts the tool holds.
 | T7 | 3-4 | 3 | 6 |
 | T8 | 4 | all 4 | 8 |
 
-- **Weapon traits (9)**. Combat engine hooks needed for each (today a weapon only contributes its power in `combat.build_player`):
+- **Weapon traits (9)**. Combat engine hooks (built in phase 2a):
   - Offense: **Keen Edge** (+crit chance), **Brutal** (+crit damage), **Swift** (+speed), **Violent** (after you use a skill, % chance to act again at once; no chain on the bonus move; total capped at 30%).
   - Defense: **Vital** (+max hp), **Bulwark** (+defense), **Thorns** (reflect a % of damage back; reuses the `reflect` effect).
   - Sustain: **Leech** (heal a % of damage dealt), **Second Wind** (regen a % of max hp per turn).
