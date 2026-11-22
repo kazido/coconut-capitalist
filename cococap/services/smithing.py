@@ -1,5 +1,5 @@
 """Smithing: a tool is built from three PARTS (base, trim, accent) and up to three TRAITS picked from those parts.
-A WEAPON (sword, bow, staff, shield) is built from two weapon parts instead: core and binding (plan: weapon-parts.md).
+A WEAPON (one of the 12 types: sword, battleaxe, bow, staff, ...) is built from two weapon parts instead: core and binding (plan: weapon-parts.md).
 
 Rules only (no Discord). All randomness comes from the `random.Random` the caller passes in, so tests can seed it.
 Numbers live in configs/smithing.toml; plan: docs/plans/tools-smithing.md.
@@ -24,7 +24,8 @@ class RestrictedPartError(GameRuleError):
 PART_TYPES = ("base", "trim", "accent")  # tool parts
 WEAPON_PART_TYPES = ("core", "binding")  # weapon parts
 ALL_PART_TYPES = (*PART_TYPES, *WEAPON_PART_TYPES)
-KINDS = ("pickaxe", "rod", "axe", "can", "sword", "bow", "staff", "shield")
+TOOL_KINDS = ("pickaxe", "rod", "axe", "can")
+KINDS = (*TOOL_KINDS, *WEAPON_KINDS)
 XP_STAT = "smithing_xp"  # per-user counter; no migration needed
 
 
@@ -172,6 +173,13 @@ def _part_tier(part: ItemInstance) -> int:
     return int(part.rolled.get("tier", 1))
 
 
+def weapon_tier(weapon: ItemInstance | None) -> int:
+    """A weapon's tier = its LOWEST part tier (a core and a binding of different tiers are held back by the weaker one).
+    A weapon without parts (a starter template) is tier 1. Skill slots 5-8 of its type unlock at weapon tier 3, 5, 7, 8."""
+    parts = (weapon.parts or {}) if weapon is not None else {}
+    return min((int(p.get("tier", 1)) for p in parts.values()), default=1)
+
+
 async def _owned_part(user: User, part_id: int, slot: str) -> ItemInstance:
     part = await user.instance(part_id)
     if part is None or part.owner_id != user.id or part.template_id != f"part_{slot}":
@@ -290,7 +298,7 @@ async def smith_weapon(
     rng: random.Random,
     registry: Registry | None = None,
 ) -> ItemInstance:
-    """Build a WEAPON (sword, bow, staff, shield) from a core part and a binding part. Phase 1: one trait per part."""
+    """Build a WEAPON (any of the 12 weapon types) from a core part and a binding part. Phase 1: one trait per part."""
     if kind not in WEAPON_KINDS:
         raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
     return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry)
@@ -307,7 +315,7 @@ async def _build(
     rules = _rules(registry)
     reg = registry or get_registry()
     if kind not in KINDS:
-        raise GameRuleError("A tool can be a pickaxe, rod, axe, can, sword, bow, staff or shield.")
+        raise GameRuleError(f"A tool can be a {', '.join(KINDS[:-1])} or {KINDS[-1]}.")
     slots = tuple(ids)
     parts = {slot: await _owned_part(user, pid, slot) for slot, pid in ids.items()}
     level = await smithing_level(user)
@@ -365,7 +373,7 @@ async def grant_tool(
     rules = _rules(registry)
     reg = registry or get_registry()
     if kind not in KINDS:
-        raise GameRuleError("A tool can be a pickaxe, rod, axe, can, sword, bow, staff or shield.")
+        raise GameRuleError(f"A tool can be a {', '.join(KINDS[:-1])} or {KINDS[-1]}.")
     if not 1 <= tier <= PART_TIERS:
         raise GameRuleError(f"Tier must be 1 to {PART_TIERS}.")
     traits = list(traits or [])

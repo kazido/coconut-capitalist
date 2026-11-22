@@ -1,4 +1,4 @@
-Status: DESIGN IN PROGRESS (owner interview 2026-11-22). Types, skill model and element carriers decided; element effects, skill pools and chase weapons open. Not built.
+Status: PHASE 1 BUILT on the `worktree-agent-a4710b0a86dab8603` branch (12 types, pools, smithing menu), not merged. Open: art, balance, elements, chase weapons.
 
 # Weapon types, crafting menu, elements, chase weapons
 
@@ -17,5 +17,19 @@ Builds on `weapon-parts.md` (Core + Binding parts, 9 weapon traits) and `accesso
 - **Skill design**: the OWNER designs most class skills themselves (`weapon-skills.md` explains the CSV worksheets `weapon-skills.csv`, `weapon-types.csv`, `chase-weapons.csv`); Claude builds what they write.
 - Tools stay as is (no special tool drops); the old pixel art question is the owner's later call.
 
+## Built (phase 1)
+- **Kind ids**: melee `sword`, `battleaxe` (the foraging tool kind `axe` stays), `daggers`; archer `bow`, `crossbow`, `sling`; wizard `staff`, `wand`, `orb`; tank `shield`, `mace`, `gauntlets`.
+  `WEAPON_KINDS_BY_CLASS` / `WEAPON_KINDS` / `WEAPON_TEMPLATES` in `cococap/constants.py` (templates `tool_<kind>_starter`); `[classes.*].weapons` in `configs/combat.toml`;
+  profiles in `configs/tools.toml` (new ones are copies of the class's old weapon, TODO(balance)); every weapon trait fits every kind.
+- **Pools**: `[weapons.<kind>]` in `configs/combat.toml`, 8 skills each from `weapon-skills.csv` (`kit` entries have `level` = class level and `tier` = weapon tier).
+  Slots 1-4 are tier 1 / class level 0, slots 5-8 open at tier 3, 5, 7, 8 and class level 6, 10, 15, 20. The loadout is saved per weapon kind (older saves under the class id still read).
+- **Weapon tier** = the LOWEST of its part tiers (`smithing.weapon_tier`); a weapon without parts (starter template) is tier 1. Class xp stays per class: switching sword -> daggers keeps your Melee level.
+- **New engine hooks** (skill fields / effect kinds, all tested in `tests/test_weapon_types.py`): `execute_below`/`execute_mult`, `kill_below` (bosses are immune), `always_crit`,
+  `pierce`, `lifesteal`, `ramp`/`ramp_cap` (Ratchet), `combo_gain`/`combo_bonus` (gauntlets), target `all_allies`, effects `cleanse`, `restore`, `soulbind`. Multi-hit uses the old `hits`.
+- **Screens**: Smithing step 0 is one dropdown (4 tools + 4 classes); a class opens a second dropdown of its weapon types with their identity text. The Class page lists the equipped
+  type's pool with locks by class level AND weapon tier, and switches between every owned weapon type.
+- Cleave now recharges in 2 (the worksheet), and the old wizard fire/frost/storm skills are no longer in any pool (elements are a later phase).
+
 ## Open (interview next, one theme at a time)
+Art: `ui_weapon_<kind>` icons for the 8 new kinds (they borrow their class icon), weapon-part art per type, the tool-name format. Balance of every new number.
 Tempest and the special pairs under no-imbue (see `weapon-elements.md`); skill-kind emojis on the Class page; the skill pool per type (owner's CSVs, see `weapon-skills.md`); chase weapon list and areas; weapon-type art; migration of today's sword/bow/staff/shield.

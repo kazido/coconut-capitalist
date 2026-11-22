@@ -3,7 +3,7 @@
 # Everything here is balance data. TODO(balance) marks first guesses. Plan: docs/plans/tools-smithing.md.
 
 part_types = ["base", "trim", "accent"]   # a tool needs exactly one part of each type
-# WEAPONS (sword, bow, staff, shield) are smithed from their own two parts, never from tool parts (plan: weapon-parts.md).
+# WEAPONS (the 12 weapon types: sword, battleaxe, daggers, bow, ...) are smithed from their own two parts, never from tool parts (plan: weapon-parts.md).
 weapon_part_types = ["core", "binding"]   # core = blade/limbs/crystal/face, binding = grip/string/handle/strap
 
 # A player in area A can roll parts of tier up to A + area_cap. Weights above that cap are ignored.
@@ -148,55 +148,55 @@ id = "keen_edge"
 name = "Keen Edge"
 stat = "crit_chance"
 amounts = [0.02, 0.03, 0.04, 0.06]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "brutal"
 name = "Brutal"
 stat = "crit_damage"
 amounts = [0.10, 0.15, 0.20, 0.30]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "swift"
 name = "Swift"
 stat = "speed_pct"
 amounts = [0.02, 0.03, 0.04, 0.06]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "violent"
 name = "Violent"
 stat = "extra_turn"
 amounts = [0.02, 0.03, 0.04, 0.05]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "vital"
 name = "Vital"
 stat = "max_hp_pct"
 amounts = [0.03, 0.05, 0.07, 0.10]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "bulwark"
 name = "Bulwark"
 stat = "defense_pct"
 amounts = [0.03, 0.05, 0.07, 0.10]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "thorns"
 name = "Thorns"
 stat = "thorns"
 amounts = [0.03, 0.05, 0.07, 0.10]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "leech"
 name = "Leech"
 stat = "leech"
 amounts = [0.02, 0.03, 0.04, 0.06]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 [[weapon_trait]]
 id = "second_wind"
 name = "Second Wind"
 stat = "regen"
 amounts = [0.01, 0.015, 0.02, 0.03]
-kinds = ["sword", "bow", "staff", "shield"]
+kinds = ["sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb", "shield", "mace", "gauntlets"]
 
 # Quality grades a smithed tool can get. `mult` scales the tool's power and every trait amount.
 # `base_odds` are percent weights; `levels.quality_shift_per_level` moves percent points off Crude per smithing level.

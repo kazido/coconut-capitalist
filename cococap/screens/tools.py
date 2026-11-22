@@ -3,7 +3,7 @@ from datetime import timezone
 import discord
 
 from cococap import art_runtime, emojis
-from cococap.constants import STARTER_TOOLS
+from cococap.constants import STARTER_TOOLS, WEAPON_KINDS
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.models import ACCESSORY_SKILLS
@@ -47,7 +47,7 @@ def tool_emoji(inst, item) -> str:
     return emojis.get(f"tool_{item.tool.kind}", fallback) if inst.parts else fallback
 
 
-KIND_LABEL = {"pickaxe": "Mining", "axe": "Foraging", "sword": "Combat", "bow": "Combat", "staff": "Combat", "shield": "Combat", "rod": "Fishing", "can": "Farming"}
+KIND_LABEL = {"pickaxe": "Mining", "axe": "Foraging", "rod": "Fishing", "can": "Farming", **dict.fromkeys(WEAPON_KINDS, "Combat")}
 
 
 def _describe(inst, rules) -> str:

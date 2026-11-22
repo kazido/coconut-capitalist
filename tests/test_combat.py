@@ -103,15 +103,16 @@ def test_cleave_hits_every_enemy():
 
 def test_a_skill_on_cooldown_cannot_be_used_until_enough_of_your_turns_passed():
     b = fight(hero(speed=300), foe(max_hp=10000, speed=1))
-    b.play("cleave")  # cooldown 3
-    for _ in range(2):
+    cooldown = RULES.skills["cleave"].cooldown
+    b.play("cleave")
+    for _ in range(cooldown - 1):
         with pytest.raises(CombatError, match="recharging"):
             b.play("cleave")
         b.play("slash", "e1")
     with pytest.raises(CombatError, match="recharging"):
         b.play("cleave")
     b.play("slash", "e1")
-    b.play("cleave")  # three turns later it is back
+    b.play("cleave")  # `cooldown` turns later it is back
 
 
 def test_you_must_pick_a_valid_target_and_know_the_skill():
@@ -277,8 +278,8 @@ def test_the_boss_is_stun_immune_telegraphs_and_has_ordered_phases():
 def test_every_kit_fits_one_row_of_buttons():
     for name, kit in RULES.kits.items():
         assert len(kit) <= 5, name
-    for cls in RULES.classes.values():
-        assert len(cls.kit) <= 25, cls.id  # a pool: the loadout picker is one dropdown
+    for weapon in RULES.weapons.values():
+        assert len(weapon.kit) <= 25, weapon.id  # a pool: the loadout picker is one dropdown
     assert combat.LOADOUT_SIZE <= 5  # the loadout is the fight button row
 
 

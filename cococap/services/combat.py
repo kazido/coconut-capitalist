@@ -23,7 +23,7 @@ from cococap.services import equipment, loot, tool_effects
 from cococap.user import User
 
 TIMED = frozenset({"attack_up", "attack_down", "defense_up", "defense_down", "speed_up", "speed_down", "stun", "bleed", "empower", "reveal",
-                   "chill", "burn", "taunt", "counter", "reflect"})
+                   "chill", "burn", "taunt", "counter", "reflect", "soulbind"})
 DOTS = ("bleed", "burn")  # damage every turn at the start of the unit's turn
 STAT_PAIRS = {"attack": ("attack_up", "attack_down"), "defense": ("defense_up", "defense_down"), "speed": ("speed_up", "speed_down")}
 _EFFECT_LABEL_PARTS = {  # effect -> (icon name, glyph fallback, label)
@@ -31,7 +31,7 @@ _EFFECT_LABEL_PARTS = {  # effect -> (icon name, glyph fallback, label)
     "defense_down": ("heart", "💔", "Defense"), "speed_up": ("bolt", "⚡", "Speed"), "speed_down": ("bug", "🐌", "Slow"),
     "stun": ("sparkle", "💫", "Stun"), "bleed": ("blood", "🩸", "Bleed"), "empower": ("flame", "🔥", "Primed"), "reveal": ("eye", "👁️", "Insight"),
     "chill": ("snow", "❄️", "Chill"), "burn": ("fire", "🔥", "Burn"), "taunt": ("shield", "📢", "Taunt"),
-    "counter": ("sword", "⚔️", "Counter"), "reflect": ("mirror", "🪞", "Reflect"),
+    "counter": ("sword", "⚔️", "Counter"), "reflect": ("mirror", "🪞", "Reflect"), "soulbind": ("heart_green", "💚", "Soulbind"),
 }
 
 
@@ -103,6 +103,10 @@ class Unit:
     thorns: float = 0.0  # share of damage taken that is hurled back at the attacker
     leech: float = 0.0  # share of damage dealt that heals the attacker
     regen: float = 0.0  # share of max hp regained at the start of each own turn
+    combo: int = 0  # gauntlets: stacks built by hits, spent by the slam skills
+    ramp_step: float = 0.0  # crossbow Ratchet: each skill used adds this to ramp_bonus (0 = not ramping) ...
+    ramp_cap: float = 0.0
+    ramp_bonus: float = 0.0  # ... which multiplies every damaging skill, until the fight ends
     used_skill: bool = False  # set by a skill use, read (and cleared) when the turn ends: Violent only rolls after a skill
     bonus_turn: bool = False  # the turn about to be taken is a Violent bonus move: it cannot chain into another
 
@@ -185,7 +189,7 @@ class Battle:
             return self.living(foe)
         if skill.target == "all_enemies":
             return self.living(foe)
-        if skill.target == "ally":
+        if skill.target in ("ally", "all_allies"):
             return self.living(actor.side)
         return [actor]
 
@@ -417,6 +421,10 @@ class Battle:
             actor.cooldowns[skill.id] = skill.cooldown + 1  # +1: it counts down at the end of this very turn
         names = ", ".join(t.name for t in targets) if targets != [actor] else "itself"
         self.log.append(f"{actor.emoji} **{actor.name}** uses **{skill.name}** on {names}.")
+        if skill.ramp:  # crossbow Ratchet: from the next skill on, every skill you use adds to a damage bonus
+            actor.ramp_step, actor.ramp_cap = skill.ramp, skill.ramp_cap
+        elif actor.ramp_step:
+            actor.ramp_bonus = min(actor.ramp_cap, actor.ramp_bonus + actor.ramp_step)
         power = skill.power
         if power:
             empower = next((e for e in actor.effects if e.kind == "empower"), None)
@@ -424,11 +432,34 @@ class Battle:
                 power *= empower.value
                 actor.effects.remove(empower)
                 self.log.append(f"{emojis.icon('flame', '🔥')} The primed blade bites twice as deep!")
+            if actor.ramp_step and actor.ramp_bonus:  # crossbow Ratchet
+                power *= 1 + actor.ramp_bonus
+                self.log.append(f"　{emojis.icon('up', '⬆️')} Ratchet: +{actor.ramp_bonus:.0%} damage.")
+            if skill.combo_bonus and actor.combo:  # gauntlets: spend every stack
+                power *= 1 + skill.combo_bonus * actor.combo
+                self.log.append(f"　{emojis.icon('boom', '💥')} {actor.combo} combo stack(s) spent: +{skill.combo_bonus * actor.combo:.0%} damage.")
+                actor.combo = 0
+        dealt = 0
         for target in targets:
             hit_power = self._shatter(skill, target, power)
+            if hit_power and skill.execute_below and target.hp < target.max_hp * skill.execute_below:
+                hit_power *= skill.execute_mult
+                self.log.append(f"　{emojis.icon('skull', '💀')} {target.name} is weakened: x{skill.execute_mult:g} damage!")
+            if hit_power and skill.kill_below and not target.boss and target.hp < target.max_hp * skill.kill_below:
+                self.log.append(f"　{emojis.icon('skull', '💀')} **{target.name}** is executed!")
+                dealt += target.hp
+                self._lose_hp(target, target.hp)
+                continue
             for _ in range(skill.hits):
                 if hit_power and target.alive and actor.alive:
-                    self._hit(actor, target, hit_power)
+                    dealt += self._hit(actor, target, hit_power, force_crit=skill.always_crit)
+                    actor.combo += skill.combo_gain
+            if skill.pierce and hit_power and actor.alive:
+                line = self.living(target.side)
+                behind = line[line.index(target) + 1] if target in line and line.index(target) + 1 < len(line) else None
+                if behind is not None:
+                    self.log.append(f"　{emojis.icon('next', '→')} The shot pierces through to {behind.name}.")
+                    dealt += self._hit(actor, behind, hit_power * skill.pierce)
             if skill.element == "fire" and target.alive:
                 self._ignite(target)
             for effect in skill.effects:
@@ -443,6 +474,10 @@ class Battle:
                 jump = min(others, key=lambda u: u.hp)
                 self.log.append(f"　{emojis.icon('bolt', '⚡')} The lightning arcs to {jump.name}!")
                 self._hit(actor, jump, power * self.rules.elements.chain)
+        if skill.lifesteal and dealt and actor.alive and actor.hp < actor.max_hp:
+            healed = min(actor.max_hp - actor.hp, max(1, round(dealt * skill.lifesteal)))
+            actor.hp += healed
+            self.log.append(f"　{emojis.icon('heart_green', '💚')} {actor.name} siphons **{healed}**.")
         self._gain(actor, skill.gain)
         actor.used_skill = True
         self._check_end()
@@ -474,11 +509,12 @@ class Battle:
         else:
             self._check_phase(unit)
 
-    def _hit(self, actor: Unit, target: Unit, power: float, reactive: bool = False) -> None:
-        """One hit. `reactive` = a counter-attack: it can't itself be countered or reflected (no ping-pong)."""
+    def _hit(self, actor: Unit, target: Unit, power: float, reactive: bool = False, force_crit: bool = False) -> int:
+        """One hit; returns the damage dealt (shield included). `reactive` = a counter-attack: it can't itself be countered or reflected
+        (no ping-pong). `force_crit` = it always crits (Sniper Shot)."""
         raw = actor.eff_attack * power * self.rules.defense_scale / (self.rules.defense_scale + target.eff_defense)
         crit_chance = self.rules.crit_chance + actor.crit_bonus + actor.resource * self._resource_rules(actor).crit_per_point
-        crit = self.rng.random() * 100 < crit_chance
+        crit = force_crit or self.rng.random() * 100 < crit_chance
         if crit:
             raw *= self.rules.crit_damage + actor.crit_dmg_bonus
         damage = max(1, round(raw))
@@ -493,12 +529,19 @@ class Battle:
             if healed > 0:
                 actor.hp += healed
                 self.log.append(f"　{emojis.icon('heart_green', '💚')} {actor.name} drains **{healed}**.")
+        bound = next((e for e in actor.effects if e.kind == "soulbind"), None)
+        if bound and actor.side != target.side:  # Soulbind: the unit's allies heal for a share of what it deals
+            for ally in self.living(actor.side):
+                healed = min(ally.max_hp - ally.hp, max(1, round(damage * bound.value)))
+                if healed > 0:
+                    ally.hp += healed
+                    self.log.append(f"　{emojis.icon('heart_green', '💚')} {ally.name} is healed **{healed}** by the soulbind.")
         if actor.side == target.side:
-            return
+            return damage
         target.hurt = True
         self._gain(target, self._resource_rules(target).on_hit_taken)
         if reactive or not actor.alive:
-            return
+            return damage
         reflect = next((e for e in target.effects if e.kind == "reflect"), None)
         if reflect:
             back = max(1, round(damage * reflect.value))
@@ -512,6 +555,7 @@ class Battle:
         if counter and target.alive and actor.alive:
             self.log.append(f"　{emojis.icon('sword', '⚔️')} {target.name} counters!")
             self._hit(target, actor, counter.value, reactive=True)
+        return damage
 
     def _check_phase(self, unit: Unit) -> None:
         """A boss whose hp fell below the next phase's mark enters it (a big hit can skip several marks)."""
@@ -542,6 +586,13 @@ class Battle:
             amount = round(caster.max_hp * effect.value)
             target.shield += amount
             self.log.append(f"　{emojis.icon('shield', '🔰')} {target.name} gains a **{amount}** shield.")
+        elif kind == "cleanse":
+            target.effects = [e for e in target.effects if e.kind in BUFFS]
+            self.log.append(f"　{emojis.icon('sparkle', '✨')} {target.name} is cleansed of every debuff.")
+        elif kind == "restore":
+            if target.resource_kind:
+                target.resource = min(target.resource_max, target.resource + round(effect.value))
+                self.log.append(f"　{emojis.icon('sparkle', '✨')} {target.name} restores **{round(effect.value)}** {target.resource_kind}.")
         elif kind == "meter":
             full = self.rules.meter_full
             target.meter = min(float(full), max(0.0, target.meter + full * effect.value))
@@ -561,7 +612,24 @@ class Battle:
 def class_for(kind: str | None, registry: Registry | None = None):
     """The combat class a weapon kind makes you (None for bare hands)."""
     reg = registry or get_registry()
-    return next((c for c in reg.combat.classes.values() if c.weapon == kind), None)
+    return next((c for c in reg.combat.classes.values() if kind in c.weapons), None)
+
+
+def unlocked_skills(kind: str, class_level: int, weapon_tier: int, registry: Registry | None = None) -> list[str]:
+    """The skills of this weapon type's pool that your class level AND the weapon's tier have opened, in slot order."""
+    reg = registry or get_registry()
+    return [k.skill for k in reg.combat.weapons[kind].kit if k.level <= class_level and k.tier <= weapon_tier]
+
+
+async def current_weapon(user: User, registry: Registry | None = None) -> tuple[str | None, int]:
+    """(kind, tier) of the weapon in your combat slot; (None, 1) for bare hands."""
+    from cococap.services import smithing  # (smithing imports equipment, which combat also uses)
+
+    reg = registry or get_registry()
+    instance = await user.equipped_instance("combat")
+    if instance is None:
+        return None, 1
+    return reg.item(instance.template_id).tool.kind, smithing.weapon_tier(instance)
 
 
 UNARMED = "unarmed"
@@ -584,11 +652,12 @@ async def loadout(user: User, registry: Registry | None = None) -> list[str]:
     """Skills on your fight buttons: your saved picks that the class level has unlocked, else the first unlocked skills of the kit."""
     reg = registry or get_registry()
     key, class_level = await current_class(user, reg)
-    cls = reg.combat.classes.get(key)
-    if cls is None:
+    kind, tier = await current_weapon(user, reg)
+    if key not in reg.combat.classes:
         return list(reg.combat.kits["default"])
-    unlocked = [k.skill for k in cls.kit if k.level <= class_level]
-    saved = [s for s in (await user.skill("combat")).loadout.get(key, []) if s in unlocked]
+    unlocked = unlocked_skills(kind, class_level, tier, reg)
+    saved_all = (await user.skill("combat")).loadout  # saved per weapon type (older saves are under the class id)
+    saved = [s for s in (saved_all.get(kind) or saved_all.get(key, [])) if s in unlocked]
     return saved[:LOADOUT_SIZE] or unlocked[:LOADOUT_SIZE]
 
 
@@ -596,22 +665,22 @@ async def set_loadout(user: User, skill_ids: list[str], registry: Registry | Non
     """Save the skills for your current class (1 to 4, all unlocked)."""
     reg = registry or get_registry()
     key, class_level = await current_class(user, reg)
-    cls = reg.combat.classes.get(key)
-    if cls is None:
+    kind, tier = await current_weapon(user, reg)
+    if key not in reg.combat.classes:
         raise GameRuleError("Bare hands have no loadout to pick.")
-    unlocked = {k.skill for k in cls.kit if k.level <= class_level}
+    unlocked = set(unlocked_skills(kind, class_level, tier, reg))
     picks = list(dict.fromkeys(skill_ids))
     if not 1 <= len(picks) <= LOADOUT_SIZE or not unlocked.issuperset(picks):
         raise GameRuleError(f"Pick 1 to {LOADOUT_SIZE} skills you have unlocked.")
     if all(reg.combat.skills[s].cooldown for s in picks):
         raise GameRuleError("Keep at least one skill with no recharge, or you may have nothing to use.")
-    await user.update_skill("combat", lambda s: s.loadout.__setitem__(key, picks))
+    await user.update_skill("combat", lambda s: s.loadout.__setitem__(kind, picks))
 
 
 async def best_weapons(user: User, registry: Registry | None = None) -> dict[str, ItemInstance]:
     """The strongest weapon (by tool power) the player owns of each class weapon kind."""
     reg = registry or get_registry()
-    kinds = {c.weapon for c in reg.combat.classes.values()}
+    kinds = set(reg.combat.weapons)
     best: dict[str, tuple[int, ItemInstance]] = {}
     for inst in await user.instances():
         tool = reg.item(inst.template_id).tool
@@ -623,17 +692,30 @@ async def best_weapons(user: User, registry: Registry | None = None) -> dict[str
     return {k: inst for k, (_, inst) in best.items()}
 
 
+async def switch_weapon(user: User, kind: str | None, registry: Registry | None = None) -> None:
+    """Equip the best weapon you own of this type (None = bare hands); its class follows."""
+    reg = registry or get_registry()
+    if kind is None:
+        await user.equip("combat", None)
+        return
+    weapon = (await best_weapons(user, reg)).get(kind)
+    if weapon is None:
+        raise GameRuleError(f"You need a {reg.combat.weapons[kind].name} to fight with one.")
+    await user.equip("combat", weapon.id)
+
+
 async def switch_class(user: User, class_id: str | None, registry: Registry | None = None) -> None:
-    """Become a class by equipping the best weapon you own for it (None = bare hands). Needs a weapon of that kind."""
+    """Become a class by equipping the strongest weapon you own of any of its types (None = bare hands)."""
     reg = registry or get_registry()
     if class_id is None:
         await user.equip("combat", None)
         return
     cls = reg.combat.classes[class_id]
-    weapon = (await best_weapons(user, reg)).get(cls.weapon)
-    if weapon is None:
-        raise GameRuleError(f"You need a {cls.weapon} to become a {cls.name}.")
-    await user.equip("combat", weapon.id)
+    have = await best_weapons(user, reg)
+    owned = [have[k] for k in cls.weapons if k in have]
+    if not owned:
+        raise GameRuleError(f"You need a {' or '.join(reg.combat.weapons[k].name for k in cls.weapons)} to become a {cls.name}.")
+    await user.equip("combat", max(owned, key=lambda i: equipment.effective_stats(i, reg).power).id)
 
 
 async def build_player(user: User, registry: Registry | None = None, uid: str = "p1") -> Unit:

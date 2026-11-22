@@ -1923,6 +1923,134 @@ kind = "shield"
 power = 3
 requirement = 0
 
+[tool_battleaxe_starter]
+name = "Starter Battle Axe"
+description = "A plain battle axe. Smith one to fight as a Melee."
+wiki = "The battle axe sets your combat class and its own pool of skills."
+emoji = "🪓"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_battleaxe_starter.tool]
+kind = "battleaxe"
+power = 3
+requirement = 0
+
+[tool_daggers_starter]
+name = "Starter Daggers"
+description = "A plain pair of daggers. Smith one to fight as a Melee."
+wiki = "The pair of daggers sets your combat class and its own pool of skills."
+emoji = "🗡️"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_daggers_starter.tool]
+kind = "daggers"
+power = 3
+requirement = 0
+
+[tool_crossbow_starter]
+name = "Starter Crossbow"
+description = "A plain crossbow. Smith one to fight as a Archer."
+wiki = "The crossbow sets your combat class and its own pool of skills."
+emoji = "🏹"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_crossbow_starter.tool]
+kind = "crossbow"
+power = 3
+requirement = 0
+
+[tool_sling_starter]
+name = "Starter Sling"
+description = "A plain sling. Smith one to fight as a Archer."
+wiki = "The sling sets your combat class and its own pool of skills."
+emoji = "🪨"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_sling_starter.tool]
+kind = "sling"
+power = 3
+requirement = 0
+
+[tool_wand_starter]
+name = "Starter Wand"
+description = "A plain wand. Smith one to fight as a Wizard."
+wiki = "The wand sets your combat class and its own pool of skills."
+emoji = "🪄"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_wand_starter.tool]
+kind = "wand"
+power = 3
+requirement = 0
+
+[tool_orb_starter]
+name = "Starter Orb"
+description = "A plain orb. Smith one to fight as a Wizard."
+wiki = "The orb sets your combat class and its own pool of skills."
+emoji = "🔮"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_orb_starter.tool]
+kind = "orb"
+power = 3
+requirement = 0
+
+[tool_mace_starter]
+name = "Starter Mace and Board"
+description = "A plain mace and board. Smith one to fight as a Tank."
+wiki = "The mace and board sets your combat class and its own pool of skills."
+emoji = "🔨"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_mace_starter.tool]
+kind = "mace"
+power = 3
+requirement = 0
+
+[tool_gauntlets_starter]
+name = "Starter Gauntlets"
+description = "A plain pair of gauntlets. Smith one to fight as a Tank."
+wiki = "The pair of gauntlets sets your combat class and its own pool of skills."
+emoji = "🥊"
+rarity = 1
+skill = "combat"
+category = "tool"
+price = 0  # smithed, not sold
+sell_price = 0
+
+[tool_gauntlets_starter.tool]
+kind = "gauntlets"
+power = 3
+requirement = 0
+
 [material_coal]
 name = "Coal"
 description = "Black and dusty. Burns well."

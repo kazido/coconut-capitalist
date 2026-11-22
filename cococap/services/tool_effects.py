@@ -6,9 +6,8 @@ kind is in that skill's own rules."""
 from dataclasses import dataclass
 
 from cococap import emojis
+from cococap.constants import WEAPON_KINDS  # noqa: F401  (re-exported: equipment.py and smithing.py import it from here)
 from cococap.registry import Registry, get_registry
-
-WEAPON_KINDS = ("sword", "bow", "staff", "shield")  # equipment.py has the same list; it imports this module, so it lives here too
 
 BASE_POWER = 3  # every tool starts here; the extras count only the points above it
 
@@ -22,6 +21,14 @@ HOW = {
     "bow": "🏹 Power = a harder hit and a quicker you in a fight. Makes you an Archer.",
     "staff": "🪄 Power = a much harder hit, but a frailer you. Makes you a Wizard.",
     "shield": "🛡️ Power = a lot more hp and defense, but a lighter hit. Makes you a Tank.",
+    "battleaxe": "🪓 Power = a harder hit, and a tougher you. Makes you Melee: big single hits, armor shred, executes.",
+    "daggers": "🗡️ Power = a quick, light hit and a faster you. Makes you Melee: fast chip damage and area hits.",
+    "crossbow": "🏹 Power = a harder hit and a quicker you. Makes you an Archer: quick multi-target bolts that ramp up.",
+    "sling": "🪨 Power = a harder hit and a quicker you. Makes you an Archer: heals, support and a few heavy stones.",
+    "wand": "🪄 Power = a much harder hit, but a frailer you. Makes you a Wizard: quick casts and big single-target hits.",
+    "orb": "🔮 Power = a harder hit, but a frailer you. Makes you a Wizard: buffs, debuffs, damage over time and life steal.",
+    "mace": "🔨 Power = a lot more hp and defense, and a heavier hit. Makes you a Tank: big attacks and defensive stances.",
+    "gauntlets": "🥊 Power = a quicker hit and a little tankiness. Makes you a Tank: fast chained hits and area slams.",
 }
 
 

@@ -14,7 +14,8 @@ from cococap import emojis
 
 Skill = Literal["farming", "foraging", "fishing", "mining", "combat", "shepherding"]
 Category = Literal["material", "tool", "key_item", "pet_item", "pet_food", "crop", "seed", "fish", "scroll", "bait", "part", "accessory"]
-ToolKind = Literal["pickaxe", "axe", "sword", "bow", "staff", "shield", "rod", "can"]
+ToolKind = Literal["pickaxe", "axe", "sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb",
+                   "shield", "mace", "gauntlets", "rod", "can"]
 
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -287,9 +288,12 @@ EffectKind = Literal[
     "taunt",  # enemies' single-target skills must hit this unit
     "counter",  # when hit by a foe, strike back for value x attack
     "reflect",  # when hit by a foe, send value x the damage back
+    "cleanse",  # instant: removes every debuff from the target
+    "restore",  # instant: the target's class resource rises by value (a flat amount)
+    "soulbind",  # while it lasts, every living ally of the unit heals for value x the damage the unit deals
 ]
-SkillTarget = Literal["enemy", "all_enemies", "self", "ally"]
-BUFFS = frozenset({"attack_up", "defense_up", "speed_up", "shield", "empower", "reveal", "taunt", "counter", "reflect"})
+SkillTarget = Literal["enemy", "all_enemies", "self", "ally", "all_allies"]
+BUFFS = frozenset({"attack_up", "defense_up", "speed_up", "shield", "empower", "reveal", "taunt", "counter", "reflect", "soulbind"})
 
 
 class SkillEffect(_Data):
@@ -304,7 +308,7 @@ class SkillEffect(_Data):
 
     @model_validator(mode="after")
     def _needs_value(self):
-        if self.kind not in {"stun", "reveal", "taunt"} and self.value == 0:
+        if self.kind not in {"stun", "reveal", "taunt", "cleanse"} and self.value == 0:
             raise ValueError(f"effect '{self.kind}' needs a value")
         return self
 
@@ -324,12 +328,23 @@ class CombatSkill(_Data):
     cost: int = Field(default=0, ge=0)  # class resource spent; the skill can't be used without it
     gain: int = Field(default=0, ge=0)  # class resource gained
     element: Literal["frost", "fire", "storm"] | None = None
+    # Weapon-type hooks (docs/plans/weapon-types.md). All off by default.
+    execute_below: float = Field(default=0, ge=0, le=1)  # a foe under this share of its max hp takes `execute_mult` x damage
+    execute_mult: float = Field(default=2.0, ge=1)
+    kill_below: float = Field(default=0, ge=0, le=1)  # a foe under this share of its max hp dies outright (not bosses)
+    always_crit: bool = False
+    pierce: float = Field(default=0, ge=0)  # the foe behind the target (next in line) also takes this x the skill's power
+    lifesteal: float = Field(default=0, ge=0)  # the caster heals this share of the damage dealt
+    ramp: float = Field(default=0, ge=0)  # from now on every skill the caster uses adds this to a damage bonus ...
+    ramp_cap: float = Field(default=0, ge=0)  # ... up to this much, until the fight ends
+    combo_gain: int = Field(default=0, ge=0)  # combo stacks gained per hit (gauntlets)
+    combo_bonus: float = Field(default=0, ge=0)  # spends ALL combo stacks: +this share of damage per stack
 
     _id = field_validator("id")(check_id)
 
     @model_validator(mode="after")
     def _does_something(self):
-        if self.power == 0 and not self.effects:
+        if self.power == 0 and not self.effects and not self.ramp:
             raise ValueError("a skill needs power or an effect")
         if self.power > 0 and self.target in {"self", "ally"}:
             raise ValueError("damaging skills must target enemies")
@@ -435,7 +450,17 @@ class Encounter(_Data):
 
 class KitSkill(_Data):
     skill: str
-    level: int = Field(ge=0)  # combat level that unlocks it
+    level: int = Field(ge=0)  # class level that unlocks it
+    tier: int = Field(default=1, ge=1, le=8)  # weapon tier (its lowest part tier) that unlocks it
+
+
+class WeaponType(_Data):
+    """One weapon type: its own skill pool (slot order). The class comes from CombatClass.weapons."""
+
+    id: str
+    name: str
+    description: str  # the identity, one line
+    kit: list[KitSkill]
 
 
 class ResourceRules(_Data):
@@ -458,11 +483,10 @@ class CombatClass(_Data):
 
     id: str
     name: str
-    weapon: ToolKind
+    weapons: list[ToolKind] = Field(min_length=1)  # the weapon types that make you this class (each has its pool in CombatRules.weapons)
     resource: str
     resource_max: int = Field(ge=1)
     description: str
-    kit: list[KitSkill]
 
 
 class CombatZone(_Data):
@@ -510,6 +534,7 @@ class CombatRules(_Data):
     skills: dict[str, CombatSkill]
     kits: dict[str, list[str]]  # only "default" (bare hands) -> skill ids, basic skill first
     classes: dict[str, CombatClass]
+    weapons: dict[str, WeaponType]
     resources: dict[str, ResourceRules] = Field(default_factory=dict)  # by CombatClass.resource
     elements: ElementRules = Field(default_factory=ElementRules)
     encounters: list[Encounter] = Field(min_length=1)
@@ -1554,9 +1579,17 @@ class ToolRules(_Data):
     axe: AxePower
     can: CanPower
     sword: WeaponProfile
+    battleaxe: WeaponProfile
+    daggers: WeaponProfile
     bow: WeaponProfile
+    crossbow: WeaponProfile
+    sling: WeaponProfile
     staff: WeaponProfile
+    wand: WeaponProfile
+    orb: WeaponProfile
     shield: WeaponProfile
+    mace: WeaponProfile
+    gauntlets: WeaponProfile
 
 
 # ---- Shipments (configs/shipments.toml) ------------------------------------------------------------------------------------------------

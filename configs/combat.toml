@@ -41,7 +41,7 @@ name = "Cleave"
 description = "Hit every enemy for a little less."
 power = 0.7
 target = "all_enemies"
-cooldown = 3
+cooldown = 2
 gain = 10
 
 [skills.guard_break]
@@ -220,6 +220,621 @@ cooldown = 3
 cost = 20
 effects = [{ kind = "taunt", on = "self", turns = 2 }, { kind = "reflect", on = "self", turns = 2, value = 0.3 }]
 
+# --- weapon-type skills (docs/plans/weapon-types.md; numbers from weapon-skills.csv, TODO(balance): all) ---------------------------------
+[skills.chop]
+name = "Chop"
+description = "A heavy chop, heavier than a slash. Builds rage."
+power = 1.1
+gain = 10
+
+[skills.rend_armor]
+name = "Rend Armor"
+description = "Tear at the armor: the enemy's defense drops for 3 turns. Builds rage."
+power = 1.0
+cooldown = 3
+gain = 10
+effects = [{ kind = "defense_down", turns = 3, value = 0.4 }]
+
+[skills.hew]
+name = "Hew"
+description = "A heavy single hit. Spends rage."
+power = 1.6
+cooldown = 2
+cost = 30
+
+[skills.battle_cry]
+name = "Battle Cry"
+description = "Roar: +30% damage for 3 turns. Builds rage."
+target = "self"
+cooldown = 4
+gain = 15
+effects = [{ kind = "attack_up", on = "self", turns = 3, value = 0.3 }]
+
+[skills.executioner]
+name = "Executioner"
+description = "A cruel blow: double damage to a foe under 30% hp. Spends rage."
+power = 1.4
+cooldown = 3
+cost = 40
+execute_below = 0.3
+execute_mult = 2.0
+
+[skills.splitting_blow]
+name = "Splitting Blow"
+description = "A heavy blow that shreds armor for 2 turns. Spends rage."
+power = 2.0
+cooldown = 3
+cost = 50
+effects = [{ kind = "defense_down", turns = 2, value = 0.5 }]
+
+[skills.gore]
+name = "Gore"
+description = "Opens a bleeding wound (3 turns). Builds rage."
+power = 1.2
+cooldown = 2
+gain = 10
+effects = [{ kind = "bleed", turns = 3, value = 0.25 }]
+
+[skills.decapitate]
+name = "Decapitate"
+description = "The big finisher: kills a foe under 20% hp outright (bosses excepted). Spends rage."
+power = 3.0
+cooldown = 5
+cost = 70
+kill_below = 0.2
+
+[skills.stab]
+name = "Stab"
+description = "A fast jab. Builds rage quickly."
+power = 0.8
+gain = 12
+
+[skills.flurry]
+name = "Flurry"
+description = "Three quick cuts. Builds rage."
+power = 0.45
+cooldown = 2
+hits = 3
+gain = 10
+
+[skills.whirling_blades]
+name = "Whirling Blades"
+description = "Spin through every enemy. Builds rage."
+power = 0.5
+target = "all_enemies"
+cooldown = 2
+gain = 10
+
+[skills.shadow_step]
+name = "Shadow Step"
+description = "Slip away: faster for 2 turns and a step toward your next turn. Builds rage."
+target = "self"
+cooldown = 3
+gain = 10
+effects = [{ kind = "speed_up", on = "self", turns = 2, value = 0.3 }, { kind = "meter", on = "self", value = 0.2 }]
+
+[skills.bleeding_edge]
+name = "Bleeding Edge"
+description = "A cut that bleeds for 3 turns. Builds rage."
+power = 0.7
+cooldown = 2
+gain = 10
+effects = [{ kind = "bleed", turns = 3, value = 0.2 }]
+
+[skills.blade_dance]
+name = "Blade Dance"
+description = "Whirl through every enemy and speed up for 2 turns. Spends rage."
+power = 0.7
+target = "all_enemies"
+cooldown = 3
+cost = 30
+effects = [{ kind = "speed_up", on = "self", turns = 2, value = 0.2 }]
+
+[skills.fan_of_knives]
+name = "Fan of Knives"
+description = "Throw a fan of knives at every enemy. Spends rage."
+power = 0.9
+target = "all_enemies"
+cooldown = 3
+cost = 40
+
+[skills.thousand_cuts]
+name = "Thousand Cuts"
+description = "Eight cuts in a blink: a finisher made of chip damage. Spends rage."
+power = 0.35
+cooldown = 5
+hits = 8
+cost = 60
+
+[skills.pinning_shot]
+name = "Pinning Shot"
+description = "An arrow that slows the target for 2 turns. Spends focus."
+power = 1.2
+cooldown = 3
+cost = 25
+effects = [{ kind = "speed_down", turns = 2, value = 0.3 }]
+
+[skills.barbed_arrow]
+name = "Barbed Arrow"
+description = "An arrow that leaves the target bleeding for 3 turns. Spends focus."
+power = 1.3
+cooldown = 3
+cost = 25
+effects = [{ kind = "bleed", turns = 3, value = 0.25 }]
+
+[skills.sniper_shot]
+name = "Sniper Shot"
+description = "The heaviest single-target shot: always a critical hit. Spends focus."
+power = 3.0
+cooldown = 5
+cost = 60
+always_crit = true
+
+[skills.rapid_bolt]
+name = "Rapid Bolt"
+description = "Two weak bolts. Builds focus."
+power = 0.5
+hits = 2
+gain = 5
+
+[skills.scatter_shot]
+name = "Scatter Shot"
+description = "A spread of bolts at every enemy. Spends focus."
+power = 0.45
+target = "all_enemies"
+cooldown = 2
+cost = 15
+
+[skills.quick_reload]
+name = "Quick Reload"
+description = "Reload fast: quicker for 2 turns and your next hit lands harder. Builds focus."
+target = "self"
+cooldown = 3
+gain = 20
+effects = [{ kind = "speed_up", on = "self", turns = 2, value = 0.2 }, { kind = "empower", on = "self", turns = 2, value = 1.2 }]
+
+[skills.piercing_bolt]
+name = "Piercing Bolt"
+description = "A bolt that goes through: the foe behind the target is hit for half. Spends focus."
+power = 0.8
+cooldown = 2
+cost = 20
+pierce = 0.5
+
+[skills.ratchet]
+name = "Ratchet"
+description = "Wind the crossbow: from now on every skill you use adds 10% damage, up to +50%, until the fight ends. Builds focus."
+target = "self"
+cooldown = 4
+gain = 15
+ramp = 0.1
+ramp_cap = 0.5
+
+[skills.suppressing_fire]
+name = "Suppressing Fire"
+description = "Pin them down: every enemy is slower for 2 turns. Spends focus."
+power = 0.5
+target = "all_enemies"
+cooldown = 3
+cost = 30
+effects = [{ kind = "speed_down", turns = 2, value = 0.2 }]
+
+[skills.explosive_bolt]
+name = "Explosive Bolt"
+description = "A bolt that blows up among every enemy. Spends focus."
+power = 0.9
+target = "all_enemies"
+cooldown = 3
+cost = 40
+
+[skills.hailstorm]
+name = "Hailstorm"
+description = "Three hits on every enemy. Spends focus."
+power = 0.45
+target = "all_enemies"
+cooldown = 4
+hits = 3
+cost = 60
+
+[skills.pebble]
+name = "Pebble"
+description = "A weak but free shot."
+power = 0.7
+gain = 5
+
+[skills.field_dressing]
+name = "Field Dressing"
+description = "Patch up an ally for 20% of their max hp. Spends focus."
+target = "ally"
+cooldown = 3
+cost = 20
+effects = [{ kind = "heal", value = 0.2 }]
+
+[skills.stunning_stone]
+name = "Stunning Stone"
+description = "A stone to the head: the target loses its next turn. Spends focus."
+power = 0.8
+cooldown = 3
+cost = 20
+effects = [{ kind = "stun" }]
+
+[skills.rallying_cry]
+name = "Rallying Cry"
+description = "Every ally hits 20% harder for 3 turns. Spends focus."
+target = "all_allies"
+cooldown = 4
+cost = 25
+effects = [{ kind = "attack_up", turns = 3, value = 0.2 }]
+
+[skills.heavy_stone]
+name = "Heavy Stone"
+description = "One of the few big hits. Spends focus."
+power = 2.2
+cooldown = 3
+cost = 35
+
+[skills.smoke_bomb]
+name = "Smoke Bomb"
+description = "Every enemy hits 30% softer for 2 turns. Spends focus."
+power = 0.3
+target = "all_enemies"
+cooldown = 4
+cost = 20
+effects = [{ kind = "attack_down", turns = 2, value = 0.3 }]
+
+[skills.second_wind]
+name = "Second Wind"
+description = "Heal an ally for 40% of their max hp and clear every debuff. Spends focus."
+target = "ally"
+cooldown = 5
+cost = 40
+effects = [{ kind = "heal", value = 0.4 }, { kind = "cleanse" }]
+
+[skills.boulder_toss]
+name = "Boulder Toss"
+description = "The other big hit. Spends focus."
+power = 3.2
+cooldown = 5
+cost = 60
+
+[skills.spark]
+name = "Spark"
+description = "A free, quick cast."
+power = 1.0
+
+[skills.magic_missile]
+name = "Magic Missile"
+description = "A bolt of force."
+power = 1.4
+cooldown = 2
+cost = 15
+
+[skills.focus]
+name = "Focus"
+description = "Gather your mind: your next hit deals 50% more."
+target = "self"
+cooldown = 3
+cost = 10
+effects = [{ kind = "empower", on = "self", turns = 3, value = 1.5 }]
+
+[skills.arcane_lance]
+name = "Arcane Lance"
+description = "A piercing lance of arcane power."
+power = 1.9
+cooldown = 2
+cost = 25
+
+[skills.quickcast]
+name = "Quickcast"
+description = "Faster for 2 turns and a step toward your next turn."
+target = "self"
+cooldown = 4
+cost = 10
+effects = [{ kind = "speed_up", on = "self", turns = 2, value = 0.3 }, { kind = "meter", on = "self", value = 0.3 }]
+
+[skills.overload]
+name = "Overload"
+description = "Pour mana into one huge bolt."
+power = 2.6
+cooldown = 3
+cost = 45
+
+[skills.mana_surge]
+name = "Mana Surge"
+description = "Restore 50 mana: fuel for the big casts."
+target = "self"
+cooldown = 5
+effects = [{ kind = "restore", on = "self", value = 50 }]
+
+[skills.annihilate]
+name = "Annihilate"
+description = "The big single-target nuke."
+power = 3.8
+cooldown = 5
+cost = 70
+
+[skills.arcane_pulse]
+name = "Arcane Pulse"
+description = "A free pulse of arcane power."
+power = 0.8
+
+[skills.weakening_wave]
+name = "Weakening Wave"
+description = "Every enemy hits 30% softer for 2 turns."
+power = 0.45
+target = "all_enemies"
+cooldown = 3
+cost = 25
+effects = [{ kind = "attack_down", turns = 2, value = 0.3 }]
+
+[skills.slowing_field]
+name = "Slowing Field"
+description = "Every enemy is 30% slower for 2 turns."
+power = 0.4
+target = "all_enemies"
+cooldown = 3
+cost = 25
+effects = [{ kind = "speed_down", turns = 2, value = 0.3 }]
+
+[skills.sundering_burst]
+name = "Sundering Burst"
+description = "Every enemy's defense drops for 2 turns."
+power = 0.5
+target = "all_enemies"
+cooldown = 3
+cost = 30
+effects = [{ kind = "defense_down", turns = 2, value = 0.4 }]
+
+[skills.hex_storm]
+name = "Hex Storm"
+description = "Every enemy hits softer and moves slower for 2 turns."
+power = 0.6
+target = "all_enemies"
+cooldown = 4
+cost = 45
+effects = [{ kind = "attack_down", turns = 2, value = 0.3 }, { kind = "speed_down", turns = 2, value = 0.3 }]
+
+[skills.cataclysm]
+name = "Cataclysm"
+description = "A big blast on every enemy."
+power = 1.0
+target = "all_enemies"
+cooldown = 4
+cost = 60
+
+[skills.nether_surge]
+name = "Nether Surge"
+description = "A surge that stuns every enemy for a turn."
+power = 0.8
+target = "all_enemies"
+cooldown = 5
+cost = 60
+effects = [{ kind = "stun" }]
+
+[skills.worldbreaker]
+name = "Worldbreaker"
+description = "Slow, huge: breaks every enemy's defense and slows them."
+power = 1.6
+target = "all_enemies"
+cooldown = 6
+cost = 90
+effects = [{ kind = "defense_down", turns = 2, value = 0.4 }, { kind = "speed_down", turns = 2, value = 0.3 }]
+
+[skills.siphon]
+name = "Siphon"
+description = "A weak hit that heals you for 30% of the damage dealt."
+power = 0.7
+lifesteal = 0.3
+
+[skills.wither]
+name = "Wither"
+description = "A curse that bleeds the target for 4 turns."
+power = 0.4
+cooldown = 3
+cost = 15
+effects = [{ kind = "bleed", turns = 4, value = 0.25 }]
+
+[skills.warding_light]
+name = "Warding Light"
+description = "Shield an ally for 30% of your max hp."
+target = "ally"
+cooldown = 3
+cost = 25
+effects = [{ kind = "shield", value = 0.3 }]
+
+[skills.enfeeble]
+name = "Enfeeble"
+description = "Every enemy hits 30% softer for 3 turns."
+target = "all_enemies"
+cooldown = 3
+cost = 25
+effects = [{ kind = "attack_down", turns = 3, value = 0.3 }]
+
+[skills.empower_ally]
+name = "Empower Ally"
+description = "Every ally hits 30% harder for 3 turns."
+target = "all_allies"
+cooldown = 4
+cost = 30
+effects = [{ kind = "attack_up", turns = 3, value = 0.3 }]
+
+[skills.drain_life]
+name = "Drain Life"
+description = "Heals you for all of the damage it deals."
+power = 1.0
+cooldown = 3
+cost = 30
+lifesteal = 1.0
+
+[skills.soul_rot]
+name = "Soul Rot"
+description = "Rot every enemy: bleeds for 4 turns."
+power = 0.3
+target = "all_enemies"
+cooldown = 4
+cost = 40
+effects = [{ kind = "bleed", turns = 4, value = 0.25 }]
+
+[skills.soulbind]
+name = "Soulbind"
+description = "For 3 turns every ally heals for half of the damage you deal."
+target = "self"
+cooldown = 5
+cost = 50
+effects = [{ kind = "soulbind", on = "self", turns = 3, value = 0.5 }]
+
+[skills.mirror_ward]
+name = "Mirror Ward"
+description = "Send back 50% of the damage you take for 3 turns. Spends guard."
+target = "self"
+cooldown = 4
+cost = 30
+effects = [{ kind = "reflect", on = "self", turns = 3, value = 0.5 }]
+
+[skills.bulwark]
+name = "Bulwark"
+description = "Shield every ally for 20% of your max hp. Spends guard."
+target = "all_allies"
+cooldown = 5
+cost = 40
+effects = [{ kind = "shield", value = 0.2 }]
+
+[skills.unbreakable]
+name = "Unbreakable"
+description = "Five times the defense and a strong reflect for 3 turns. Spends guard."
+target = "self"
+cooldown = 6
+cost = 60
+effects = [{ kind = "defense_up", on = "self", turns = 3, value = 4.0 }, { kind = "reflect", on = "self", turns = 3, value = 0.6 }]
+
+[skills.crush]
+name = "Crush"
+description = "A plain hit with the mace. Builds guard."
+power = 1.0
+gain = 10
+
+[skills.bulwark_stance]
+name = "Bulwark Stance"
+description = "Raise the board: double your defense for 2 turns. Builds guard."
+target = "self"
+cooldown = 3
+gain = 20
+effects = [{ kind = "defense_up", on = "self", turns = 2, value = 1.0 }]
+
+[skills.haymaker]
+name = "Haymaker"
+description = "A large attack. Spends guard."
+power = 1.8
+cooldown = 3
+cost = 30
+
+[skills.brace_for_impact]
+name = "Brace for Impact"
+description = "Quadruple your defense for 2 turns. Builds guard."
+target = "self"
+cooldown = 4
+gain = 20
+effects = [{ kind = "defense_up", on = "self", turns = 2, value = 3.0 }]
+
+[skills.skull_crack]
+name = "Skull Crack"
+description = "A blow that stuns the target for a turn. Spends guard."
+power = 1.5
+cooldown = 4
+cost = 40
+effects = [{ kind = "stun" }]
+
+[skills.earthshaker]
+name = "Earthshaker"
+description = "Slam the ground: every enemy is slowed for 2 turns. Spends guard."
+power = 1.0
+target = "all_enemies"
+cooldown = 5
+cost = 50
+effects = [{ kind = "speed_down", turns = 2, value = 0.3 }]
+
+[skills.punishing_stance]
+name = "Punishing Stance"
+description = "A defensive stance: counter every hit and triple your defense for 3 turns. Spends guard."
+target = "self"
+cooldown = 5
+cost = 35
+effects = [{ kind = "counter", on = "self", turns = 3, value = 0.8 }, { kind = "defense_up", on = "self", turns = 3, value = 2.0 }]
+
+[skills.judgement]
+name = "Judgement"
+description = "The heaviest hit, slow to recharge: stuns the target. Spends guard."
+power = 3.0
+cooldown = 6
+cost = 70
+effects = [{ kind = "stun" }]
+
+[skills.jab]
+name = "Jab"
+description = "A quick jab. Builds guard and a combo stack."
+power = 0.6
+gain = 12
+combo_gain = 1
+
+[skills.hook]
+name = "Hook"
+description = "A quick second punch. Builds guard and a combo stack."
+power = 0.7
+cooldown = 1
+gain = 10
+combo_gain = 1
+
+[skills.counter_stance]
+name = "Counter Stance"
+description = "Counter every hit you take for 2 turns. Builds guard."
+target = "self"
+cooldown = 3
+gain = 15
+effects = [{ kind = "counter", on = "self", turns = 2, value = 0.6 }]
+
+[skills.body_blow]
+name = "Body Blow"
+description = "A punch to the ribs. Builds guard and a combo stack."
+power = 0.8
+cooldown = 2
+gain = 10
+combo_gain = 1
+
+[skills.shockwave_slam]
+name = "Shockwave Slam"
+description = "Slam every enemy: +20% damage per combo stack, and the combo is spent. Spends guard."
+power = 1.0
+target = "all_enemies"
+cooldown = 3
+cost = 40
+combo_bonus = 0.2
+
+[skills.iron_skin]
+name = "Iron Skin"
+description = "+20% damage and double defense for 3 turns: makes up for low hp. Spends guard."
+target = "self"
+cooldown = 4
+cost = 25
+effects = [{ kind = "attack_up", on = "self", turns = 3, value = 0.2 }, { kind = "defense_up", on = "self", turns = 3, value = 1.0 }]
+
+[skills.flurry_of_fists]
+name = "Flurry of Fists"
+description = "Five punches, each building a combo stack. Spends guard."
+power = 0.4
+cooldown = 4
+hits = 5
+cost = 40
+combo_gain = 1
+
+[skills.titans_fist]
+name = "Titan's Fist"
+description = "Hit every enemy and spend the whole combo: +30% damage per stack. Spends guard."
+power = 1.6
+target = "all_enemies"
+cooldown = 5
+cost = 70
+combo_bonus = 0.3
+
 # enemy skills
 [skills.armor_slam]
 name = "Armor Slam"
@@ -307,35 +922,94 @@ chain = 0.5            # a single-target storm hit also hits one other enemy for
 
 [classes.melee]
 name = "Melee"
-weapon = "sword"
+weapons = ["sword", "battleaxe", "daggers"]
 resource = "rage"
 resource_max = 100
 description = "Rage builds when you hit or get hit; finishers spend it. Burst on one target."
-kit = [{ skill = "slash", level = 0 }, { skill = "cleave", level = 0 }, { skill = "guard_stance", level = 0 }, { skill = "berserk", level = 0 }, { skill = "expose", level = 0 }, { skill = "guard_break", level = 6 }, { skill = "quick_step", level = 10 }, { skill = "rampage", level = 15 }]
 
 [classes.archer]
 name = "Archer"
-weapon = "bow"
+weapons = ["bow", "crossbow", "sling"]
 resource = "focus"
 resource_max = 100
 description = "Focus builds each turn you stay unhurt or Aim; Power Shot spends it. Crits, speed and meter pull."
-kit = [{ skill = "quick_shot", level = 0 }, { skill = "aim", level = 0 }, { skill = "power_shot", level = 0 }, { skill = "volley", level = 0 }, { skill = "quick_step", level = 14 }]
 
 [classes.wizard]
 name = "Wizard"
-weapon = "staff"
+weapons = ["staff", "wand", "orb"]
 resource = "mana"
 resource_max = 100
-description = "Mana refills each turn; spells cost it. Frost chills, fire burns, storm chains. Area damage and debuffs."
-kit = [{ skill = "frost_bolt", level = 0 }, { skill = "fireball", level = 0 }, { skill = "chain_lightning", level = 6 }, { skill = "blizzard", level = 10 }, { skill = "meteor", level = 15 }]
+description = "Mana refills each turn; spells cost it. Wands, staves and orbs each cast very differently."
 
 [classes.tank]
 name = "Tank"
-weapon = "shield"
+weapons = ["shield", "mace", "gauntlets"]
 resource = "guard"
 resource_max = 100
 description = "Guard builds when you are hit or Brace; spend it on defensive and counter skills. Carries the party at the boss."
-kit = [{ skill = "bash", level = 0 }, { skill = "brace", level = 0 }, { skill = "shield_wall", level = 6 }, { skill = "taunt", level = 10 }, { skill = "retaliate", level = 14 }]
+
+# --- the 12 weapon types: each has its own skill POOL, in slot order. A skill opens when the class level AND the weapon's tier (its lowest part
+# tier) reach its `level` and `tier`: slots 1-4 are the T1 starters, 5 opens at T3, 6 at T5, 7 at T7, 8 at T8. The player slots 4. TODO(balance)
+
+[weapons.sword]
+name = "Sword"
+description = "Generic damage output, a nice blend of single target and AOE damage."
+kit = [{ skill = "slash", level = 0, tier = 1 }, { skill = "cleave", level = 0, tier = 1 }, { skill = "guard_stance", level = 0, tier = 1 }, { skill = "berserk", level = 0, tier = 1 }, { skill = "expose", level = 6, tier = 3 }, { skill = "guard_break", level = 10, tier = 5 }, { skill = "quick_step", level = 15, tier = 7 }, { skill = "rampage", level = 20, tier = 8 }]
+
+[weapons.battleaxe]
+name = "Battle Axe"
+description = "Big single target damage, with armor shred and executes."
+kit = [{ skill = "chop", level = 0, tier = 1 }, { skill = "rend_armor", level = 0, tier = 1 }, { skill = "hew", level = 0, tier = 1 }, { skill = "battle_cry", level = 0, tier = 1 }, { skill = "executioner", level = 6, tier = 3 }, { skill = "splitting_blow", level = 10, tier = 5 }, { skill = "gore", level = 15, tier = 7 }, { skill = "decapitate", level = 20, tier = 8 }]
+
+[weapons.daggers]
+name = "Daggers"
+description = "Fast, low cooldown chip damage, with good AOE and high speed."
+kit = [{ skill = "stab", level = 0, tier = 1 }, { skill = "flurry", level = 0, tier = 1 }, { skill = "whirling_blades", level = 0, tier = 1 }, { skill = "shadow_step", level = 0, tier = 1 }, { skill = "bleeding_edge", level = 6, tier = 3 }, { skill = "blade_dance", level = 10, tier = 5 }, { skill = "fan_of_knives", level = 15, tier = 7 }, { skill = "thousand_cuts", level = 20, tier = 8 }]
+
+[weapons.bow]
+name = "Bow"
+description = "Heavy single target damage, effect arrows, and volleys."
+kit = [{ skill = "quick_shot", level = 0, tier = 1 }, { skill = "aim", level = 0, tier = 1 }, { skill = "power_shot", level = 0, tier = 1 }, { skill = "volley", level = 0, tier = 1 }, { skill = "pinning_shot", level = 6, tier = 3 }, { skill = "barbed_arrow", level = 10, tier = 5 }, { skill = "quick_step", level = 15, tier = 7 }, { skill = "sniper_shot", level = 20, tier = 8 }]
+
+[weapons.crossbow]
+name = "Crossbow"
+description = "Quick multi-target damage. Low cooldown, ramping damage."
+kit = [{ skill = "rapid_bolt", level = 0, tier = 1 }, { skill = "scatter_shot", level = 0, tier = 1 }, { skill = "quick_reload", level = 0, tier = 1 }, { skill = "piercing_bolt", level = 0, tier = 1 }, { skill = "ratchet", level = 6, tier = 3 }, { skill = "suppressing_fire", level = 10, tier = 5 }, { skill = "explosive_bolt", level = 15, tier = 7 }, { skill = "hailstorm", level = 20, tier = 8 }]
+
+[weapons.sling]
+name = "Sling"
+description = "Utility, heals, focused on supporting. Can be high damage on a few skills."
+kit = [{ skill = "pebble", level = 0, tier = 1 }, { skill = "field_dressing", level = 0, tier = 1 }, { skill = "stunning_stone", level = 0, tier = 1 }, { skill = "rallying_cry", level = 0, tier = 1 }, { skill = "heavy_stone", level = 6, tier = 3 }, { skill = "smoke_bomb", level = 10, tier = 5 }, { skill = "second_wind", level = 15, tier = 7 }, { skill = "boulder_toss", level = 20, tier = 8 }]
+
+[weapons.wand]
+name = "Wand"
+description = "Basic, quick casts. High single target damage."
+kit = [{ skill = "spark", level = 0, tier = 1 }, { skill = "magic_missile", level = 0, tier = 1 }, { skill = "focus", level = 0, tier = 1 }, { skill = "arcane_lance", level = 0, tier = 1 }, { skill = "quickcast", level = 6, tier = 3 }, { skill = "overload", level = 10, tier = 5 }, { skill = "mana_surge", level = 15, tier = 7 }, { skill = "annihilate", level = 20, tier = 8 }]
+
+[weapons.staff]
+name = "Staff"
+description = "Slow, effect heavy AOEs."
+kit = [{ skill = "arcane_pulse", level = 0, tier = 1 }, { skill = "weakening_wave", level = 0, tier = 1 }, { skill = "slowing_field", level = 0, tier = 1 }, { skill = "sundering_burst", level = 0, tier = 1 }, { skill = "hex_storm", level = 6, tier = 3 }, { skill = "cataclysm", level = 10, tier = 5 }, { skill = "nether_surge", level = 15, tier = 7 }, { skill = "worldbreaker", level = 20, tier = 8 }]
+
+[weapons.orb]
+name = "Orb"
+description = "Support focused buffs and debuffs. Damage over time and life stealing attacks."
+kit = [{ skill = "siphon", level = 0, tier = 1 }, { skill = "wither", level = 0, tier = 1 }, { skill = "warding_light", level = 0, tier = 1 }, { skill = "enfeeble", level = 0, tier = 1 }, { skill = "empower_ally", level = 6, tier = 3 }, { skill = "drain_life", level = 10, tier = 5 }, { skill = "soul_rot", level = 15, tier = 7 }, { skill = "soulbind", level = 20, tier = 8 }]
+
+[weapons.shield]
+name = "Shield"
+description = "Low damage, high tankiness. Reliant on reflect damage."
+kit = [{ skill = "bash", level = 0, tier = 1 }, { skill = "brace", level = 0, tier = 1 }, { skill = "shield_wall", level = 0, tier = 1 }, { skill = "taunt", level = 0, tier = 1 }, { skill = "retaliate", level = 6, tier = 3 }, { skill = "mirror_ward", level = 10, tier = 5 }, { skill = "bulwark", level = 15, tier = 7 }, { skill = "unbreakable", level = 20, tier = 8 }]
+
+[weapons.mace]
+name = "Mace and Board"
+description = "Large attacks into defensive stance. Slow to recharge, but heavy hitting and tanky."
+kit = [{ skill = "crush", level = 0, tier = 1 }, { skill = "bulwark_stance", level = 0, tier = 1 }, { skill = "haymaker", level = 0, tier = 1 }, { skill = "brace_for_impact", level = 0, tier = 1 }, { skill = "skull_crack", level = 6, tier = 3 }, { skill = "earthshaker", level = 10, tier = 5 }, { skill = "punishing_stance", level = 15, tier = 7 }, { skill = "judgement", level = 20, tier = 8 }]
+
+[weapons.gauntlets]
+name = "Gauntlets"
+description = "Low HP buffs, quick attacking, AOEs after chaining hits."
+kit = [{ skill = "jab", level = 0, tier = 1 }, { skill = "hook", level = 0, tier = 1 }, { skill = "counter_stance", level = 0, tier = 1 }, { skill = "body_blow", level = 0, tier = 1 }, { skill = "shockwave_slam", level = 6, tier = 3 }, { skill = "iron_skin", level = 10, tier = 5 }, { skill = "flurry_of_fists", level = 15, tier = 7 }, { skill = "titans_fist", level = 20, tier = 8 }]
 
 # --- bare hands (the first skill is the basic, with no cooldown) ------------------------------------------
 [kits]
