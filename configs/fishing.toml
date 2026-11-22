@@ -130,11 +130,6 @@ item = "key_orb_familiar"
 min = 1
 max = 1
 chance = 0.03
-[[treasure.loot]]
-item = "spirit_of_the_sea"
-min = 1
-max = 1
-chance = 0.001                    # 1 in 1,000 (the wiki); boosts fishing xp when held by a pet
 
 # The community: one collection book for the whole server, and three goals every month that everyone works on together.
 [community]

@@ -1925,6 +1925,13 @@ class RemovalRules(_Data):
     enchant_unlock_level: int = Field(20, ge=1)
 
 
+class ExtraDrops(_Data):
+    """Drops every skill action and won fight rolls once (configs/smithing.toml [extras])."""
+
+    spirits: list[str] = Field(min_length=1)  # element spirit item ids; one is picked at random
+    spirit_rate: int = Field(ge=1)  # 1 in this many actions drops a spirit
+
+
 class SmithingRules(_Data):
     part_types: list[str] = Field(min_length=3, max_length=3)
     weapon_part_types: list[str] = Field(min_length=2, max_length=2)  # core, binding
@@ -1949,6 +1956,7 @@ class SmithingRules(_Data):
     restricted: RestrictedRules = RestrictedRules()
     removal: RemovalRules = RemovalRules()
     legacy_scroll_cap: int = Field(2, ge=0)  # most scrolls the one-time reset gives back per player
+    extras: ExtraDrops
 
     @model_validator(mode="after")
     def _sane(self):

@@ -160,7 +160,8 @@ async def test_a_win_pays_xp_and_the_drop_in_items_and_bits(db):
 async def test_a_kill_that_drops_nothing_still_pays_xp(db):
     user = await User.get(1)
     paid = await combat.settle(user, won_battle(chance=0), REG, Script())
-    assert paid.xp == 40 and not paid.items and paid.bits == 0
+    enemy_items = {k: v for k, v in paid.items.items() if k not in REG.smithing.extras.spirits}  # (the scripted rng also wins the shared spirit roll)
+    assert paid.xp == 40 and not enemy_items and paid.bits == 0
     assert (await user.skill("combat")).xp == 40
 
 

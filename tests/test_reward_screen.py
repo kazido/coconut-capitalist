@@ -45,7 +45,8 @@ def test_drop_rate_is_worked_out_from_the_loot_tables():
     rate = lambda i: REG.item(i).drop.rate  # noqa: E731
     assert abs(odds.table_chance(table, first, REG) - 1 / rate(first)) < 1e-12
     assert abs(odds.table_chance(table, second, REG) - (1 - 1 / rate(first)) / rate(second)) < 1e-12
-    assert odds.fishing_chest(REG)("spirit_of_the_sea").text() == "1 in 1,000 chests"
+    rarest = REG.fishing.treasure.loot[-1]
+    assert odds.fishing_chest(REG)(rarest.item).text() == f"1 in {round(1 / rarest.chance):,} chests"
 
 
 def test_without_a_table_only_the_rarity_is_shown():

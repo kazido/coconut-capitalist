@@ -1,4 +1,4 @@
-Status: PROPOSED (owner request 2026-11-22), waiting for approval. Builds on `weapon-types.md` (12 types) and `weapon-elements.md` (element effects). Not built.
+Status: APPROVED 2026-11-22. Step 1 (element spirits) BUILT on master; steps 2-6 next. Builds on `weapon-types.md` (12 types) and `weapon-elements.md` (element effects). Not built.
 
 # The Forge, nits, and element imbuing
 
@@ -55,7 +55,7 @@ skill): a migration converts each old spirit a player holds into one random elem
 retired. Back up `data/cococap.db` first.
 
 ## Steps (each a commit)
-1. Spirits: 6 element spirit items + the random-element drop roll in every skill and in combat; remove the 4 old spirits with a converting migration
+1. DONE (migration 0017; owner: spirits can no longer be given to pets, carried ones keep their bonus; the fishing chest no longer holds a spirit). Spirits: 6 element spirit items + the random-element drop roll in every skill and in combat; remove the 4 old spirits with a converting migration
    (master first, alone).
 2. Nits: `material_nit` + drops from every skill and fight; nit cost on weapon forging (the basics on the Smithing page too).
 3. The Forge: `forge.toml`, the gate and Map spot at the Rust Belt, `services/forge.py`, the Forge screen; specialty kinds become Forge-only.

@@ -38,6 +38,12 @@ part_rolled = [[1, 2], [1, 2], [3, 3], [3, 3], [3, 4], [3, 4], [3, 4], [4, 4]]
 violent_cap = 0.30                        # most chance to act again at once that Violent stacks to
 part_kept = [1, 1, 1, 2, 2, 2, 3, 4]    # traits a weapon part gives the weapon, by the part's tier (2 parts: 2/2/2/4/4/4/6/8 in total)
 
+# Extra drops every skill action AND every won fight rolls once, the same everywhere (services/smithing.roll_extras).
+# The element spirits replaced the four skill spirits (Fields, Sea, Forest, Mines), which dropped 1 in 1,100: any skill can drop any element.
+[extras]
+spirits = ["spirit_of_fire", "spirit_of_frost", "spirit_of_light", "spirit_of_shadow", "spirit_of_earth", "spirit_of_storm"]
+spirit_rate = 1100                 # 1 in this many actions drops a spirit; the element is picked at random. TODO(balance)
+
 [tiers]
 # Power a part gives at tier 1..8 (index 0 = tier 1). Three tier-1 parts ~ today's starter tool power (3).
 power = [1, 2, 3, 5, 7, 10, 14, 20]       # TODO(balance)

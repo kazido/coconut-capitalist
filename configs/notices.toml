@@ -11,6 +11,12 @@
 #   body  = the message (Discord markdown, at most 1500 characters)
 
 [[notice]]
+id = "element_spirits_2026_11"
+date = "2026-11-22"
+title = "Your spirits became element spirits"
+body = "The four skill spirits (Fields, Sea, Forest, Mines) are now six **element spirits**: Fire, Frost, Light, Shadow, Earth and Storm. Each old spirit you had became one element spirit, at random. Any skill can drop any of them.\n\nSpirits can't be given to pets any more, but pets that already carry one **keep their bonus**. Soon a wizard will trade element spirits for putting an element on your weapon parts."
+
+[[notice]]
 id = "combat_rework_2026_11"
 date = "2026-11-20"
 title = "Combat is back"

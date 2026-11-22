@@ -50,11 +50,11 @@ def cast_of(fish_id="fish_cod", pattern=None, slips=0, wait=10.0, hooked=True):
 
 
 # ---- the fish ---------------------------------------------------------------------------------------------------
-def test_the_pool_is_rarest_first_ends_with_a_sure_catch_and_leaves_the_pet_item_out():
+def test_the_pool_is_rarest_first_ends_with_a_sure_catch_and_holds_only_fish():
     pool = f.fish_pool(REG)
     rates = [i.drop.rate for i in pool]
     assert rates == sorted(rates, reverse=True) and rates[-1] == 1
-    assert "spirit_of_the_sea" not in {i.id for i in pool}
+    assert all(i.category == "fish" for i in pool)
     assert all(i.sell_price > 0 and i.skill == "fishing" for i in pool)
 
 
@@ -748,7 +748,7 @@ def test_hallucinations_are_a_little_rarer_than_the_wiki_and_chests_match_them()
     assert T.hallucination_odds > 25  # the wiki says 1 in 25
     assert T.chest_odds == T.hallucination_odds
     assert T.code_length == 4 and T.attempts >= 1
-    assert T.loot[-1].item == "spirit_of_the_sea" and T.loot[-1].chance == 0.001  # 1 in 1,000, as in the wiki
+    assert not any(loot.item.startswith("spirit_of") for loot in T.loot)  # spirits come from the shared extras roll now, in every skill
 
 
 def test_a_chest_can_only_turn_up_while_a_hallucination_lasts():
@@ -804,13 +804,14 @@ async def test_the_right_numbers_open_the_chest_once_and_pay(db):
     opened = await f.open_chest(user, chest, "4 8 1 5", Lucky(3), chest.bite_at + 2, REG)
     await user.refresh()
     assert opened.opened and T.bits_min <= opened.bits <= T.bits_max and user.purse == before + opened.bits
-    assert opened.items["material_coral_shard"] >= 2 and opened.items["spirit_of_the_sea"] == 1  # a lucky chest has everything
-    assert await user.item_quantity("spirit_of_the_sea") == 1
+    rarest = T.loot[-1].item
+    assert opened.items["material_coral_shard"] >= 2 and opened.items[rarest] >= 1  # a lucky chest has everything
+    held = await user.item_quantity(rarest)
     skill = await user.skill("fishing")
     assert skill.stats.treasures_found == 1 and skill.treasure.code == "" and skill.xp >= T.xp
     with pytest.raises(f.FishingError, match="no chest"):
         await f.open_chest(user, chest, "4815", Lucky(3), chest.bite_at + 3, REG)
-    assert await user.item_quantity("spirit_of_the_sea") == 1  # not paid twice
+    assert await user.item_quantity(rarest) == held  # not paid twice
 
 
 async def test_wrong_numbers_cost_a_try_and_too_many_sink_the_chest(db):

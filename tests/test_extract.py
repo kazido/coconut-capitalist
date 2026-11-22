@@ -10,7 +10,7 @@ from PIL import Image  # noqa: E402
 from art import extract as E  # noqa: E402
 
 # Not on the 16x16 grid (drawn at a finer scale / sub-pixel motion): reported, not extracted.
-UNALIGNED = {"spirit_of_the_forest", "spirit_of_the_mines", "spirit_of_the_sea", "autominer"}
+UNALIGNED = {"autominer"}
 
 if not E.DEFAULT_SRC.exists() or not E.SOURCES.exists():
     pytest.skip("owner art or art/sources missing", allow_module_level=True)

@@ -244,6 +244,16 @@ async def maybe_drop_part(user: User, rng: random.Random, registry: Registry | N
     return await roll_part(user, area, rng, part_type, registry)
 
 
+def roll_extras(rng: random.Random, registry: Registry | None = None) -> dict[str, int]:
+    """The extra drops one skill action or won fight rolls ({item id: quantity}, usually empty): a rare element spirit, any
+    element, in any skill. The caller adds them to its own drops so they show on its result screen like any item."""
+    extras = _rules(registry).extras
+    found: dict[str, int] = {}
+    if rng.randrange(extras.spirit_rate) == 0:
+        found[rng.choice(extras.spirits)] = 1
+    return found
+
+
 async def maybe_drop_weapon_part(user: User, rng: random.Random, registry: Registry | None = None) -> ItemInstance | None:
     """A won fight may drop a weapon part (combat is the main source), tier from the area you are in."""
     rules = _rules(registry)

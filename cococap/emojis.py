@@ -42,7 +42,6 @@ log = getLogger(__name__)
 # stops being used anywhere (so no artwork silently goes to waste).
 LEGACY = (
     "autominer", "cell", "cell_empty", "cell_upgraded", "wyrmhole",
-    "spirit_of_the_forest", "spirit_of_the_mines", "spirit_of_the_sea",
     "xp_bar_empty", "xp_bar_full", "xp_bar_left", "xp_bar_right",
 )
 

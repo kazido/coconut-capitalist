@@ -903,7 +903,7 @@ def test_flair_marks_rare_finds_and_not_the_everyday_ones():
     assert flair.level(REG.item("material_copper_ore")) == 0 and flair.level(REG.item("material_gold_ore")) == 0 and flair.level(REG.item("food_golden_sap")) == 0
     assert flair.level(REG.item("scroll_double_strike")) == 2  # scrolls are always a big moment
     assert flair.level(REG.item("material_iron_wedge")) == 1 and flair.level(REG.item("food_burger")) == 1
-    assert flair.level(REG.item("material_gilded_wedge")) == 2 and flair.level(REG.item("spirit_of_the_forest")) == 2
+    assert flair.level(REG.item("material_gilded_wedge")) == 2 and flair.level(REG.item("spirit_of_fire")) == 2
     assert flair.banner({"material_copper_ore": 5}) == ""
     assert "Rare drop" in flair.banner({"material_iron_wedge": 1}) and "SUPER RARE" in flair.banner({"material_iron_wedge": 1, "material_gilded_wedge": 1}).split("\n")[0]
 

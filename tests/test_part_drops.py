@@ -170,3 +170,21 @@ async def test_farm_harvest_screen_shows_the_part(db, monkeypatch):
     await click(nav, inter, "Harvest all")
     text = all_text(nav)
     assert "T2" in text and "Accent Part" in text
+
+
+def test_any_skill_action_can_drop_any_element_spirit_at_the_configured_rate():
+    """Owner 2026-11-22: the element spirits replaced the skill spirits; every action rolls the same extras."""
+    import random
+
+    from cococap.registry import get_registry
+    from cococap.services import smithing
+
+    extras = get_registry().smithing.extras
+    rng = random.Random(7)
+    n = extras.spirit_rate * 300
+    found: dict[str, int] = {}
+    for _ in range(n):
+        for item_id, q in smithing.roll_extras(rng).items():
+            found[item_id] = found.get(item_id, 0) + q
+    assert set(found) == set(extras.spirits)  # every element turns up
+    assert 0.8 * 300 < sum(found.values()) < 1.2 * 300  # about 1 in spirit_rate

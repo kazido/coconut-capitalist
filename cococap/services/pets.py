@@ -524,34 +524,6 @@ async def roll_food(skill: str, rolls: int, rng: random.Random, registry: Regist
     return found
 
 
-async def give_spirit(user: User, spirit_id: str, registry: Registry | None = None, pet_id: str | None = None) -> tuple[Pet, str]:
-    """Give a Spirit item to a pet (your active one unless you name another): +xp in that skill whenever it is active. One per skill per pet."""
-    reg = registry or get_registry()
-    spirit = reg.find_item(spirit_id)
-    if spirit is None or spirit.category != "pet_item" or not spirit.skill:
-        raise PetError("That isn't a Spirit.")
-    target = await _pet_to_look_after(user, pet_id, reg)
-    if spirit.skill in user.pethouse.pets[target].spirits:
-        raise PetError(f"Your {reg.pets[target].name} already carries the {spirit.skill} Spirit.")
-    try:
-        await user.remove_item(spirit_id, 1)
-    except ValueError:
-        raise PetError(f"You don't have a {spirit.name}.") from None
-    outcome: dict = {}
-
-    def take(house: Pethouse) -> None:
-        owned = house.pets.get(target)
-        if owned is not None and spirit.skill not in owned.spirits:
-            owned.spirits.append(spirit.skill)
-            outcome["pet"] = target
-
-    await user.update_pethouse(take)
-    if not outcome:
-        await user.add_item(spirit_id, 1)
-        raise PetError("That Spirit can't be given right now.")
-    return reg.pets[outcome["pet"]], spirit.skill
-
-
 async def bank_idle_haul(user: User, registry: Registry | None = None) -> str | None:
     """Bank the active pet's idle haul when a page opens (no button needed). Returns a short note if anything came in, else None."""
     if not user.pethouse.active:

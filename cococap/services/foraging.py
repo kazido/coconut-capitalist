@@ -505,6 +505,8 @@ async def fell_private(user: User, tree: Tree, rng: random.Random, registry: Reg
                        await releaf.drop_boost(reg), axe.stats.get("drop_amount", 0.0) if axe else 0.0)
     drops = stars.apply(drops, stars.progress(tree.zone, rules.zones), rng, reg)  # starred materials: how deep the forest is
     part = await smithing.maybe_drop_part(user, rng, reg)  # one part roll per tree felled
+    for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits (any skill drops any)
+        drops[item_id] = drops.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "foraging", rng, reg)  # one accessory roll per tree felled
     for scroll in roll_tree_scrolls(tree, rng, reg):  # a rare scroll per source (its species, its grain), one roll each whatever the size
         drops[scroll] += 1

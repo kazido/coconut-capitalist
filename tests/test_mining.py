@@ -373,7 +373,8 @@ def test_rows_are_rolled_once_and_stay_fixed():
 def test_gems_only_appear_deep():
     gems = set(RULES.reactor.core_gems)
     shallow = deep = 0
-    for seed in range(400):
+    # each core gem is 1 in 12,000 a cell, so enough runs that several turn up deep (400 runs expected under one)
+    for seed in range(4000):
         run = make_run(seed)
         shallow += sum(1 for c in run.row(1) if c and c[0] in gems)
         deep += sum(1 for c in run.row(D.floor - 1) if c and c[0] in gems)

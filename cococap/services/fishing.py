@@ -788,6 +788,8 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
         location = next(i for i, w in enumerate(rules.waters) if w.id == cast.water.id) + 1
         extras = stars.apply(extras, stars.progress(location, len(rules.waters)), rng or random.Random(), reg)
     part = await smithing.maybe_drop_part(user, rng or random.Random(), reg)  # one part roll per catch
+    for item_id, n in smithing.roll_extras(rng or random.Random(), reg).items():  # element spirits (any skill drops any)
+        extras[item_id] = extras.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "fishing", rng or random.Random(), reg)  # one accessory roll per catch
     for item_id, quantity in extras.items():
         await user.add_item(item_id, quantity)

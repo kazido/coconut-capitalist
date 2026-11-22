@@ -853,6 +853,8 @@ async def settle(user: User, battle: Battle, registry: Registry | None = None, r
 
     if part := await smithing.maybe_drop_weapon_part(user, rng, reg):
         result.part_line = smithing.part_line(part, reg)
+    for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits drop from fights too
+        result.items[item_id] = result.items.get(item_id, 0) + n
     class_key = (await current_class(user, reg))[0]
     if result.xp:
         await user.add_xp("combat", result.xp)

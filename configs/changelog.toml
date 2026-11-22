@@ -10,6 +10,12 @@
 #   major = true for a big change (shown with a star), false for a grouped list of small ones
 
 [[entry]]
+date = "2026-11-22"
+title = "Element spirits replace the skill spirits"
+body = "- The **Spirits of the Fields, Sea, Forest and Mines** are gone. In their place are six **element spirits**: Fire, Frost, Light, Shadow, Earth and Storm.\n- **Any skill or won fight** can drop any of them, very rarely (about 1 in 1,100 actions).\n- Every old spirit you held became **one element spirit**, picked at random.\n- Spirits can no longer be given to pets. A pet that already carries one keeps its xp bonus.\n- Element spirits will be traded to a wizard to put an element on your weapon parts (coming soon)."
+major = true
+
+[[entry]]
 date = "2026-11-20"
 title = "Watering cans grow crops faster"
 body = "- A can's power is now **growth per watering**: power 5 adds 1 growth cycle, power 10 adds 2, and so on (power / 5). The Tin can (power 3) has a 60% chance of 1 cycle.\n- Your can now waters **every** growing plot once an hour. There is no plot limit any more."

@@ -342,7 +342,7 @@ Pets are the gacha part of the bot, and **every pet gives a bonus somewhere in t
 (one at a time; `/pets` or the Pets shortcut on Home). They come from **Familiar Orbs** (treasure chests, boss loot,
 the shop at 1.5M), which hatch a random pet by rarity (`economy.toml` `[pets.orbs.<orb id>]`; three kinds: Lesser at 150k mostly common, Familiar at 1.5M, Greater at 15M mostly rare); a duplicate adds a **star**
 (up to 5; a fifth-star duplicate gives xp instead). Feed them **food** (and play with them active) to level them up to 100, and give them
-a **Spirit** item for +15% xp in its skill. A bonus is its listed value x stars (+25%
+(old saves only) a skill **Spirit** for +15% xp in its skill: spirits can no longer be given, since the skill spirits became the six element spirits for the wizards (2026-11-22, migration 0017; `docs/plans/forge-imbuing.md`). A bonus is its listed value x stars (+25%
 each) x level (a fresh pet does a tenth, a max one all of it). A level costs xp by the pet's rarity (`[pets.xp_scale]`: common quickest, legendary slowest); old saves were rescaled once (`Pethouse.curve_version`, `pets.upgrade_curve`) so no pet changed level.
 
 ### Pet sidekicks (idle work)
@@ -584,7 +584,7 @@ cast has a 1 in 35 chance (as rare as the hallucination itself) to bring up a **
 bites like any fish, but once you pull up the line it wants the numbers instead of arrows: you get 3 tries in a pop-up
 before it sinks. Opening it pays 20-60k bits, xp (at least 150, or a quarter of the xp it takes to finish your current level, so it stays worth
 opening as you grow) and a loot table (coral shards, a chance at a sturgeon, oarfish or
-leviathan pup, and 1 in 1,000 for the **Spirit of the Sea**). One hallucination at a time; the numbers are used up
+leviathan pup; spirits come from the shared extras roll instead, see below). One hallucination at a time; the numbers are used up
 when the chest opens or sinks. Everything is in `configs/fishing.toml` `[treasure]` (`TODO(balance)`): with these
 numbers about 1 catch in 60 turns into a chest, which is generous.
 

@@ -262,22 +262,6 @@ category = "key_item"
 price = 0
 sell_price = 1000000  # TODO(balance)
 
-[spirit_of_the_fields]
-name = "Spirit of the Fields"
-emoji = "👻"
-description = "Fused with the essence of the soil."
-wiki = "Give it to your active pet for a bonus in farming xp."
-rarity = 5
-skill = "farming"
-category = "pet_item"
-price = 0
-sell_price = 500000
-
-[spirit_of_the_fields.drop]
-rate = 1100
-min = 1
-max = 1
-
 [seed_ambrosia]
 name = "Ambrosia Seed"
 emoji = "🌱"
@@ -1001,22 +985,6 @@ kind = "rod"
 power = 3  # TODO(balance): grows with rarity
 requirement = 0
 
-[spirit_of_the_sea]
-name = "Spirit of the Sea"
-description = "Fused with the essence of the waters."
-wiki = "Give it to your active pet for a bonus in fishing xp."
-emoji = "<a:spirit_of_the_sea:1280682163037016117>"
-rarity = 5
-skill = "fishing"
-category = "pet_item"
-price = 0
-sell_price = 500000
-
-[spirit_of_the_sea.drop]
-rate = 1100
-min = 1
-max = 1
-
 [material_aged_feather]
 name = "Aged Feather"
 emoji = "🪶"
@@ -1099,22 +1067,6 @@ sell_price = 330000  # TODO(balance): flattened (was 500,000); see DESIGN.md 'Se
 rate = 100
 min = 1
 max = 2
-
-[spirit_of_the_forest]
-name = "Spirit of the Forest"
-description = "Fused with the essence of the forest."
-wiki = "Give it to your active pet for a bonus in foraging xp."
-emoji = "<a:spirit_of_the_forest:1280685027985854486>"
-rarity = 5
-skill = "foraging"
-category = "pet_item"
-price = 0
-sell_price = 400000  # TODO(balance): flattened (was 500,000); see DESIGN.md 'Sell prices'
-
-[spirit_of_the_forest.drop]
-rate = 1100
-min = 1
-max = 1
 
 [tool_axe_starter]
 name = "Starter Axe"
@@ -1304,22 +1256,6 @@ rate = 25000
 min = 1
 max = 1
 
-[spirit_of_the_mines]
-name = "Spirit of the Mines"
-description = "Fused with the essence of the earth."
-wiki = "Give it to your active pet for a bonus in mining xp."
-emoji = "<a:spirit_of_the_mines:1280694527119724624>"
-rarity = 5
-skill = "mining"
-category = "pet_item"
-price = 0
-sell_price = 160000  # TODO(balance): flattened (was 500,000); see DESIGN.md 'Sell prices'
-
-[spirit_of_the_mines.drop]
-rate = 1100
-min = 1
-max = 1
-
 [tool_pickaxe_rookie]
 name = "Rookie Pickaxe"
 emoji = "⛏️"
@@ -1351,7 +1287,6 @@ sell_price = 90000
 rate = 5
 min = 3
 max = 7
-
 
 # ---- more crops (balance: each crop pays roughly 20-30k bits an hour per watered plot, the seed already paid for) ------------------------
 [crop_blueberry]
@@ -1449,7 +1384,6 @@ sell_price = 450000  # TODO(balance)
 [seed_starfruit.seed]
 grows_into = "crop_starfruit"
 cycles = 80
-
 
 [crop_rustroot]
 name = "Rustroot"
@@ -1726,10 +1660,8 @@ rate = 1300
 min = 1
 max = 1
 
-
 # ---- longer tool chains: eight levels each (axe, pickaxe, rod). Power sets how much a tool earns, and the steps are tuned so level N earns about the
 # same in every skill: x1, x1.5, x2.6, x4, x6, x9, x13, x18 of a starter tool (python -m scripts.balance prints it). Each step costs about 5x the last.
-
 
 [material_rotation_wedge]
 name = "Rotation Wedge"
@@ -2613,3 +2545,65 @@ price = 1000  # TODO(balance)
 sell_price = 100  # TODO(balance)
 [food_pet_biscuit.pet_food]
 tier = 1
+
+# ---- Element spirits (plan: docs/plans/forge-imbuing.md). Any skill or won fight can drop any of them (configs/smithing.toml [extras]);
+# the wizards trade one for imbuing a weapon part with its element. TODO(art): real emoji named by id.
+[spirit_of_fire]
+name = "Spirit of Fire"
+emoji = "🔥"
+description = "Embers that never cool."
+wiki = "Trade it to a wizard to imbue a weapon part with Fire. Drops from any skill or fight, very rarely."
+rarity = 5
+category = "key_item"
+price = 0
+sell_price = 250000  # TODO(balance)
+
+[spirit_of_frost]
+name = "Spirit of Frost"
+emoji = "❄️"
+description = "A breath of the deep cold."
+wiki = "Trade it to a wizard to imbue a weapon part with Frost. Drops from any skill or fight, very rarely."
+rarity = 5
+category = "key_item"
+price = 0
+sell_price = 250000  # TODO(balance)
+
+[spirit_of_light]
+name = "Spirit of Light"
+emoji = "🌟"
+description = "A mote of pure dawn."
+wiki = "Trade it to a wizard to imbue a weapon part with Light. Drops from any skill or fight, very rarely."
+rarity = 5
+category = "key_item"
+price = 0
+sell_price = 250000  # TODO(balance)
+
+[spirit_of_shadow]
+name = "Spirit of Shadow"
+emoji = "🌑"
+description = "A shade that drinks the light."
+wiki = "Trade it to a wizard to imbue a weapon part with Shadow. Drops from any skill or fight, very rarely."
+rarity = 5
+category = "key_item"
+price = 0
+sell_price = 250000  # TODO(balance)
+
+[spirit_of_earth]
+name = "Spirit of Earth"
+emoji = "🪨"
+description = "The patient weight of stone."
+wiki = "Trade it to a wizard to imbue a weapon part with Earth. Drops from any skill or fight, very rarely."
+rarity = 5
+category = "key_item"
+price = 0
+sell_price = 250000  # TODO(balance)
+
+[spirit_of_storm]
+name = "Spirit of Storm"
+emoji = "⚡"
+description = "Lightning held in a jar."
+wiki = "Trade it to a wizard to imbue a weapon part with Storm. Drops from any skill or fight, very rarely."
+rarity = 5
+category = "key_item"
+price = 0
+sell_price = 250000  # TODO(balance)

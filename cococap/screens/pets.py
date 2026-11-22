@@ -89,13 +89,6 @@ class PetScreen(Screen):
         else:
             body.append(text(f"-# {emojis.icon('food', '🍽️')} Pets level on the food your skills drop (Acorn Mix from trees, Fish Flakes from fishing, "
                              "Stone Biscuits from the mine, Harvest Mash from harvests) or Pet Biscuits from the shop. Food of a pet's own skill is worth more. Crops fuel its idle work."))
-        spirits = [(reg.item(i), q) for i, q in owned_items.items() if q > 0 and (it := reg.find_item(i)) and it.category == "pet_item"
-                   and it.skill and it.skill not in mine.spirits]
-        if spirits:
-            body.append(row(select("Give a Spirit to your pet...", [
-                discord.SelectOption(label=f"{s.name} ×{q}", value=s.id, emoji=s.emoji,
-                                     description=f"+{rules.spirit_bonus:.0%} {s.skill} xp while it is active") for s, q in spirits][:25],
-                                   self._spirit)))
         return Page("Pets", body, accent=0x27AE60)
 
     async def _sidekick_block(self, body: list, pet, mine, house, owned_items: dict, reg) -> None:
@@ -189,10 +182,6 @@ class PetScreen(Screen):
         await interaction.response.send_modal(PromptModal(
             f"Feed {reg.item(crop_id).name}", f"How many? (you have {have:,})", submitted, default=str(have), max_length=9,
             description=self._food_note(reg.item(crop_id), reg.pets[pet_id], reg)))
-
-    async def _spirit(self, interaction: discord.Interaction, values: list[str]) -> None:
-        pet, skill = await pets.give_spirit(self.user, values[0], pet_id=self.focus_id(self.user.pethouse))
-        await self.refresh(interaction, f"{emojis.icon('sparkle', '✨')} {pet.name} now carries the {skill} Spirit.")
 
 
 def orb_items(reg=None):

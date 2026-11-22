@@ -171,21 +171,21 @@ async def test_feeding_refuses_nonsense_and_crops_and_keeps_your_food(db):
     assert await user.item_quantity(food.id) == 5 and await user.item_quantity("crop_lemon") == 5 and user.pethouse.pets["cinder"].xp == 0
 
 
-async def test_a_spirit_adds_xp_for_its_skill_only_while_that_pet_is_active_and_only_once(db):
+async def carry_spirit(user, pet_id: str, skill: str) -> None:
+    """Spirits can no longer be given (the skill spirits became element spirits for the wizards), but a pet that
+    already carries one keeps its bonus. Tests set that up directly."""
+    await user.update_pethouse(lambda house: house.pets[pet_id].spirits.append(skill))
+
+
+async def test_a_carried_spirit_adds_xp_for_its_skill_only_while_that_pet_is_active(db):
     user = await with_pet("cinder")
-    await user.add_item("spirit_of_the_sea", 2)
-    pet, skill = await pets.give_spirit(user, "spirit_of_the_sea", REG)
-    assert pet.id == "cinder" and skill == "fishing" and await user.item_quantity("spirit_of_the_sea") == 1
+    await carry_spirit(user, "cinder", "fishing")
     assert await pets.xp_bonus(user, "fishing", REG) == pytest.approx(RULES.spirit_bonus)
     assert await pets.xp_bonus(user, "mining", REG) == 0
-    with pytest.raises(pets.PetError, match="already carries"):
-        await pets.give_spirit(user, "spirit_of_the_sea", REG)
-    assert await user.item_quantity("spirit_of_the_sea") == 1  # not wasted
     await with_pet("drizzle", active=False)
     await pets.set_active(user, "drizzle", REG)
     assert await pets.xp_bonus(user, "fishing", REG) == 0  # the Spirit stays with the dog
-    with pytest.raises(pets.PetError, match="isn't a Spirit"):
-        await pets.give_spirit(user, "fish_cod", REG)
+    assert not hasattr(pets, "give_spirit")  # owner 2026-11-22: no new spirits for pets
 
 
 # ---- the bonuses really do things -----------------------------------------------------------------------------------------------
@@ -200,8 +200,7 @@ async def test_the_dog_pays_more_work_wages(db):
 async def test_the_koala_and_spirits_raise_skill_xp(db):
     user = await with_pet("haze")
     assert await xp_multiplier(user.id, REG, "fishing") == pytest.approx(1 + REG.pets["haze"].bonuses[0].value)
-    await user.add_item("spirit_of_the_mines", 1)
-    await pets.give_spirit(user, "spirit_of_the_mines", REG)
+    await carry_spirit(user, "haze", "mining")
     mine = await xp_multiplier(user.id, REG, "mining")
     assert mine == pytest.approx(1 + REG.pets["haze"].bonuses[0].value + RULES.spirit_bonus)
     assert await xp_multiplier(user.id, REG, "fishing") < mine  # the Spirit is for mining only
@@ -335,12 +334,12 @@ async def test_opening_an_orb_from_the_orbs_page_shows_a_result_page(db, monkeyp
     assert nav.screen.id == "pets" and "Drizzle" in all_text(nav) and "⭐⭐" in all_text(nav)
 
 
-async def test_the_pet_house_switches_pets_feeds_skill_food_and_hands_over_spirits(db):
+async def test_the_pet_house_switches_pets_and_feeds_skill_food(db):
     user = await with_pet("cinder", xp=0)
     await with_pet("drizzle", active=False)
     food = next(i for i in REG.items.values() if i.category == "pet_food")
     await user.add_item(food.id, 4)
-    await user.add_item("spirit_of_the_forest", 1)
+    await user.add_item("spirit_of_fire", 1)  # an element spirit is for the wizards, never offered to a pet
     nav, inter = await hub("pets")
     assert "Cinder" in all_text(nav) and "work" in all_text(nav).lower()
     await choose(nav, inter, select_named(nav, "Look at a pet"), "drizzle")
@@ -357,10 +356,7 @@ async def test_the_pet_house_switches_pets_feeds_skill_food_and_hands_over_spiri
     await modal._handler(inter, "3")
     await user.refresh()
     assert user.pethouse.pets["drizzle"].xp == before + 3 * round(pets.food_xp(food, REG) * pets.food_multiplier(REG.pets["drizzle"], food, REG)) and await user.item_quantity(food.id) == 1
-    await choose(nav, inter, select_named(nav, "Give a Spirit"), "spirit_of_the_forest")
-    await user.refresh()
-    assert user.pethouse.pets["drizzle"].spirits == ["foraging"] and "Spirit" in all_text(nav)
-    assert not [s for s in nav.walk_children() if getattr(s, "placeholder", "").startswith("Give a Spirit")]  # none left to give
+    assert not [s for s in nav.walk_children() if getattr(s, "placeholder", "").startswith("Give a Spirit")]
 
 
 async def test_the_home_page_links_to_the_pet_house(db):

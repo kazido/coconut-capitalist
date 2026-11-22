@@ -283,3 +283,32 @@ def test_rename_map_spots_migration_swaps_saved_location_ids(tmp_path):
     assert json.loads(con.execute("SELECT data FROM community_state WHERE key = 'k'").fetchone()[0]) == {"zone": "gale_cliffs", "shadow_garden": 2}
     stats = dict(con.execute("SELECT name, value FROM user_stats WHERE user_id = 7").fetchall())
     assert stats == {"kills_shadow_garden": 4, "crown_harbor_x": 5}  # summed into the existing row, renamed as a whole token
+
+
+def test_the_skill_spirits_become_one_random_element_spirit_each(tmp_path):
+    """Migration 0017: every old skill spirit (any star) becomes ONE element spirit; nothing else is touched."""
+    import sqlite3
+
+    from cococap.registry import get_registry
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    upgrade_sync(url, "0016")
+    con = sqlite3.connect(tmp_path / "old.db")
+    cols = [(r[1], r[2]) for r in con.execute("PRAGMA table_info(users)") if r[3] and r[4] is None]
+    for uid in (1, 2):
+        values = {name: (uid if name == "discord_id" else "x" if "CHAR" in kind.upper() or kind.upper() == "TEXT" else 0) for name, kind in cols}
+        con.execute(f"INSERT INTO users ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
+    con.executemany(
+        "INSERT INTO user_items (user_id, item_id, quantity) VALUES (?, ?, ?)",
+        [(1, "spirit_of_the_sea", 3), (1, "spirit_of_the_mines_s2", 1), (1, "spirit_of_fire", 2), (2, "material_copper_ore", 4)],
+    )
+    con.commit()
+    con.close()
+    upgrade_sync(url)
+    con = sqlite3.connect(tmp_path / "old.db")
+    items = {(u, i): q for u, i, q in con.execute("SELECT user_id, item_id, quantity FROM user_items")}
+    elements = set(get_registry().smithing.extras.spirits)
+    assert not [i for _, i in items if i.startswith("spirit_of_the")]
+    assert sum(q for (u, i), q in items.items() if u == 1 and i in elements) == 3 + 1 + 2  # one each, plus the fire spirit already held
+    assert all(i in elements for (u, i) in items if u == 1)
+    assert items[(2, "material_copper_ore")] == 4
