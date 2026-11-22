@@ -1,24 +1,43 @@
-Status: IDEA, not started. Owner is "thinking of" it; confirm the open questions before building.
+Status: DESIGN IN PROGRESS (owner interview 2026-11-22). Weapon trait list and part rules decided; tool trait list, amounts and build not started.
 
-# Separate tool parts and weapon parts
+# Separate weapon parts and tool parts
 
-## Idea
-Today parts are generic: a tool = 1 Base + 1 Trim + 1 Accent and any part fits any kind (see `tools-smithing.md`).
-Split them: **tool parts** (pickaxe, axe, rod, can) and **weapon parts** (sword, bow, staff, shield). Weapons are smithed
-from weapon parts only, tools from tool parts only.
+## Decided
+- **Weapon parts are 2: Core + Binding** (core = blade / limbs / crystal / face; binding = grip / string / handle / strap). Tools keep Base / Trim / Accent. Weapons are smithed from weapon parts only, tools from tool parts only.
+  Needs T1-T8 art for both weapon parts (16 icons, via `make-emoji`, owner approves). Same power-per-tier table as tools for now (TODO(balance): 2 parts vs 3).
+- **Drops**: combat is the main source of weapon parts (by zone/area tier); gathering actions also have a small trickle (about a tenth of the tool-part rate) so non-fighters can build a weapon.
+- **Stacking is allowed**: the same trait can sit on both parts and add up. Builds are meant to differ: stack one trait, or spread. Hard caps on the dangerous stats (Violent: 30% total).
+- **Traits rolled and kept per part, by tier** (applies to weapon parts; whether tool parts follow it is still to decide):
 
-## Open questions (ask the owner, one at a time)
-- Do weapon parts drop from combat only, and tool parts from the four gathering skills? (Combat is paused, so weapon drops wait.)
-- Same 3 slots (Base/Trim/Accent) for weapons, or weapon-specific slots (blade/hilt/guard)?
-- Do existing parts become tool parts, with weapon parts starting from zero?
-- Same power-per-tier and trait rules? Weapon-only traits (damage, crit) now allowed since the pool is separate.
+| Part tier | Rolled | Kept per part | Weapon total |
+|---|---|---|---|
+| T1-T2 | 1-2 | 1 | 2 |
+| T3 | 3 | 1 | 2 |
+| T4 | 3 | 2 | 4 |
+| T5-T6 | 3-4 (T5 is where 4 starts) | 2 | 4 |
+| T7 | 3-4 | 3 | 6 |
+| T8 | 4 | all 4 | 8 |
 
-## Touch points (search first)
-- `configs/items.toml` part items + `configs/smithing.toml` (traits, part kinds), `registry/models.py`
-- `services/smithing.py` (which parts a kind accepts), `services/equipment.py`, `services/tool_effects.py` `WEAPON_KINDS`
-- `screens/smithing.py` and the Parts tab (filter by tool vs weapon), part drop tables, starter-part migration
-- Tests pinned to generic parts; run `balance-check` after.
+- **Weapon traits (9)**. Combat engine hooks needed for each (today a weapon only contributes its power in `combat.build_player`):
+  - Offense: **Keen Edge** (+crit chance), **Brutal** (+crit damage), **Swift** (+speed), **Violent** (after you use a skill, % chance to act again at once; no chain on the bonus move; total capped at 30%).
+  - Defense: **Vital** (+max hp), **Bulwark** (+defense), **Thorns** (reflect a % of damage back; reuses the `reflect` effect).
+  - Sustain: **Leech** (heal a % of damage dealt), **Second Wind** (regen a % of max hp per turn).
+  - Rejected: Quickened (cooldown tricks break skill balance), Warding, Flow, Piercing, utility/xp traits. No plain "+damage %" trait on purpose (Power Core already adds power; avoids a damage meta).
+- Amounts per quality grade are TODO(balance); the other stats must be strong enough that a non-damage stack feels strong in its own way (sim row in `scripts/balance.py`).
+
+## Later (owner ideas)
+- A drop that levels up a trait (a one-time boost).
+- Cadrega City **Customs shop**: swap parts out to try different traits (builds on `smithing.swap_part`).
+
+## Tool traits (not decided)
+- Skill traits (Vein Sense, Ore Bounty, Steady Hold, Sharp Cut, Seasoned, Lure, Deepcall, Fertile Blade, Gleaner) move from accessories onto parts as kind-specific traits.
+  A part can hold generic and kind-specific traits; kind-specific ones are only pickable when smithing that kind, generic ones work on any. Accessories then need a new role.
+- Open: the full 7-10 tool trait list, whether tool parts use the tier table above, tool trait caps.
+
+## Touch points
+`configs/smithing.toml` (trait tables, part types per family, `fresh_traits`), `registry/models.py`, `services/smithing.py` (`smith`, `_fits`, `roll_part`, `swap_part`),
+`services/equipment.py`, `services/tool_effects.py` (`WEAPON_KINDS`), `services/combat.py` (`build_player` + engine hooks), `screens/smithing.py`, part drop tables, `configs/items.toml`
+part items, `configs/accessories.toml`, plus tests pinned to generic parts and `balance-check`.
 
 ## Done when
-A weapon can only be smithed from weapon parts, tool parts can't go into weapons, drops and the Parts tab show both,
-and the plan docs / STATUS are updated.
+A weapon can only be smithed from weapon parts, tool parts can't go into weapons, the weapon traits work in a fight, drops and the Parts tab show both kinds, and the plan docs / STATUS are updated.
