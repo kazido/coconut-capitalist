@@ -1,0 +1,13 @@
+Class,Resource,Weapon type,Identity (your words),Notes
+Melee,rage,Sword,"Generic damage output, a nice blend between single target and AOE damage.",
+Melee,rage,Axe,,
+Melee,rage,Daggers,,
+Archer,focus,Bow,,
+Archer,focus,Crossbow,,
+Archer,focus,Sling,,
+Wizard,mana,Wand,,
+Wizard,mana,Staff,,
+Wizard,mana,Orb,,
+Tank,guard,Shield,,
+Tank,guard,Mace and board,,
+Tank,guard,Gauntlets,,
