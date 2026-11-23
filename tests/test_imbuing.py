@@ -44,6 +44,7 @@ async def test_the_dune_wizard_imbues_a_core_for_a_spirit_and_a_fee(db):
     assert smithing.element_of(imbued) == "fire" and imbued.rolled["tier"] == 3  # the tier is kept
     assert await user.item_quantity(forge.spirit_of("fire")) == 0
     assert await user.get_bits() == bits - DUNE.fee[2]
+    assert await user.get_stat("imbued:core") == 1 and await user.get_stat("imbued:binding") == 0  # (quests)
 
 
 async def test_each_wizard_takes_only_his_own_part_type(db):

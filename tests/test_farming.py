@@ -178,6 +178,7 @@ async def test_planting_uses_a_seed_and_only_goes_on_an_empty_plot_you_own(db):
     user = await farmer(seed_apple=2)
     await f.plant(user, 1, "seed_apple", now=T0)
     assert await user.item_quantity("seed_apple") == 1
+    assert await user.get_stat("planted") == 1  # (quests; the failed plantings below do not count)
     plot = f.plot_of(await user.skill("farming"), 1)
     assert plot.crop_id == "seed_apple" and plot.cycle == 0 and plot.since == T0 // HOUR
     with pytest.raises(f.FarmingError, match="already growing"):

@@ -97,6 +97,7 @@ async def test_buying_charges_the_listed_price_and_gives_the_part_as_rolled(db):
     before = await user.get_bits()
     bought = await market.buy(user, "merchant", 0, NOW)
     assert await user.get_bits() == before - offer.price == before - bought.price
+    assert await user.get_stat("market_bought:merchant") == 1  # (quests)
     part = (await user.instances())[-1]
     assert part.template_id == f"part_{offer.part_type}"
     assert int(part.rolled["tier"]) == offer.tier
@@ -156,6 +157,7 @@ async def test_each_area_shop_sells_its_own_tier_with_one_random_trait_at_a_prem
     shown = await market.area_next(user, "base")
     assert shown == await market.area_next(user, "base")  # looking again does not reroll it
     part = await market.buy_area_part(user, "base")
+    assert await user.get_stat("area_parts_bought") == 1  # (quests)
     await user.refresh()
     assert part.template_id == "part_base" and part.rolled["tier"] == 1 and len(part.traits) == rules.traits
     assert tuple(part.traits) == shown  # you get exactly the traits you were shown

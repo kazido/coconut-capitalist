@@ -140,6 +140,7 @@ async def test_win_carries_hp_then_boss_fight_settles_both(db):
     await dungeon.finish_boss(run)
     assert run.outcome == "win"
     for u in (p1, p2):
+        assert await u.get_stat("dungeons_cleared") == 1  # (quests: every member who fought)
         assert (await u.skill("combat")).xp > xp_before[u.id]
         assert dungeon.run_of(u.id) is None
 

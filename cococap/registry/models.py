@@ -2267,3 +2267,71 @@ class LevelRules(_Data):
     stat_step: float = Field(gt=0)
     stats: dict[str, list[str]]  # skill -> its stat cycle
     milestones: list[LevelMilestone] = Field(default_factory=list)
+
+
+# ---- Quests (configs/quests.toml, services/quests.py) ----------------------------------------------------------------------------------------
+QUEST_GOAL_KINDS = ("stat", "skill_stat", "kills", "level", "ship_tier", "mastery_nodes", "pets_owned", "held", "best")
+QUEST_COUNTED_FROM_START = ("stat", "skill_stat", "kills")  # lifetime counters: a baseline is stored when the quest starts
+
+
+class QuestGoal(_Data):
+    """What a quest asks for. `kind` picks which of key/skill/field/enemy/item is read (the loader checks them all)."""
+
+    kind: Literal["stat", "skill_stat", "kills", "level", "ship_tier", "mastery_nodes", "pets_owned", "held", "best"]
+    target: int = Field(ge=1)
+    key: str = ""  # stat, best: the user stat name
+    skill: str = ""  # skill_stat, level
+    field: str = ""  # skill_stat: a field of that skill's stats (fish_caught, trees_chopped, ...)
+    enemy: str = ""  # kills
+    item: str = ""  # held
+    unit: str = ""  # shown after the numbers: "fish", "trees"
+
+
+class QuestReward(_Data):
+    bits_mult: float = Field(default=1.0, ge=0)  # x the area's default bits (`[rewards] bits`)
+    items: dict[str, int] = Field(default_factory=dict)
+    part: bool = False  # a smithing part, rolled like a level milestone (tier weights of area + 1)
+
+
+class Quest(_Data):
+    id: str
+    area: str
+    chain: Literal["story", "side"]
+    title: str
+    text: str  # the one line on the Quests page
+    speaker: str = "companion"  # "companion" or an NPC name
+    intro: list[str] = Field(default_factory=list)  # dialogue, one line per Continue, the first time you open the quest
+    outro: list[str] = Field(default_factory=list)  # dialogue on Claim
+    goal: QuestGoal
+    reward: QuestReward = Field(default_factory=QuestReward)
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v: str) -> str:
+        return check_id(v)
+
+
+class Companion(_Data):
+    """The travelling companion who tells the story. TODO(owner): placeholder name and portrait."""
+
+    name: str
+    emoji: str = "🥥"
+    portrait: str = "companion"
+
+
+class QuestRules(_Data):
+    companion: Companion
+    bits: list[int] = Field(min_length=1)  # default reward bits per area (index = area index); a quest pays this x bits_mult
+    quests: list[Quest] = Field(default_factory=list, alias="quest")
+
+    model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)
+
+    def quest(self, quest_id: str) -> Quest:
+        return next(q for q in self.quests if q.id == quest_id)
+
+    @model_validator(mode="after")
+    def _unique(self):
+        ids = [q.id for q in self.quests]
+        if dupes := sorted({i for i in ids if ids.count(i) > 1}):
+            raise ValueError(f"duplicate quest ids {dupes}")
+        return self

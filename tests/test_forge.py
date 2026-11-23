@@ -61,6 +61,7 @@ async def test_the_forge_makes_each_specialty_weapon_and_charges_nits(db, kind):
     weapon = await forge.forge_weapon(user, kind, core.id, binding.id, {}, random.Random(0), REG)
     assert REG.item(weapon.template_id).tool.kind == kind and set(weapon.parts) == {"core", "binding"}
     assert await user.item_quantity(NIT) == 100_000 - smithing.nit_cost((2, 2), REG)
+    assert await user.get_stat("forged") == 1 and await user.get_stat("smithed_weapons") == 1  # (quests)
 
 
 async def test_the_forge_refuses_when_nits_are_short_and_keeps_the_parts(db):
