@@ -92,10 +92,10 @@ async def test_the_map_shows_the_forge_only_in_its_area(db):
     gate = REG.areas.gate("forge")
     after = REG.areas.areas[REG.areas.area_index(gate.area) + 1].id
     await stand_in(user, gate.area, highest=after)
-    nav, _ = await hub("map")
+    nav, _ = await hub("map", tab="shops")
     assert REG.forge.name in all_text(nav)
     await stand_in(user, after)
-    nav, _ = await hub("map")
+    nav, _ = await hub("map", tab="shops")
     assert REG.forge.name not in all_text(nav)
 
 

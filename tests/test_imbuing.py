@@ -172,7 +172,7 @@ async def test_the_wizard_screen_lists_only_his_part_type(db):
 async def test_the_map_shows_a_wizard_only_in_his_area_and_he_greets_you_first(db):
     user = await User.get(1)
     await stand_in(user, "twilight_desert")
-    nav, inter = await hub("map")
+    nav, inter = await hub("map", tab="shops")
     assert DUNE.name in all_text(nav) and GLADE.name not in all_text(nav)
     from tests.test_hub import buttons
 
