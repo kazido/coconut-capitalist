@@ -56,6 +56,7 @@ async def apply_scroll(user: User, scroll_id: str, instance_id: int, registry: R
             for other in others[: max(0, len(result.enchants) - cap)]:
                 await smithing.refund_enchant(user, other, result.enchants[other], reg)
                 result = await user.set_enchant_level(instance_id, other, 0)
+        await user.inc_stat("enchants_applied")  # quests
         return result
     except Exception:
         await user.add_item(scroll_id, 1)  # the enchant didn't take: the scroll is not wasted

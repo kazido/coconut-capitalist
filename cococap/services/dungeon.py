@@ -271,7 +271,10 @@ async def finish_boss(run: Run, registry: Registry | None = None) -> dict[int, c
             return run.results
         results = run.results
         for m in run.active():
-            results[m.user_id] = await combat.settle(await User.get(m.user_id), battle, reg, run.rng)
+            member = await User.get(m.user_id)
+            results[m.user_id] = await combat.settle(member, battle, reg, run.rng)
+            if battle.outcome == "win":
+                await member.inc_stat("dungeons_cleared")  # quests
             _tally(m, results[m.user_id])
         run.outcome = battle.outcome
         _changed(run)

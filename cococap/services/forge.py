@@ -61,7 +61,9 @@ async def forge_weapon(
         raise GameRuleError("The Forge makes the specialty weapons; the basic ones are made on the Smithing page.")
     if (problem := await where_text(user, reg)) is not None:
         raise GameRuleError(problem)
-    return await smithing.build_weapon(user, kind, core_id, binding_id, picks, rng, reg)
+    weapon = await smithing.build_weapon(user, kind, core_id, binding_id, picks, rng, reg)
+    await user.inc_stat("forged")  # quests
+    return weapon
 
 
 # ---- imbuing: the two wizards put an element on a loose weapon part ------------------------------------------------------------------------
@@ -122,6 +124,7 @@ async def imbue(user: User, imbuer_id: str, part_id: int, element: str, registry
         raise GameRuleError(f"{who.name} wants {fee:,} bits for that part.") from None
     await user.remove_item(spirit, 1)
     await user.set_instance_rolled(part.id, {**part.rolled, "element": element})
+    await user.inc_stat(f"imbued:{slot}")  # quests (imbued:core / imbued:binding)
     return await user.instance(part.id)
 
 
