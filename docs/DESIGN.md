@@ -1254,3 +1254,17 @@ You still break into / slip into one, the mine banks and shows its reward screen
   one notice per page (◀ ▶ Close). Ids are stored in `Settings.seen_notices` only once the send worked, so a failed popup retries next time.
 - **News page:** More -> News (`screens/news.py`, tabs Messages and Changelog): `services/news.pages` packs entries onto ~1800-char pages.
 - **Upkeep rule:** player-visible change = changelog entry; one players may ask about = also a notice (CLAUDE.md, finish-feature skill).
+
+## Quests (the story and side quests)
+
+- **Data:** `configs/quests.toml`: `[companion]` (Coco, a placeholder), `[rewards] bits` (default per area) and `[[quest]]` rows: `id, area, chain (story | side), title, text,
+  speaker, intro/outro (dialogue lines), goal {kind, target, ...}, reward {bits_mult, items, part}`. The loader (`Registry._validate_quests`) checks every skill, stat field,
+  enemy and item id. The draft is 51 quests: per area 3-5 story steps (optional, in order) and 3 side quests.
+- **Goals** read counters the game already keeps. `stat` / `skill_stat` / `kills` count from when the quest becomes active (a baseline is stored); `level`, `ship_tier`, `mastery_nodes`,
+  `pets_owned`, `held`, `best` compare the current value. New counters: `fights_won`, `dungeons_cleared`, `planted`, `smithed_tools`/`smithed_weapons`, `forged`, `imbued:<core|binding>`,
+  `enchants_applied`, `crafted`, `market_bought:<shop>`, `area_parts_bought`.
+- **Service** (`services/quests.py`): `status` (locked / active / ready / claimed + progress), `claim` (once, atomic; bits = area default x `bits_mult`, items, and a smithing part
+  rolled with the tier weights of area + 1), `ready_count`. An area's quests open once it is reached; a story step opens when the one before it is claimed. State: community key `quests:<uid>`.
+- **UI:** the Map's Quests tab (`screens/map.py` `QuestsPane`): story and side quests of the area (a dropdown looks at other reached areas), Talk (the intro dialogue, first time highlighted)
+  and Claim (pays, then the outro dialogue). Finished quests can be claimed anywhere. Home lights the Map button, and the Map tab shows a "Quest ready" line.
+- **Later phases** add steps (armor, the Appraiser). The story's last step is a closing "for now" (the Hollow King dungeon is teased).

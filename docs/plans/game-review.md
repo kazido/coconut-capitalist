@@ -110,7 +110,7 @@ bits + a material, more for higher tiers. Armor's quality (from stars) is reroll
 - **Watch (not this review):** casino/minigames, Releaf, community trees, shipments: fine, but each is a separate "game" to keep balanced.
 
 ## 8. Build order (each its own plan, in this order)
-1. **Map split + Quests system + the 7-area story** (independent of gear; teaches the game; uses existing counters).
+1. **Map split + Quests system + the 7-area story** (independent of gear; teaches the game; uses existing counters). **BUILT (phase 1, on the design worktree branch):** Map/Shops/Quests tabs, `configs/quests.toml` (51 draft quests), `services/quests.py`; see DESIGN.md "Quests". Later phases add their own quest steps (armor, the Appraiser).
 2. **Part quality + no trait picking + cut restricted** (one gear rule; migration gives existing parts a quality from their tool's grade).
 3. **Bands and walls**: weapon power table, enemy per-zone multipliers, wall rewards, ship combat floors; a combat sim row per band in
    `scripts/balance.py` and a guard test (a band-N player wins band N, struggles in band N+1).
