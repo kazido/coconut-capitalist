@@ -106,7 +106,7 @@ def _part_rows(instances: list[ItemInstance]) -> list[tuple]:
 
 
 def part_lines(instances: list[ItemInstance]) -> list[str]:
-    """Smithing parts (unique instances: base, trim, accent) as inventory lines, e.g. "Base Part (T2) 💪"."""
+    """Smithing parts (unique instances: base, trim) as inventory lines, e.g. "Base Part (T2) 💪"."""
     return [line for _, _, line in _part_rows(instances)]
 
 

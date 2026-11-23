@@ -13,7 +13,7 @@ class ItemInstance:
     enchants: dict[str, int] = field(default_factory=dict)
     traits: list[str] = field(default_factory=list)
     smith_id: int | None = None  # set only for tools a player smithed
-    parts: dict | None = None  # smithed tools: {"base": {"tier", "trait"}, "trim": ..., "accent": ...}
+    parts: dict | None = None  # smithed tools: {"base": {"tier", "trait"}, "trim": ...}
     quality: str | None = None
     cosmetic: dict = field(default_factory=dict)
     created_at: datetime | None = None  # when it was made (a smithed tool: its craft date)

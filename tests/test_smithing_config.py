@@ -12,10 +12,10 @@ from cococap.registry.models import PART_TIERS
 KINDS = ("pickaxe", "rod", "axe", "can")
 
 
-def test_smithing_config_loads_with_three_part_types():
+def test_smithing_config_loads_with_two_part_types():
     rules = get_registry().smithing
     assert rules is not None
-    assert rules.part_types == ["base", "trim", "accent"]
+    assert rules.part_types == ["base", "trim"]
 
 
 def test_tier_power_increases_across_all_seven_tiers():
@@ -26,7 +26,7 @@ def test_tier_power_increases_across_all_seven_tiers():
 
 def test_every_part_type_shares_one_power_table():
     rules = get_registry().smithing
-    assert list(rules.tiers) == ["power"]  # one table, so base, trim and accent can never differ
+    assert list(rules.tiers) == ["power"]  # one table, so base and trim can never differ
     assert len({rules.tier_power(t) for t in range(1, PART_TIERS + 1)}) == PART_TIERS
 
 

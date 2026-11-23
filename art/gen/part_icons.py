@@ -1,11 +1,10 @@
-"""Smithing part icons: one drawing per part type (Base, Trim, Accent), tinted by tier with the shared TIERS ramps.
+"""Smithing part icons: one drawing per part type (Base, Trim), tinted by tier with the shared TIERS ramps.
 
-24 emoji: part_<type>_t<n>, n = 1..8 (docs/plans/tools-smithing.md, Art). Parts are items like any other, so each
+16 tool emoji: part_<type>_t<n>, n = 1..8 (docs/plans/tools-smithing.md, Art). Parts are items like any other, so each
 sits in the rarity frame (art/rarity_style.py) of its rarity, and a part's tier IS its rarity (1 Common .. 8 Celestial). Every part uses the 4 letters P p q Q
 (light -> dark) = TIERS[n], so a tier-3 part has exactly the colour a tier-3 head or handle has on a tool.
   base    an ingot block: the working end a tool is forged from
   trim    a wrapped grip: what you hold
-  accent  a cut gem: the small finishing piece
   core    a bare blade blank: the working end of a weapon (blade / limbs / crystal / face)
   binding a bladeless hilt: what holds a weapon together (grip / string / strap)
 Run: python art/gen/part_icons.py art/sprites/parts.toml
@@ -52,16 +51,6 @@ def drawings():
                     ch = "Q"  # the shadowed underside
             c.put(x, y, ch)
     out["trim"] = keep_edge(grab(c))
-
-    # Accent: a cut gem. Crown (top) lit, table pixel brightest, pavilion split light/dark down the middle.
-    c.fill(poly([(3, 7), (6, 4), (10, 4), (13, 7)]), "p")
-    c.fill(poly([(6, 4), (10, 4), (9, 6), (7, 6)]), "P")
-    c.fill(poly([(3, 7), (13, 7), (8, 13)]), "q")
-    c.fill(poly([(3, 7), (8, 7), (8, 13)]), "p")
-    for x in range(4, 13):
-        c.put(x, 7, "Q" if x > 8 else "q")  # the girdle line between crown and pavilion
-    c.put(7, 5, "P")
-    out["accent"] = keep_edge(grab(c))
 
     # Core: a broad bare blade blank, point to the top-right, a thin tang at the bottom-left, no hilt (that is the binding's job).
     # Much wider than the trim grip and with a sharp point, so the two never read alike. Lit edge top-left, a dark fuller

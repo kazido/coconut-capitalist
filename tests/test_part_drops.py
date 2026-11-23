@@ -30,14 +30,14 @@ def set_part_chance(monkeypatch, chance: float) -> None:
 async def parts_held(user: User) -> int:
     """Stackable items named part_* must stay at zero: parts are instances, not stock."""
     total = 0
-    for part_id in ("part_base", "part_trim", "part_accent"):
+    for part_id in ("part_base", "part_trim"):
         total += await user.item_quantity(part_id)
     return total
 
 
 def assert_one_part(part, area: int) -> None:
     assert part is not None
-    assert part.template_id in ("part_base", "part_trim", "part_accent")
+    assert part.template_id in ("part_base", "part_trim")
     assert 1 <= part.rolled["tier"] <= RULES.max_tier_for_area(area)
 
 
@@ -160,7 +160,7 @@ async def test_mining_result_screen_shows_the_part(db, monkeypatch):
 async def test_farm_harvest_screen_shows_the_part(db, monkeypatch):
     from tests.test_hub import ripen, open_all_zones
 
-    fake_part_drop(monkeypatch, "accent", 2)
+    fake_part_drop(monkeypatch, "trim", 2)
     user = await User.get(1)
     await user.update_skill("farming", lambda m: setattr(m, "starter_given", True))
     await open_all_zones(user)
@@ -169,7 +169,7 @@ async def test_farm_harvest_screen_shows_the_part(db, monkeypatch):
     nav, inter = await hub("farm")
     await click(nav, inter, "Harvest all")
     text = all_text(nav)
-    assert "T2" in text and "Accent Part" in text
+    assert "T2" in text and "Trim Part" in text
 
 
 def test_any_skill_action_can_drop_any_element_spirit_at_the_configured_rate():

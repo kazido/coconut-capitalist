@@ -11,7 +11,7 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 
 ## Plans still open (`docs/plans/`)
 - `game-review.md`: APPROVED direction (2026-11-23). One gear rule (parts = tier x quality x traits), 3 walls (Rust Belt, Aerial Glades, The Void), armor from starred gathering materials, enemy kinds for class identity, Map/Shops/Quests split + a 7-area story. Build order inside; phase 1 (Map split + quests + 7-area story) is BUILT on a worktree branch, not merged (open: owner edits the story/companion in `configs/quests.toml`, balance of rewards, `ui_quest`/`ui_map` icons and a companion portrait); next: phase 2 (part quality).
-- `tools-smithing.md`: APPROVED. Tools become 3 dropped parts (base + trim + accent), Smithing light skill, salvage, accessories, notices/changelog first.
+- `tools-smithing.md`: APPROVED. Tools are 2 dropped parts (base + trim; the accent part was cut, tools x tool_power_scale), Smithing light skill, salvage, accessories, notices/changelog first.
 - `map-world.md`: APPROVED, phases 1-4 built (Map page, gates, spots per area, area shops + tier parts, part shops on the map, NPC lines, 28 spots renamed + migration 0016). Open: phase 5 ideas, balance pass, combat zone enemies for moved zones. ART TODO: re-upload the 28 renamed `location_*` emoji and a `ui_map` icon.
 - `levelup-rewards.md`: BUILT. Every level gives bits + a small skill stat, milestones give food/parts/bits, and a Level up! screen lists rewards, mastery points and unlocks. Open: balance pass, level 100, smithing.
 - `weapon-types.md`: phase 1 BUILT on a worktree branch (12 weapon types, per-type skill pools unlocked by weapon tier, smithing class menu), not merged. Next: art, balance, elements, chase weapons.

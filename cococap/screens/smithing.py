@@ -1,4 +1,4 @@
-"""Smithing panes: build a tool from three parts (or a weapon from a core and a binding) (Smithing tab) and manage your parts and salvage (Parts tab).
+"""Smithing panes: build a tool from two parts (or a weapon from a core and a binding) (Smithing tab) and manage your parts and salvage (Parts tab).
 
 Both are tabs of the Tools page (screens/tools.py), not registered screens. Rules live in services/smithing.py.
 """
@@ -43,9 +43,9 @@ def _trait_names(inst, rules) -> str:
 
 
 class SmithingPane(Screen):
-    """Pick a tool kind, then a base, trim and accent part (one trait each), then Smith.
+    """Pick a tool kind, then a base and a trim part (one trait each), then Smith.
 
-    Steps: 0 = kind, 1..3 = base, trim, accent (one part + trait dropdown each), 4 = preview.
+    Steps: 0 = kind, 1..2 = base, trim (one part + trait dropdown each), 4 = preview.
     One step at a time keeps at most two dropdowns on the page.
     """
 
@@ -66,7 +66,7 @@ class SmithingPane(Screen):
 
     @property
     def slots(self) -> tuple[str, ...]:
-        """The part types the picked kind needs (a weapon: core + binding; a tool: base + trim + accent)."""
+        """The part types the picked kind needs (a weapon: core + binding; a tool: base + trim)."""
         return smithing.slots_for(self.kind) if self.kind else smithing.PART_TYPES
 
     @property

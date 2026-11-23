@@ -135,7 +135,8 @@ class ToolsPane(Screen):
         if not inst.parts or not art_runtime.has_kind(kind):
             return None
         tiers = [int((inst.parts.get(slot) or {}).get("tier", 1)) for slot in smithing.PART_TYPES]
-        return art_runtime.render_tool(kind, *tiers, scale=12)
+        base, trim = tiers
+        return art_runtime.render_tool(kind, base, trim, trim, scale=12)  # the art's accent layer wears the Trim's tier
 
     async def _detail(self, inst, equipped: bool, n: int, total: int) -> list:
         """Everything about one tool: its numbers, when and by whom it was smithed, each part with its tier and the trait picked from it,

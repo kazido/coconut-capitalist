@@ -52,11 +52,11 @@ async def test_reset_turns_old_upgrades_into_parts_scrolls_and_starters():
     old_templates = {pickaxe_old.template_id, axe_plain.template_id}
     assert not old_templates & {i.template_id for i in await user.instances()}
 
-    # Parts: pickaxe gets the fork_up row, axe gets the plain row; three parts each.
+    # Parts: pickaxe gets the fork_up row, axe gets the plain row; two parts each.
     parts = [i for i in await user.instances() if i.template_id.startswith("part_")]
     tiers = sorted(p.rolled["tier"] for p in parts)
-    assert tiers == sorted([ROWS["fork_up"].tier] * 3 + [ROWS["plain"].tier] * 3)
-    assert result.parts_given == 6
+    assert tiers == sorted([ROWS["fork_up"].tier] * 2 + [ROWS["plain"].tier] * 2)
+    assert result.parts_given == 4
     for part in parts:
         pool = RULES.traits_for("pickaxe" if part.rolled["tier"] == ROWS["fork_up"].tier else "axe")
         assert len(part.traits) == min(ROWS["fork_up"].traits, len(pool))
@@ -130,4 +130,4 @@ async def test_old_tool_missing_from_items_is_deleted_and_graded_by_its_frozen_s
     assert result.kinds == ("pickaxe",)
     assert gone not in {i.template_id for i in await user.instances()}  # ids can be reused, so check by template
     parts = [i for i in await user.instances() if i.template_id.startswith("part_")]
-    assert sorted(p.rolled["tier"] for p in parts) == [ROWS["fork_up"].tier] * 3
+    assert sorted(p.rolled["tier"] for p in parts) == [ROWS["fork_up"].tier] * 2

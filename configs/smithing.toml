@@ -1,8 +1,10 @@
-# Smithing: a tool is built from three PARTS (base, trim, accent) plus up to 3 TRAITS picked from the parts.
+# Smithing: a tool is built from two PARTS (base, trim) plus up to 3 TRAITS picked from the parts.
 # Parts drop from skill actions. Every part type gives the SAME power for the same tier (owner decision).
 # Everything here is balance data. TODO(balance) marks first guesses. Plan: docs/plans/tools-smithing.md.
 
-part_types = ["base", "trim", "accent"]   # a tool needs exactly one part of each type
+part_types = ["base", "trim"]   # a tool needs exactly one part of each type
+# A tool has 2 parts (it had 3), so its power is the sum of its parts times this: a 3+3 tool is about the old 3+3+3. Weapons are not scaled.
+tool_power_scale = 1.5
 # WEAPONS (the 12 weapon types: sword, battleaxe, daggers, bow, ...) are smithed from their own two parts, never from tool parts (plan: weapon-parts.md).
 weapon_part_types = ["core", "binding"]   # core = blade/limbs/crystal/face, binding = grip/string/handle/strap
 
@@ -239,7 +241,7 @@ quality_shift_per_level = 0.5             # percent points moved off Crude per s
 swap_unlock_level = 10                    # smithing level that unlocks swapping one part of an existing tool
 
 # One-time reset of OLD upgrade-chain tools (services/legacy_tools.py). Each tool kind gets ONE grant: the best step the
-# player reached on that kind's chain. Each grant is one base, one trim and one accent part of `tier`, each rolling `traits`
+# player reached on that kind's chain. Each grant is one base and one trim part of `tier`, each rolling `traits`
 # traits to choose from. A starter (no upgrade) grants nothing. Steps: plain = 1-3 upgrades, fork = the first fork tool,
 # fork_up = any upgrade after the fork.
 [[legacy_grant]]

@@ -32,7 +32,7 @@ def _scroll_for(reg: Registry, enchant: str) -> str | None:
 
 
 async def give_starter_tool(user: User, item_id: str, registry: Registry | None = None) -> ItemInstance:
-    """A free starter, made by the game as a smithed tier-1 tool: three tier-1 parts, Crude quality, no traits."""
+    """A free starter, made by the game as a smithed tier-1 tool: two tier-1 parts, Crude quality, no traits."""
     reg = registry or get_registry()
     rules = _rules(reg)
     parts = {slot: {"tier": 1, "trait": None} for slot in PART_TYPES}
