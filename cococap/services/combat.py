@@ -856,6 +856,7 @@ async def settle(user: User, battle: Battle, registry: Registry | None = None, r
     result = Settlement(xp=battle.xp_earned, kills=battle.kills)
     if battle.outcome != "win":
         return result
+    await user.inc_stat("fights_won")  # quests
     for unit in battle.units:
         if unit.side == "enemy" and not unit.alive:
             if unit.enemy_id:

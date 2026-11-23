@@ -132,6 +132,7 @@ async def buy(user: User, shop: str, slot: int, now: float | None = None, regist
         await user.add_bits(offer.price)  # the part never arrived: give the money back
         raise
     await user.set_stat(_bought_key(shop, _window(cfg, now), slot), 1)
+    await user.inc_stat(f"market_bought:{shop}")  # quests
     return Offer(slot, offer.part_type, offer.tier, offer.traits, offer.price, True)
 
 
@@ -192,4 +193,5 @@ async def buy_area_part(user: User, part_type: str, registry: Registry | None = 
         await user.add_bits(offer.price)  # the part never arrived: give the money back
         raise
     await user.inc_stat(_area_key(part_type))
+    await user.inc_stat("area_parts_bought")  # quests
     return part

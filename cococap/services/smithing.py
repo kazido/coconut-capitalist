@@ -440,6 +440,7 @@ async def _build(
         template, smith_id=user.id, parts=tool_parts, quality=quality, cosmetic=cosmetic
     )
     await add_smithing_xp(user, rules.levels.xp_per_smith)
+    await user.inc_stat("smithed_weapons" if kind in WEAPON_KINDS else "smithed_tools")  # quests
     return tool
 
 

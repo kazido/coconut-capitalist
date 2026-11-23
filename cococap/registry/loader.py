@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .models import LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
+from .models import QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -100,6 +100,7 @@ class Registry:
         forge: ForgeRules | None = None,
         accessories: AccessoryRules | None = None,
         levels: LevelRules | None = None,
+        quests: QuestRules | None = None,
     ):
         # Player news, newest first (a stable sort keeps the file order for entries of the same day, so write new ones at the top).
         self.notices: list[Notice] = sorted(notices or [], key=lambda n: n.date, reverse=True)
@@ -127,6 +128,7 @@ class Registry:
         self.accessories = accessories  # skill gear: 2 slots per skill (configs/accessories.toml)
         self.forge = forge  # the Forge and the imbuing wizards (configs/forge.toml)
         self.market = market  # the Travelling Merchant and Black Market (configs/market.toml)
+        self.quests = quests  # the story and side quests (configs/quests.toml)
         self.levels = levels  # what every skill level pays (configs/levels.toml)
         self.scrolls = scrolls
         self.recipes: dict[str, Recipe] = {r.id: r for r in recipes or []}
@@ -248,6 +250,35 @@ class Registry:
             problems.append(f"smithing.toml [extras]: unknown nit item '{self.smithing.extras.nit}'")
         return problems
 
+    def _validate_quests(self) -> list[str]:
+        """Every id a quest goal or reward names must exist, so a typo fails at load, not in front of a player."""
+        if self.quests is None:
+            return []
+        from cococap.user import SKILL_MODELS  # (here: user imports the registry)
+
+        problems = []
+        if self.areas is not None and len(self.quests.bits) != len(self.areas.areas):
+            problems.append(f"quests.toml [rewards] bits: needs one number per area ({len(self.areas.areas)})")
+        area_ids = {a.id for a in self.areas.areas} if self.areas else set()
+        for q in self.quests.quests:
+            g, where = q.goal, f"quests.toml {q.id}"
+            if q.area not in area_ids:
+                problems.append(f"{where}: unknown area '{q.area}'")
+            if g.kind in ("stat", "best") and not g.key:
+                problems.append(f"{where}: a {g.kind} goal needs `key`")
+            if g.kind in ("skill_stat", "level") and g.skill not in SKILL_MODELS:
+                problems.append(f"{where}: unknown skill '{g.skill}'")
+            if g.kind == "skill_stat" and g.skill in SKILL_MODELS:
+                stats = SKILL_MODELS[g.skill].model_fields.get("stats")
+                if stats is None or g.field not in stats.annotation.model_fields:
+                    problems.append(f"{where}: {g.skill} has no stat '{g.field}'")
+            if g.kind == "kills" and g.enemy not in self.enemies:
+                problems.append(f"{where}: unknown enemy '{g.enemy}'")
+            if g.kind == "held" and g.item not in self.items:
+                problems.append(f"{where}: unknown item '{g.item}'")
+            problems += [f"{where}: reward item '{i}' does not exist" for i in q.reward.items if i not in self.items]
+        return problems
+
     def _validate_accessories(self) -> list[str]:
         """Accessory traits and templates must name stats the engines read, and every template needs its item entry."""
         if self.accessories is None:
@@ -286,6 +317,7 @@ class Registry:
             problems += [f"forge.toml [[element]] {e.id}: needs the item spirit_of_{e.id}" for e in self.forge.elements if f"spirit_of_{e.id}" not in self.items]
             problems += [f"forge.toml [[imbuer]] {i.id}: needs a [[gate]] in areas.toml" for i in self.forge.imbuers
                          if self.areas and i.id not in {g.feature for g in self.areas.gates}]
+        problems += self._validate_quests()
         if self.scrolls is not None:
             for skill in ("mining", "foraging"):
                 source = getattr(self.scrolls, skill)
@@ -567,6 +599,8 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     raw_levels = _read(config_dir, "levels")
     levels = _build(LevelRules, "levels", [("levels", {**{k: v for k, v in raw_levels.items() if k != "milestone"}, "milestones": raw_levels.get("milestone", [])})])[0]
     accessories = _build(AccessoryRules, "accessories", [("accessories", _read(config_dir, "accessories"))])[0]
+    raw_quests = _read(config_dir, "quests")
+    quests = _build(QuestRules, "quests", [("quests", {"companion": raw_quests.get("companion", {}), "bits": raw_quests.get("rewards", {}).get("bits", []), "quest": raw_quests.get("quest", [])})])[0]
     scrolls = _build(ScrollRules, "scrolls", [("scrolls", _read(config_dir, "scrolls"))])[0]
     recipes = _build(Recipe, "recipes", ((k, {"id": k, **v}) for k, v in _read(config_dir, "recipes").items()))
     pet_score = _build(PetScoreRules, "pet_score", [("pet_score", _read(config_dir, "pet_score"))])[0]
@@ -577,7 +611,7 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     changelog = _build(ChangelogEntry, "changelog", ((f"entry {i + 1}", e) for i, e in enumerate(_read(config_dir, "changelog").get("entry", []))))
     return Registry(items, pets, enemies, ranks, enchants, mining, economy, farming, foraging, fishing, combat, drops, bestiary, mastery, tools,
                     shipments, scrolls, recipes, pet_score, areas, locations, notices=notices, changelog=changelog, smithing=smithing,
-                    legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels)
+                    legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels, quests=quests)
 
 
 def _name_waters(rules: FishingRules, locations: dict[str, list[Location]]) -> FishingRules:

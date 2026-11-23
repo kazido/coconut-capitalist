@@ -11,6 +11,12 @@
 #   body  = the message (Discord markdown, at most 1500 characters)
 
 [[notice]]
+id = "map_quests_2026_11"
+date = "2026-11-23"
+title = "The Map has Shops and Quests tabs"
+body = "The Map page now has three tabs (dropdown at the top): **Map**, **Shops** and **Quests**. The merchants, the Forge and the wizards moved to **Shops**. **Quests** holds a story through the seven areas, told by Coco the coconut, plus side quests. The story is optional but pays well. The Map button on Home lights up when a quest is ready to claim."
+
+[[notice]]
 id = "forge_imbuing_2026_11"
 date = "2026-11-22"
 title = "The Forge, nits and imbuing"

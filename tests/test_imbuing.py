@@ -44,6 +44,7 @@ async def test_the_dune_wizard_imbues_a_core_for_a_spirit_and_a_fee(db):
     assert smithing.element_of(imbued) == "fire" and imbued.rolled["tier"] == 3  # the tier is kept
     assert await user.item_quantity(forge.spirit_of("fire")) == 0
     assert await user.get_bits() == bits - DUNE.fee[2]
+    assert await user.get_stat("imbued:core") == 1 and await user.get_stat("imbued:binding") == 0  # (quests)
 
 
 async def test_each_wizard_takes_only_his_own_part_type(db):
@@ -171,7 +172,7 @@ async def test_the_wizard_screen_lists_only_his_part_type(db):
 async def test_the_map_shows_a_wizard_only_in_his_area_and_he_greets_you_first(db):
     user = await User.get(1)
     await stand_in(user, "twilight_desert")
-    nav, inter = await hub("map")
+    nav, inter = await hub("map", tab="shops")
     assert DUNE.name in all_text(nav) and GLADE.name not in all_text(nav)
     from tests.test_hub import buttons
 

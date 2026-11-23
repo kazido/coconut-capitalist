@@ -422,6 +422,7 @@ async def plant(
     except Exception:
         await user.add_item(seed_id, 1)  # the seed goes back in your pocket
         raise
+    await user.inc_stat("planted")  # quests
 
 
 @dataclass(frozen=True)

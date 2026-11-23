@@ -1,0 +1,539 @@
+# Quests: the story and side quests (docs/plans/game-review.md, services/quests.py). All text and numbers here are DRAFT: edit freely.
+# Story quests of one area unlock in order (the next one opens when the one before is claimed); side quests are open as soon as you have
+# reached the area. Nothing is forced: the story is optional but well rewarded. Quests use only systems that exist today.
+#
+# goal.kind: stat (key) | skill_stat (skill, field) | kills (enemy) | level (skill) | ship_tier | mastery_nodes | pets_owned | held (item) | best (key).
+# stat, skill_stat and kills are counted from the moment the quest becomes active; the rest compare your current value.
+# reward.bits_mult x [rewards].bits for the area; `part = true` also pays a smithing part (tier weights of area + 1).
+
+[companion]
+name = "Coco"           # TODO(owner): placeholder: a talking coconut that sailed with you
+emoji = "🥥"
+portrait = "companion"  # TODO(art): assets/portraits/companion.png (a placeholder is drawn until then)
+
+[rewards]
+bits = [300, 800, 2000, 5000, 12000, 30000, 80000]  # TODO(balance): per area, x the quest's bits_mult
+
+[[quest]]
+id = "sh_washed_ashore"
+area = "slime_hill"
+chain = "story"
+title = "Washed ashore"
+text = "Catch 5 fish to feed yourself."
+intro = ["Psst. Down here. Yes, the coconut. I washed ashore with you.", "I'm Coco. I'll tag along, I know a bit about this place. Right now I'm starving, so catch 5 fish."]
+outro = ["Not bad for a castaway! Now we can think straight."]
+goal = { kind = "skill_stat", skill = "fishing", field = "fish_caught", target = 5, unit = "fish" }
+reward = {}
+
+[[quest]]
+id = "sh_find_your_feet"
+area = "slime_hill"
+chain = "story"
+title = "Find your feet"
+text = "Reach fishing level 5."
+intro = ["Keep fishing. The more you catch, the better you get, and the more doors open."]
+outro = ["Look at you, a real angler. Something is moaning up the hill, though..."]
+goal = { kind = "level", skill = "fishing", target = 5, unit = "" }
+reward = {}
+
+[[quest]]
+id = "sh_graveyard"
+area = "slime_hill"
+chain = "story"
+title = "Something moans in the graveyard"
+text = "Win 3 fights."
+intro = ["Hear that moaning from the graveyard? Something is awake up there. Go and win 3 fights: explore a combat zone and swing at whatever comes."]
+outro = ["Oof. Nobody told me the dead were this rude. Good fighting."]
+goal = { kind = "stat", key = "fights_won", target = 3, unit = "fights" }
+reward = {}
+
+[[quest]]
+id = "sh_patch_raft"
+area = "slime_hill"
+chain = "story"
+title = "Patch the raft"
+text = "Build your ship (tier 1)."
+intro = ["Our raft is in pieces. Open the Ship on the Map and build it, then we can see what else is out there."]
+outro = ["She floats! Next stop: sand, sun and, hopefully, a shop."]
+goal = { kind = "ship_tier", target = 1, unit = "" }
+reward = { bits_mult = 2.0, items = { material_nit = 20 }, part = true }
+
+[[quest]]
+id = "sh_slime_buster"
+area = "slime_hill"
+chain = "side"
+title = "Slime-buster"
+text = "Slay 10 Jelly Slimes."
+goal = { kind = "kills", enemy = "jelly_slime", target = 10, unit = "Jelly Slimes" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "sh_grave_work"
+area = "slime_hill"
+chain = "side"
+title = "Grave work"
+text = "Slay 15 Zombies."
+goal = { kind = "kills", enemy = "zombie", target = 15, unit = "Zombies" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "sh_king_of_the_hill"
+area = "slime_hill"
+chain = "side"
+title = "King of the hill"
+text = "Slay the King Slime."
+goal = { kind = "kills", enemy = "king_slime", target = 1, unit = "King Slime" }
+reward = {}
+
+[[quest]]
+id = "td_trader"
+area = "twilight_desert"
+chain = "story"
+title = "A trader at last"
+text = "Sell 10 items."
+speaker = "The Desert Trader"
+intro = ["Customers! Real customers! Sell me 10 of whatever you've got and I'll show you how the Desert does business."]
+outro = ["Pleasure doing business. Your coins are good here."]
+goal = { kind = "stat", key = "items_sold", target = 10, unit = "items" }
+reward = {}
+
+[[quest]]
+id = "td_first_parts"
+area = "twilight_desert"
+chain = "story"
+title = "First parts"
+text = "Buy a part from the area merchant."
+speaker = "The Desert Trader"
+intro = ["Parts are what builds tools. Mine are fresh from the dunes: buy one from the shop and see what traits it carries."]
+outro = ["Nice choice. Tools are only as good as their parts."]
+goal = { kind = "stat", key = "area_parts_bought", target = 1, unit = "parts" }
+reward = {}
+
+[[quest]]
+id = "td_dune_wizard"
+area = "twilight_desert"
+chain = "story"
+title = "The Dune Wizard"
+text = "Imbue a core part with an element."
+speaker = "The Dune Wizard"
+intro = ["There is an old wizard up on the dunes who can put an element into a weapon core. He'll want a spirit and some bits.", "Bring him one and he'll show you."]
+outro = ["Ha! Now that is magic. Your weapon will remember this."]
+goal = { kind = "stat", key = "imbued:core", target = 1, unit = "cores" }
+reward = { items = { material_nit = 30 } }
+
+[[quest]]
+id = "td_onward"
+area = "twilight_desert"
+chain = "story"
+title = "Onward"
+text = "Upgrade your ship to tier 2."
+intro = ["The Rust Belt lies beyond the dunes. Our ship needs a better hull before we can reach it."]
+outro = ["Rust and iron ahead. Hold on to your hat, I don't have one."]
+goal = { kind = "ship_tier", target = 2, unit = "" }
+reward = { bits_mult = 2.0, part = true }
+
+[[quest]]
+id = "td_scorpion"
+area = "twilight_desert"
+chain = "side"
+title = "Scorpion season"
+text = "Slay 10 Sand Scorpions."
+goal = { kind = "kills", enemy = "sand_scorpion", target = 10, unit = "Sand Scorpions" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "td_pharaoh"
+area = "twilight_desert"
+chain = "side"
+title = "The pharaoh's curse"
+text = "Slay the Dune Pharaoh."
+goal = { kind = "kills", enemy = "dune_pharaoh", target = 1, unit = "Dune Pharaoh" }
+reward = {}
+
+[[quest]]
+id = "td_deep_water"
+area = "twilight_desert"
+chain = "side"
+title = "Deep water"
+text = "Reach fishing level 15."
+goal = { kind = "level", skill = "fishing", target = 15, unit = "" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "rb_under_scrap"
+area = "rust_belt"
+chain = "story"
+title = "Under the scrap"
+text = "Leave the mine safely 3 times."
+intro = ["Welcome to the Rust Belt. Everything here is built on what's under it. Go down the mine and walk out again in one piece, 3 times."]
+outro = ["You came back with all your fingers. Impressive."]
+goal = { kind = "stat", key = "mining_safe_exits", target = 3, unit = "safe exits" }
+reward = {}
+
+[[quest]]
+id = "rb_your_tool"
+area = "rust_belt"
+chain = "story"
+title = "Your own tool"
+text = "Smith a tool."
+intro = ["Parts become tools at the Smithing page. Pick a base, a trim and an accent, and make something that is yours."]
+outro = ["Your very own tool. I'm getting emotional."]
+goal = { kind = "stat", key = "smithed_tools", target = 1, unit = "tools" }
+reward = {}
+
+[[quest]]
+id = "rb_forge"
+area = "rust_belt"
+chain = "story"
+title = "Heat of the forge"
+text = "Forge a specialty weapon at the Forge."
+speaker = "The Forge Smith"
+intro = ["The Forge here makes the weapons nobody else can. It wants two good parts and a pile of nits."]
+outro = ["Hot off the anvil! Be careful with that thing."]
+goal = { kind = "stat", key = "forged", target = 1, unit = "weapons" }
+reward = { items = { material_nit = 50 } }
+
+[[quest]]
+id = "rb_titan"
+area = "rust_belt"
+chain = "story"
+title = "The Scrap Titan"
+text = "Slay the Scrap Titan."
+intro = ["Something huge keeps stomping through the scrap piles. The locals call it the Scrap Titan. Make it stop."]
+outro = ["It's down! I think the whole belt just sighed with relief."]
+goal = { kind = "kills", enemy = "scrap_titan", target = 1, unit = "Scrap Titan" }
+reward = {}
+
+[[quest]]
+id = "rb_onward"
+area = "rust_belt"
+chain = "story"
+title = "Onward"
+text = "Upgrade your ship to tier 3."
+intro = ["Skylines on the horizon. Cadrega City is next, if the ship can take it."]
+outro = ["Fuel up and let's go see a real city."]
+goal = { kind = "ship_tier", target = 3, unit = "" }
+reward = { bits_mult = 2.0, part = true }
+
+[[quest]]
+id = "rb_deals"
+area = "rust_belt"
+chain = "side"
+title = "Travelling deals"
+text = "Buy from the Travelling Merchant."
+goal = { kind = "stat", key = "market_bought:merchant", target = 1, unit = "offers" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "rb_deep_digger"
+area = "rust_belt"
+chain = "side"
+title = "Deep digger"
+text = "Reach mine row 20."
+goal = { kind = "best", key = "mining_deepest_row", target = 20, unit = "rows" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "rb_nits"
+area = "rust_belt"
+chain = "side"
+title = "Nit collector"
+text = "Hold 50 nits."
+goal = { kind = "held", item = "material_nit", target = 50, unit = "nits" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "cc_city_soil"
+area = "cadrega_city"
+chain = "story"
+title = "City soil"
+text = "Plant 5 crops."
+intro = ["A city that grows its own food. I like it. Buy seeds and plant 5 of them."]
+outro = ["Green thumbs! Now we wait."]
+goal = { kind = "stat", key = "planted", target = 5, unit = "crops" }
+reward = {}
+
+[[quest]]
+id = "cc_harvest"
+area = "cadrega_city"
+chain = "story"
+title = "Harvest day"
+text = "Harvest 10 crops."
+intro = ["Crops don't pick themselves. Come back when they're ripe and harvest 10."]
+outro = ["Look at all that food. I may need a moment."]
+goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 10, unit = "crops" }
+reward = {}
+
+[[quest]]
+id = "cc_shipping"
+area = "cadrega_city"
+chain = "story"
+title = "Shipping out"
+text = "Ship a shipment."
+intro = ["The city pays well for crates. Fill a shipment and send it off from the Shipments page."]
+outro = ["Off it goes. Someone far away will eat well tonight."]
+goal = { kind = "stat", key = "shipments_shipped", target = 1, unit = "shipments" }
+reward = {}
+
+[[quest]]
+id = "cc_magic"
+area = "cadrega_city"
+chain = "story"
+title = "A touch of magic"
+text = "Apply an enchant scroll to a tool."
+intro = ["A scroll can make a tool better than it has any right to be. Read one onto a tool you've smithed."]
+outro = ["Sparkly! I felt that from here."]
+goal = { kind = "stat", key = "enchants_applied", target = 1, unit = "enchants" }
+reward = {}
+
+[[quest]]
+id = "cc_onward"
+area = "cadrega_city"
+chain = "story"
+title = "Onward"
+text = "Upgrade your ship to tier 4."
+intro = ["There are islands in the clouds, the Aerial Glades. The ship needs another upgrade to get there."]
+outro = ["Up, up and away!"]
+goal = { kind = "ship_tier", target = 4, unit = "" }
+reward = { bits_mult = 2.0, part = true }
+
+[[quest]]
+id = "cc_trade"
+area = "cadrega_city"
+chain = "side"
+title = "A fair trade"
+text = "Complete a trade with another player."
+goal = { kind = "stat", key = "trades_done", target = 1, unit = "trades" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "cc_workbench"
+area = "cadrega_city"
+chain = "side"
+title = "At the workbench"
+text = "Craft something."
+goal = { kind = "stat", key = "crafted", target = 1, unit = "items" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "cc_friend"
+area = "cadrega_city"
+chain = "side"
+title = "A new friend"
+text = "Own a pet."
+goal = { kind = "pets_owned", target = 1, unit = "pets" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "ag_above_clouds"
+area = "aerial_glades"
+chain = "story"
+title = "Above the clouds"
+text = "Fell 5 trees."
+intro = ["The forest up here grows on the clouds themselves. Take an axe and fell 5 trees."]
+outro = ["Wood! Real, floating wood."]
+goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 5, unit = "trees" }
+reward = {}
+
+[[quest]]
+id = "ag_other_brother"
+area = "aerial_glades"
+chain = "story"
+title = "The other brother"
+text = "Imbue a binding part with an element."
+speaker = "The Glade Wizard"
+intro = ["The Dune Wizard's brother lives up here. He imbues bindings, the other half of a weapon."]
+outro = ["Brothers! Always showing off. Take this key: you will want it for what comes next."]
+goal = { kind = "stat", key = "imbued:binding", target = 1, unit = "bindings" }
+reward = { items = { key_dungeon_t4 = 1 } }
+
+[[quest]]
+id = "ag_depths"
+area = "aerial_glades"
+chain = "story"
+title = "Into the depths"
+text = "Clear a dungeon."
+intro = ["There's a dungeon key in your pocket. Open it from combat, find the boss and win."]
+outro = ["You walked out of a dungeon! I'd have fainted."]
+goal = { kind = "stat", key = "dungeons_cleared", target = 1, unit = "dungeons" }
+reward = {}
+
+[[quest]]
+id = "ag_regent"
+area = "aerial_glades"
+chain = "story"
+title = "The Clockwork Regent"
+text = "Slay the Clockwork Regent."
+intro = ["The Glades are ruled by a machine, the Clockwork Regent. It keeps ticking and it keeps taking. Stop it."]
+outro = ["Silence. Finally. I hadn't realised how loud ticking was."]
+goal = { kind = "kills", enemy = "clockwork_regent", target = 1, unit = "Clockwork Regent" }
+reward = {}
+
+[[quest]]
+id = "ag_onward"
+area = "aerial_glades"
+chain = "story"
+title = "Onward"
+text = "Upgrade your ship to tier 5."
+intro = ["The Star Kingdom is next. Royalty! I'm going to practise bowing."]
+outro = ["Smooth sailing, if you can call it sailing."]
+goal = { kind = "ship_tier", target = 5, unit = "" }
+reward = { bits_mult = 2.0, part = true }
+
+[[quest]]
+id = "ag_black_market"
+area = "aerial_glades"
+chain = "side"
+title = "No questions asked"
+text = "Buy from the Black Market."
+goal = { kind = "stat", key = "market_bought:black_market", target = 1, unit = "offers" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "ag_lumberjack"
+area = "aerial_glades"
+chain = "side"
+title = "Lumberjack"
+text = "Reach foraging level 15."
+goal = { kind = "level", skill = "foraging", target = 15, unit = "" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "ag_gator"
+area = "aerial_glades"
+chain = "side"
+title = "Gator hunt"
+text = "Slay 20 Canal Gators."
+goal = { kind = "kills", enemy = "canal_gator", target = 20, unit = "Canal Gators" }
+reward = { bits_mult = 0.75 }
+
+[[quest]]
+id = "sk_commission"
+area = "star_kingdom"
+chain = "story"
+title = "The royal commission"
+text = "Ship 3 shipments."
+intro = ["The Kingdom has a commission for you. Three shipments for the crown. Don't be late."]
+outro = ["The crown is pleased. That sentence was in a letter, so it must be true."]
+goal = { kind = "stat", key = "shipments_shipped", target = 3, unit = "shipments" }
+reward = {}
+
+[[quest]]
+id = "sk_masters_touch"
+area = "star_kingdom"
+chain = "story"
+title = "A master's touch"
+text = "Unlock a mastery node."
+intro = ["Real skill comes from mastery. Spend a mastery point on any skill's tree."]
+outro = ["You can feel the difference already, can't you?"]
+goal = { kind = "mastery_nodes", target = 1, unit = "nodes" }
+reward = {}
+
+[[quest]]
+id = "sk_waters"
+area = "star_kingdom"
+chain = "story"
+title = "Royal waters"
+text = "Catch 25 fish."
+intro = ["The royal ponds have never been fished properly. Show them how."]
+outro = ["The king's cook weeps with joy."]
+goal = { kind = "skill_stat", skill = "fishing", field = "fish_caught", target = 25, unit = "fish" }
+reward = {}
+
+[[quest]]
+id = "sk_onward"
+area = "star_kingdom"
+chain = "story"
+title = "Onward"
+text = "Upgrade your ship to tier 6."
+intro = ["There is one place left to go. The Void. I'd rather not, but I'm a coconut, what do I know."]
+outro = ["Last stop. Deep breath."]
+goal = { kind = "ship_tier", target = 6, unit = "" }
+reward = { bits_mult = 2.0, part = true }
+
+[[quest]]
+id = "sk_pet_pride"
+area = "star_kingdom"
+chain = "side"
+title = "Pet pride"
+text = "Own 3 pets."
+goal = { kind = "pets_owned", target = 3, unit = "pets" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "sk_big_catch"
+area = "star_kingdom"
+chain = "side"
+title = "Big catch"
+text = "Beat a fishing boss."
+goal = { kind = "skill_stat", skill = "fishing", field = "bosses_beaten", target = 1, unit = "bosses" }
+reward = {}
+
+[[quest]]
+id = "sk_crown_digger"
+area = "star_kingdom"
+chain = "side"
+title = "Crown digger"
+text = "Reach mine row 30."
+goal = { kind = "best", key = "mining_deepest_row", target = 30, unit = "rows" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "tv_what_void_took"
+area = "the_void"
+chain = "story"
+title = "What the void took"
+text = "Win 25 fights."
+intro = ["It's quiet here. Too quiet. Things stir in the dark. Win 25 fights and see what's left."]
+outro = ["Whatever was here, it's less of it now."]
+goal = { kind = "stat", key = "fights_won", target = 25, unit = "fights" }
+reward = {}
+
+[[quest]]
+id = "tv_storm_roc"
+area = "the_void"
+chain = "story"
+title = "The Storm Roc"
+text = "Slay the Storm Roc."
+intro = ["Something with wings circles the dark. The Storm Roc. If we can beat it, nothing here can stop us."]
+outro = ["It's done. Thank you. I mean it."]
+goal = { kind = "kills", enemy = "storm_roc", target = 1, unit = "Storm Roc" }
+reward = { items = { key_dungeon_t7 = 1 } }
+
+[[quest]]
+id = "tv_for_now"
+area = "the_void"
+chain = "story"
+title = "For now"
+text = "The story so far ends here."
+intro = ["We made it. All seven lands. I wasn't sure we would.", "But the Void isn't empty. Something older sleeps below: the Hollow King, at the bottom of the deepest dungeon.", "That's a story for later. For now, rest. And thanks for carrying me this far."]
+outro = ["Until next time, friend."]
+goal = { kind = "ship_tier", target = 6, unit = "" }
+reward = { bits_mult = 3.0, part = true }
+
+[[quest]]
+id = "tv_echo"
+area = "the_void"
+chain = "side"
+title = "Echo harvest"
+text = "Harvest 25 crops."
+goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 25, unit = "crops" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "tv_ashen"
+area = "the_void"
+chain = "side"
+title = "Ashen wood"
+text = "Fell 25 trees."
+goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 25, unit = "trees" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "tv_dark"
+area = "the_void"
+chain = "side"
+title = "Into the dark"
+text = "Reach mine row 40."
+goal = { kind = "best", key = "mining_deepest_row", target = 40, unit = "rows" }
+reward = { bits_mult = 0.75 }

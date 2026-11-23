@@ -2163,14 +2163,14 @@ async def test_the_map_shows_the_travelling_merchant_where_it_stands_today(db):
     await go_to_area(user, len(reg.areas.areas) - 1)  # reached everywhere
     where = await market.area_of(user, "merchant", reg)
     await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=where))
-    nav, inter = await hub("map")
+    nav, inter = await hub("map", tab="shops")
     await open_row(nav, inter, "Travelling Merchant")
     while nav.screen.id == "dialogue":  # the merchant greets you first (ui/dialogue.py)
         await click(nav, inter, "Continue")
     assert nav.screen.id == "shop" and "Restocks in" in all_text(nav)
     away = 0 if where else 1
     await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(current=away))
-    nav, _ = await hub("map")
+    nav, _ = await hub("map", tab="shops")
     assert f"is in {reg.areas.areas[where].emoji} {reg.areas.areas[where].name} today" in all_text(nav)
 
 
@@ -2180,5 +2180,5 @@ async def test_the_area_merchant_greets_you_on_the_map_once_the_shop_is_open(db)
     user = await User.get(1)
     index = reg.areas.area_index(reg.areas.gate("shop").area)
     await go_to_area(user, index)
-    nav, _ = await hub("map")
+    nav, _ = await hub("map", tab="shops")
     assert reg.areas.areas[index].merchant_line[:25] in all_text(nav)

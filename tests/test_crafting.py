@@ -74,6 +74,7 @@ async def test_craft_takes_exactly_the_inputs_and_bits_and_gives_the_output(db):
     await user.add_item("material_copper_ore", 3)  # (spare)
     made = await crafting.craft(user, "material_iron_wedge")
     assert made.items == {"material_iron_wedge": WEDGE.quantity} and made.bits == WEDGE.bits
+    assert await user.get_stat("crafted") == 1  # (quests)
     items = await user.items()
     assert items["material_iron_wedge"] == WEDGE.quantity and items["material_copper_ore"] == 3 and "material_iron_ore" not in items
     await user.refresh()

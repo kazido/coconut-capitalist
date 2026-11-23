@@ -4,27 +4,34 @@ import discord
 
 from cococap import emojis, map_runtime
 from cococap.registry import get_registry
-from cococap.services import areas, forge, market
+from cococap.services import areas, forge, market, quests
 from cococap.services.stats import SKILL_PAGE_ICONS
 from cococap.screens.shop import BlackMarketPane, MerchantPane
 from cococap.ui import Page, Screen
-from cococap.ui.dialogue import DialogueScreen, talk
+from cococap.ui.dialogue import DialogueScreen, has_seen, talk
+from cococap.ui.tabs import TabsScreen
 from cococap.ui.components import button, gallery, row, section, section_art, select, sep, text
 
 # skill -> the screen that plays it
 SKILL_SCREENS = {"fishing": "fish", "combat": "combat", "mining": "mining", "farming": "farm", "foraging": "forage"}
 
 
-class MapScreen(Screen):
-    """The map is the main menu (docs/plans/map-world.md): where you are, what this area holds (its skill spots, today's bonus
-    spot, its merchant), a dropdown to sail, and the Ship for upgrades, fuel and overdrive. A skill is played from the areas
-    that have it, so a row only shows here when this area has that skill."""
+class _MapPane(Screen):
+    """What the three Map tabs share: opening another screen."""
 
-    id = "map"
+    def _opener(self, screen_id: str, **state):
+        async def go(interaction: discord.Interaction) -> None:
+            await self.go(interaction, screen_id, **state)
+
+        return go
+
+
+class WorldPane(_MapPane):
+    """The Map tab: where you are, what skills this area has, today's bonus spot, the Ship and a dropdown to sail
+    (docs/plans/map-world.md). The shops and people standing here are on the Shops tab, the story on the Quests tab."""
+
     label = "Map"
     emoji = emojis.icon("ship", "🚢")  # (no map icon yet: ART TODO ui_map)
-    description = "Where you are, what is here, and where to sail"
-    links = ("ship", "shop", "forge", "imbue",*SKILL_SCREENS.values())
 
     async def build(self) -> Page:
         reg = get_registry()
@@ -36,13 +43,11 @@ class MapScreen(Screen):
         head = f"### {here.emoji} {here.name}\n-# {here.description}"
         body = [*self.note_block(), gallery("attachment://map.png"), section_art(head, ship_art), sep()]  # (the ship's picture sits beside where you are)
         body += await self._skill_rows(st.current)
-        if here.shop and await areas.is_open(self.user, "shop", reg):  # (the area merchant has its own block; hidden until the shop opens)
-            said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line else ""
-            body += [sep(), section(f"### {emojis.icon('sell', '🛒')} Merchant{said}", accessory=button("Open", on_click=self._opener("shop")))]
-        body += await self._places(reg)
-        events = await self._events(here, reg)  # rotating, area-specific things: the travelling merchant, the black market, today's bonus spot
-        if events:
-            body += [sep(), *events]
+        if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
+            body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
+        if ready := [s for s in await quests.status(self.user, None, reg) if s.state == quests.READY]:
+            more = f" (+{len(ready) - 1} more)" if len(ready) > 1 else ""
+            body.append(text(f"-# {emojis.icon('quest', '📜')} Quest ready: **{ready[0].quest.title}**{more}, see Quests"))
         body.append(sep())
         body.append(section(f"### {emojis.icon('ship', '🚢')} Ship\n{ship_name}", accessory=button("Open", on_click=self._opener("ship"))))
         if options := self._sail_options(st, reg):
@@ -64,50 +69,6 @@ class MapScreen(Screen):
                                                       on_click=self._opener(SKILL_SCREENS[name]))))
         return out
 
-    async def _places(self, reg) -> list:
-        """Fixed places that stand in this area: the Forge (and the wizards who imbue weapon parts). Shown only where you can use them."""
-        out = []
-        if await forge.stands_here(self.user, forge.FEATURE, reg):
-            cfg = forge.config(reg)
-            said = f"\n*\"{cfg.line}\"*" if cfg.line else ""
-            icon = emojis.ui("forge", "🔥")  # ART TODO: ui_forge
-            out.append(section(f"### {icon} {cfg.name}{said}", accessory=button("Open", on_click=self._opener("forge"))))
-        for who in forge.config(reg).imbuers:
-            if await forge.stands_here(self.user, who.id, reg):
-                said = f"\n*\"{who.line}\"*" if who.line else ""
-                out.append(section(f"### {emojis.ui('element_light', '✨')} {who.name}{said}", accessory=button("Open", on_click=self._imbuer_greeter(who.id))))
-        return [sep(), *out] if out else []
-
-    def _imbuer_greeter(self, imbuer_id: str):
-        """Talk to the wizard first (his dialogue in forge.toml, the first time only), then open his imbuing page."""
-        async def go(interaction: discord.Interaction) -> None:
-            who = forge.imbuer(imbuer_id)
-            then = self._opener("imbue", imbuer=imbuer_id)
-            if not who.dialogue:
-                await then(interaction)
-                return
-            await talk(self, interaction, DialogueScreen(self.nav, who.name, who.id, list(who.dialogue), then, once=f"imbuer:{who.id}"))
-
-        return go
-
-    async def _events(self, here, reg) -> list:
-        """Rotating events: the Travelling Merchant (a different reached area each day) and the Black Market get a row where they
-        stand (the merchant a line saying where it is today when it is elsewhere), then today's bonus spot."""
-        out = []
-        for shop, icon in (("merchant", MerchantPane.emoji), ("black_market", BlackMarketPane.emoji)):
-            if not await market.unlocked(self.user, shop, reg):
-                continue
-            name = market.config(shop, reg).name
-            if await market.is_here(self.user, shop, reg):
-                said = market.config(shop, reg).line
-                out.append(section(f"### {icon} {name}" + (f"\n*\"{said}\"*" if said else ""),
-                                   accessory=button("Open", on_click=self._greeter(shop))))
-            elif shop == "merchant":
-                out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
-        if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
-            out.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
-        return out
-
     @staticmethod
     def _sail_options(st, reg) -> list[discord.SelectOption]:
         """Any area you have reached is free; the next new one burns fuel and needs the matching ship tier."""
@@ -126,6 +87,69 @@ class MapScreen(Screen):
         note = f"{area.emoji} You sail to **{area.name}**." + (f"\n*{area.arrival_text}*" if first and area.arrival_text else "")
         await self.refresh(interaction, note)
 
+
+class ShopsPane(_MapPane):
+    """The Shops tab: every shop and person standing in this area (the merchant, the Forge, the wizards, the rotating merchants)."""
+
+    label = "Shops"
+    emoji = emojis.Lazy("ui_shop", "🛒")
+
+    async def build(self) -> Page:
+        reg = get_registry()
+        st = await areas.state(self.user, reg)
+        here = reg.areas.areas[st.current]
+        body = [*self.note_block(), text(f"### {here.emoji} {here.name}\n-# Who is selling and working here"), sep()]
+        found = []
+        if here.shop and await areas.is_open(self.user, "shop", reg):  # (the area merchant; hidden until the shop opens)
+            said = f"\n*\"{here.merchant_line}\"*" if here.merchant_line else ""
+            found.append(section(f"### {emojis.icon('sell', '🛒')} Merchant{said}", accessory=button("Open", on_click=self._opener("shop"))))
+        found += await self._places(reg)
+        found += await self._events(reg)
+        body += found or [text("No shops here.")]
+        return Page("Shops", body, accent=0x2E86C1)
+
+    async def _places(self, reg) -> list:
+        """Fixed places that stand in this area: the Forge (and the wizards who imbue weapon parts). Shown only where you can use them."""
+        out = []
+        if await forge.stands_here(self.user, forge.FEATURE, reg):
+            cfg = forge.config(reg)
+            said = f"\n*\"{cfg.line}\"*" if cfg.line else ""
+            icon = emojis.ui("forge", "🔥")  # ART TODO: ui_forge
+            out.append(section(f"### {icon} {cfg.name}{said}", accessory=button("Open", on_click=self._opener("forge"))))
+        for who in forge.config(reg).imbuers:
+            if await forge.stands_here(self.user, who.id, reg):
+                said = f"\n*\"{who.line}\"*" if who.line else ""
+                out.append(section(f"### {emojis.ui('element_light', '✨')} {who.name}{said}", accessory=button("Open", on_click=self._imbuer_greeter(who.id))))
+        return out
+
+    def _imbuer_greeter(self, imbuer_id: str):
+        """Talk to the wizard first (his dialogue in forge.toml, the first time only), then open his imbuing page."""
+        async def go(interaction: discord.Interaction) -> None:
+            who = forge.imbuer(imbuer_id)
+            then = self._opener("imbue", imbuer=imbuer_id)
+            if not who.dialogue:
+                await then(interaction)
+                return
+            await talk(self, interaction, DialogueScreen(self.nav, who.name, who.id, list(who.dialogue), then, once=f"imbuer:{who.id}"))
+
+        return go
+
+    async def _events(self, reg) -> list:
+        """Rotating events: the Travelling Merchant (a different reached area each day) and the Black Market get a row where they
+        stand (the merchant a line saying where it is today when it is elsewhere)."""
+        out = []
+        for shop, icon in (("merchant", MerchantPane.emoji), ("black_market", BlackMarketPane.emoji)):
+            if not await market.unlocked(self.user, shop, reg):
+                continue
+            name = market.config(shop, reg).name
+            if await market.is_here(self.user, shop, reg):
+                said = market.config(shop, reg).line
+                out.append(section(f"### {icon} {name}" + (f"\n*\"{said}\"*" if said else ""),
+                                   accessory=button("Open", on_click=self._greeter(shop))))
+            elif shop == "merchant":
+                out.append(text(f"-# {icon} {await market.where_text(self.user, shop, reg)}"))
+        return out
+
     def _greeter(self, shop: str):
         """Talk to the shopkeeper first (their dialogue in market.toml), then open their tab."""
         async def go(interaction: discord.Interaction) -> None:
@@ -139,8 +163,145 @@ class MapScreen(Screen):
 
         return go
 
-    def _opener(self, screen_id: str, **state):
+
+def _progress(s: quests.QuestStatus) -> str:
+    unit = f" {s.quest.goal.unit}" if s.quest.goal.unit else ""
+    return f"{s.progress:,}/{s.target:,}{unit}"
+
+
+def _reward_text(s: quests.QuestStatus) -> str:
+    reg = get_registry()
+    parts = [emojis.bits(s.reward_bits)]
+    parts += [f"{reg.item(i).emoji} {q}x {reg.item(i).name}" for i, q in s.quest.reward.items.items()]
+    if s.quest.reward.part:
+        parts.append("a part")
+    return ", ".join(parts)
+
+
+class QuestsPane(_MapPane):
+    """The Quests tab: this area's story (finished steps folded to one line) and side quests, with progress, the reward and Claim.
+    A dropdown looks at any other area you have reached; a finished quest can be claimed from anywhere."""
+
+    label = "Quests"
+    emoji = emojis.icon("quest", "📜")
+
+    def __init__(self, nav):
+        super().__init__(nav)
+        self.area: str | None = None  # the area being looked at; None = where you are
+
+    async def build(self) -> Page:
+        reg = get_registry()
+        st = await areas.state(self.user, reg)
+        if self.area is None:
+            self.area = reg.areas.areas[st.current].id
+        here = reg.areas.areas[reg.areas.area_index(self.area)]
+        rows = await quests.status(self.user, here.id, reg)
+        companion = reg.quests.companion
+        body = [*self.note_block(), text(f"### {here.emoji} {here.name}\n-# {companion.emoji} {companion.name} and the locals have jobs for you. The story is optional.")]
+        story = [s for s in rows if s.quest.chain == "story"]
+        side = [s for s in rows if s.quest.chain == "side"]
+        if story:
+            body += [sep(), text("### Story")]
+            done = [s for s in story if s.state == quests.CLAIMED]
+            if done:
+                body.append(text("-# " + "  ·  ".join(f"{emojis.icon('check', '✅')} {s.quest.title}" for s in done)))
+            live = [s for s in story if s.state in (quests.ACTIVE, quests.READY)]
+            for s in live:
+                body.append(await self._section(s, talk_button=True))
+            if locked := [s for s in story if s.state == quests.LOCKED]:
+                more = f"{len(locked)} more, next: " if len(locked) > 1 else ""
+                body.append(text(f"-# 🔒 {more}{locked[0].unlocked_by}"))
+        if side:
+            body += [sep(), text("### Side quests")]
+            for s in side:
+                if s.state == quests.CLAIMED:
+                    body.append(text(f"-# {emojis.icon('check', '✅')} {s.quest.title}"))
+                elif s.state == quests.LOCKED:
+                    body.append(text(f"-# 🔒 {s.quest.title}: {s.unlocked_by}"))
+                else:
+                    body.append(await self._section(s, talk_button=False))
+        if not story and not side:
+            body.append(text("No quests here."))
+        if options := await self._area_options(st, reg):
+            body.append(row(select("Look at another area...", options, self._look)))
+        return Page("Quests", body, accent=0x2E86C1)
+
+    async def _section(self, s: quests.QuestStatus, talk_button: bool):
+        reg = get_registry()
+        line = f"### {s.quest.title}\n{s.quest.text}\n-# {_progress(s)}  ·  Reward: {_reward_text(s)}"
+        if s.state == quests.READY:
+            return section(line, accessory=button("Claim", style=discord.ButtonStyle.success, on_click=self._claim(s.quest.id)))
+        if talk_button and s.quest.intro:
+            fresh = not await has_seen(self.user.id, f"quest:{s.quest.id}")
+            who = self._speaker(s.quest, reg)[0]
+            return section(line + (f"\n-# {who} has something to say" if fresh else ""),
+                           accessory=button("Talk", style=discord.ButtonStyle.primary if fresh else discord.ButtonStyle.secondary,
+                                            on_click=self._talk(s.quest.id)))
+        return text(line)
+
+    async def _area_options(self, st, reg) -> list[discord.SelectOption]:
+        options = []
+        for area in reg.areas.areas[: st.highest + 1]:
+            todo = [s for s in await quests.status(self.user, area.id, reg) if s.state in (quests.ACTIVE, quests.READY)]
+            ready = sum(s.state == quests.READY for s in todo)
+            note = f"{len(todo)} open" + (f", {ready} ready" if ready else "")
+            options.append(discord.SelectOption(label=area.name, value=area.id, emoji=area.emoji, description=note, default=area.id == self.area))
+        return options if len(options) > 1 else []
+
+    async def _look(self, interaction: discord.Interaction, values: list[str]) -> None:
+        self.area = values[0]
+        await self.refresh(interaction)
+
+    @staticmethod
+    def _speaker(quest, reg) -> tuple[str, str]:
+        """(name, portrait id) of whoever tells this quest."""
+        companion = reg.quests.companion
+        if quest.speaker == "companion":
+            return companion.name, companion.portrait
+        return quest.speaker, re.sub(r"[^a-z0-9]+", "_", quest.speaker.lower()).strip("_")
+
+    def _back(self, note: str | None = None):
+        """Where a quest dialogue ends: the Quests tab again, on the same area, with the claim note if there is one."""
         async def go(interaction: discord.Interaction) -> None:
-            await self.go(interaction, screen_id, **state)
+            state = {"tab": "quests", "area": self.area}
+            if note:
+                state["note"] = note
+            await self.go(interaction, "map", **state)
 
         return go
+
+    def _talk(self, quest_id: str):
+        async def go(interaction: discord.Interaction) -> None:
+            reg = get_registry()
+            quest = reg.quests.quest(quest_id)
+            name, portrait_id = self._speaker(quest, reg)
+            await talk(self, interaction, DialogueScreen(self.nav, name, portrait_id, list(quest.intro), self._back(), once=f"quest:{quest_id}"))
+
+        return go
+
+    def _claim(self, quest_id: str):
+        async def go(interaction: discord.Interaction) -> None:
+            reg = get_registry()
+            done = await quests.claim(self.user, quest_id, reg)
+            quest = done.quest
+            note = f"{emojis.icon('check', '✅')} **{quest.title}** done: {_reward_text(done)}" + (f"\n{done.part_line}" if done.part_line else "")
+            if not quest.outro:
+                await self.refresh(interaction, note)
+                return
+            name, portrait_id = self._speaker(quest, reg)
+            await talk(self, interaction, DialogueScreen(self.nav, name, portrait_id, list(quest.outro), self._back(note)))
+
+        return go
+
+
+class MapScreen(TabsScreen):
+    """The map is the main menu (docs/plans/map-world.md): the Map tab (where you are, skills, ship, sailing), the Shops tab (the
+    merchants and people standing here) and the Quests tab (the story and side quests, docs/plans/game-review.md)."""
+
+    id = "map"
+    label = "Map"
+    emoji = emojis.icon("ship", "🚢")  # (no map icon yet: ART TODO ui_map)
+    description = "Where you are, who is here, your quests and where to sail"
+    links = ("ship", "shop", "forge", "imbue", *SKILL_SCREENS.values())
+    panes = {"map": WorldPane, "shops": ShopsPane, "quests": QuestsPane}
+    tab_placeholder = "Map, shops or quests"

@@ -114,6 +114,7 @@ async def craft(user: User, recipe_id: str, times: int = 1, registry: Registry |
         raise
     from cococap.services import smithing  # (here to avoid an import cycle)
     await smithing.add_smithing_xp(user, reg.smithing.levels.xp_per_craft * times)
+    await user.inc_stat("crafted", times)  # quests
     return Crafted(recipe, times, made, bits)
 
 

@@ -3,7 +3,7 @@ import discord
 from cococap import emojis
 from cococap.registry import get_registry
 from cococap.services.party import Party
-from cococap.services import economy, party_invites, pets, trade
+from cococap.services import economy, party_invites, pets, quests, trade
 from cococap.ui import Page, Screen
 from cococap.ui.components import bits, button, row, section, sep, text
 from cococap.user import Cooldowns
@@ -76,6 +76,7 @@ class HomeScreen(Screen):
     async def build(self) -> Page:
         rank = get_registry().rank(self.user.rank)
         ready = anything_ready(self.user)
+        quest_ready = await quests.ready_count(self.user) > 0  # (a finished quest waits on the Map's Quests tab)
         lines = [f"**{self.nav.owner.display_name}**  ·  {rank.emoji} {rank.display_name}", balance_line(self.user), check_in_line(self.user)]
         if (party_line := await self.party_summary()) is not None:
             lines.append(party_line)
@@ -83,7 +84,7 @@ class HomeScreen(Screen):
         body += await self.invite_sections()
         for screen_id in FEATURED:
             target = self.nav.screens[screen_id]
-            lit = screen_id == "checkin" and ready
+            lit = (screen_id == "checkin" and ready) or (screen_id == "map" and quest_ready)
             body.append(section(
                 f"### {target.emoji} {target.label}",
                 accessory=button("Open", style=discord.ButtonStyle.success if lit else discord.ButtonStyle.primary, on_click=_opener(self, screen_id)),

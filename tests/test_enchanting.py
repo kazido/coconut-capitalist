@@ -43,6 +43,7 @@ async def test_a_scroll_is_used_up_and_puts_one_level_of_its_enchant_on_the_tool
     user, rod = await with_tool("tool_rod_starter", "fishing", scrolls={"scroll_double_hook": 2})
     done = await enchanting.apply_scroll(user, "scroll_double_hook", rod.id, REG)
     assert done.enchants == {"double_hook": 1} and await user.item_quantity("scroll_double_hook") == 1
+    assert await user.get_stat("enchants_applied") == 1  # (quests)
     again = await enchanting.apply_scroll(user, "scroll_double_hook", rod.id, REG)
     assert again.enchants == {"double_hook": 2} and await user.item_quantity("scroll_double_hook") == 0
     assert effective_stats(again, REG).stats["double_hook"] == pytest.approx(0.08)
