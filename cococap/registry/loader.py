@@ -401,12 +401,9 @@ class Registry:
                 problems.append(f"enemies.toml [{enemy.id}]: unknown drop table '{enemy.drops}'")
         if self.combat is not None:
             problems += _validate_combat(self, self.combat)
-        orb_ids = {i for i in self.items if i.startswith("key_orb_")}
-        if set(self.economy.pets.orbs) != orb_ids:
-            problems.append(f"economy.toml [pets.orbs] must have one odds table per orb item (ids starting key_orb_): {sorted(orb_ids)}")
-        for orb_id, weights in self.economy.pets.orbs.items():
-            if sum(weights.values()) <= 0 or any(w < 0 for w in weights.values()) or any(not 1 <= r <= 8 for r in weights):
-                problems.append(f"economy.toml [pets.orbs.{orb_id}]: weights must be >= 0, add up to something, and be for rarities 1-8")
+        wild = self.economy.pets.wild
+        if not set(wild.weights) >= {p.rarity for p in self.pets.values() if p.skill != "combat"} or set(wild.weights) != set(wild.min_area):
+            problems.append("economy.toml [pets.wild]: weights and min_area need an entry for every pet rarity")
         for pet in self.pets.values():
             if pet.rarity not in self.economy.pets.xp_scale:
                 problems.append(f"economy.toml [pets.xp_scale] has no scale for rarity {pet.rarity} ({pet.id})")

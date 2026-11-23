@@ -125,11 +125,6 @@ item = "bait_golden_roe"
 min = 1
 max = 2
 chance = 0.05
-[[treasure.loot]]
-item = "key_orb_familiar"
-min = 1
-max = 1
-chance = 0.03
 
 # The community: one collection book for the whole server, and three goals every month that everyone works on together.
 [community]
@@ -487,11 +482,6 @@ item = "bait_golden_roe"
 min = 1
 max = 3
 chance = 0.10
-[[boss.loot]]
-item = "key_orb_familiar"
-min = 1
-max = 1
-chance = 0.08
 
 # Crab pots: an AFK extra. Craft a pot, put it in a water you have opened, load it with bait and it catches rare fish
 # (`min_rarity` and up) while you are away, one per interval, using one bait each, until it is full or out of bait. The

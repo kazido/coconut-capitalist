@@ -42,13 +42,13 @@ def test_the_fish_pages_list_every_fish_with_its_value_and_where_to_find_it():
             assert REG.item(fish_id).name in waters
 
 
-def test_the_pet_page_lists_every_pet_its_bonus_and_its_chance():
+def test_the_pet_page_lists_every_pet_its_bonus_and_where_it_is_found():
     page = all_pages("pets")  # several pages, so each stays under Discord's text limit
     for pet in REG.pets.values():
         assert pet.name in page
         for bonus in pet.bonuses:
             assert bonus.text.format(v=bonus.value) in page
-    assert "per orb" in page and "Hunt" in all_blocks("pets")
+    assert "found" in page and "Orb" not in page and "Orb" not in all_blocks("pets")
 
 
 def test_the_tools_page_has_every_upgrade_step_with_what_it_costs():
@@ -97,7 +97,7 @@ async def test_the_wiki_screen_switches_topics_and_looks_items_up(db):
     nav, inter = await hub("wiki")
     assert "Two currencies" in all_text(nav)
     await choose(nav, inter, select_named(nav, "Pick a topic"), "pets")
-    assert "Familiar Orbs" in all_text(nav) and "Wiki: Pets" in all_text(nav)
+    assert "found in the wild" in all_text(nav) and "Wiki: Pets" in all_text(nav)
     await choose(nav, inter, select_named(nav, "Pick a topic"), "items")
     await choose(nav, inter, select_named(nav, "Pick a skill"), "fishing")
     await choose(nav, inter, select_named(nav, "Pick an item"), "fish_cod")

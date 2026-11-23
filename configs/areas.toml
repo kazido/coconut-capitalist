@@ -51,7 +51,7 @@ overdrive = { xp = 0.15, drop_amount = 0.03 }
 skills = ["mining", "combat"]
 arrival_text = "Rusted giants lean over the scrapyards. Somewhere a hammer rings: the old forge still works, and the ground is full of ore."
 merchant_line = "Ore's what this town runs on. Sell me your scrap and I'll sell you a pickaxe's worth of hope."
-shop = ["bait_squid_chunk", "acc_mining_gloves", "acc_fishing_bobber", "key_orb_lesser"]
+shop = ["bait_squid_chunk", "acc_mining_gloves", "acc_fishing_bobber"]
 sell_bonus = { material = 1.25 }
 
 [area.cadrega_city]
@@ -63,7 +63,7 @@ overdrive = { xp = 0.2, drop_amount = 0.04 }
 skills = ["farming", "mining", "fishing"]
 arrival_text = "Canals, markets and clockwork. Cadrega City has fields inside its walls, and everyone here wants to sell you seeds."
 merchant_line = "Seeds, seeds, seeds! Every garden in the city started at my stall. Crops sell double here, you know."
-shop = ["seed_apple", "seed_lemon", "seed_blueberry", "seed_watermelon", "seed_hot_pepper", "seed_marketfig", "seed_rustroot", "acc_farming_apron", "key_orb_familiar"]
+shop = ["seed_apple", "seed_lemon", "seed_blueberry", "seed_watermelon", "seed_hot_pepper", "seed_marketfig", "seed_rustroot", "acc_farming_apron"]
 sell_bonus = { crop = 1.5, fish = 1.25 }
 
 [area.aerial_glades]
@@ -87,7 +87,7 @@ overdrive = { xp = 0.3, drop_amount = 0.06 }
 skills = ["foraging", "mining", "fishing"]
 arrival_text = "Starlight pours over silver towers. The Star Kingdom's smiths guard a forge said to be as old as the sky."
 merchant_line = "The Kingdom pays in starlight and fish. Mostly fish. Our cooks are never satisfied."
-shop = ["seed_coconut", "key_orb_greater"]
+shop = ["seed_coconut"]
 sell_bonus = { fish = 1.5, material = 1.25 }
 
 [area.the_void]

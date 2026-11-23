@@ -339,8 +339,7 @@ pet, upgrade step, bait and enchant and uses the real numbers.
 ## Pets
 
 Pets are the gacha part of the bot, and **every pet gives a bonus somewhere in the game** while it is your active pet
-(one at a time; `/pets` or the Pets shortcut on Home). They come from **Familiar Orbs** (treasure chests, boss loot,
-the shop at 1.5M), which hatch a random pet by rarity (`economy.toml` `[pets.orbs.<orb id>]`; three kinds: Lesser at 150k mostly common, Familiar at 1.5M, Greater at 15M mostly rare); a duplicate adds a **star**
+(one at a time; `/pets` or the Pets shortcut on Home). They are **found in the wild while you play** (see "Wild pets" below; the Familiar Orbs were cut on 2026-11-23, migration 0018 refunded them in bits); a duplicate adds a **star**
 (up to 5; a fifth-star duplicate gives xp instead). Feed them **food** (and play with them active) to level them up to 100, and give them
 (old saves only) a skill **Spirit** for +15% xp in its skill: spirits can no longer be given, since the skill spirits became the six element spirits for the wizards (2026-11-22, migration 0017; `docs/plans/forge-imbuing.md`). A bonus is its listed value x stars (+25%
 each) x level (a fresh pet does a tenth, a max one all of it). A level costs xp by the pet's rarity (`[pets.xp_scale]`: common quickest, legendary slowest); old saves were rescaled once (`Pethouse.curve_version`, `pets.upgrade_curve`) so no pet changed level.
@@ -395,9 +394,12 @@ skill (`python -m scripts.balance` prints it); level 100 is 2.94M xp (and play x
 | Magpie / Raven / Fox | every sale pays more / shipments and the daily pay more / rare drops may roll twice |
 | Mole | every dug row adds less pressure |
 
-**Hunting a pet.** Pick a pet to hunt on the Familiar Orbs page and orbs are `8x` likelier to give it, plus `1x` more for every orb
-that missed it (up to `40x`), so a long streak of bad luck makes the next orb better. A hit resets the count; a pet you
-already have at every star can't be hunted. The chance per orb is shown for every pet and for your hunt.
+**Wild pets.** Every finished skill action rolls once (`pets.maybe_find_wild`): a fish landed, a mine run banked, a tree felled, a harvest.
+The base chance is per skill (`economy.toml` `[pets.wild.chance]`) and every action without a find adds `pity_step` of it to the next one (up to
+`max_pity`x; a find resets it; `Pethouse.wild_misses`, per skill). Who can show up: the skill's own pets and the global pets (at `global_factor`),
+weighted by rarity (`weights`), and a rare pet needs a deep enough area (`min_area`: the number of the mine/water/forest/field, 1-14). A find joins your
+collection at once (a duplicate adds a star, a maxed one gives xp) and its banner shows on the skill's result screen (`pets.wild_banner`). Combat pets
+cannot be found yet (combat is paused). Later: a merchant per area who sells that area's own pets.
 
 The pet bonuses stack with the party xp bonus. All numbers are in `configs/pets.toml` (`TODO(balance)`).
 
@@ -933,7 +935,7 @@ A gadget (an upgrade level on your fishing skill, like the mining reactor, not a
 ## Seasoning trade-off, everything sells, rare scrolls, no chop bits, Back = up one level
 
 - **Wear-slowing gear is a trade.** `wear_slow` (Seasoned, axe stats, mastery) slows plain and good grains and speeds BAD grains (grain wear above 1: knotty, twisted) up by the same amount, so you leave bad spots sooner.
-- **Everything but tools can be sold** (seeds, bait, keys, deeds, orbs, scrolls, pet food; a test enforces it). The Shop's Buy amounts are capped by `services/shop.max_affordable` (what the bits pay for and what you may own: one tool per kind, 1000 per purchase).
+- **Everything but tools can be sold** (seeds, bait, keys, deeds, scrolls, pet food; a test enforces it). The Shop's Buy amounts are capped by `services/shop.max_affordable` (what the bits pay for and what you may own: one tool per kind, 1000 per purchase).
 - **Scrolls are rare**: foraging 1-in-3,500 to 1-in-6,000 per drop roll, mining 1-in-6,000 (moved ahead of the gemstones in the depth tables so the list stays rarest-first), fishing chest/boss chances quartered, combat weights cut. They sell for 400,000+.
 - **Chopping pays no bits** (`bits_per_hp = 0`): foraging pays xp and drops (sell them). It was only about 5% of foraging pay, so no other number changed. The bit-sharing rules still exist and are tested with the value turned on.
 - **Back goes up one level.** The nav stack is the path down from Home; opening a screen that is already on it cuts the path back to that screen instead of stacking a second copy, so Back is never an "undo".

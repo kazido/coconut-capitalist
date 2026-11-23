@@ -27,9 +27,8 @@ part = true
 
 [[milestone]]
 at = [25, 50, 75]
-items = { key_orb_familiar = 1 }
+bits_mult = 5
 
 [[milestone]]
 at = [100]
 bits_mult = 100
-items = { key_orb_greater = 1 }

@@ -320,6 +320,7 @@ class FishScreen(Screen):
             live = offer_live if self.offer is not None else None
         part_notes = [smithing.part_line(catch.part)] if catch.part is not None else []
         part_notes += [accessories.accessory_line(catch.accessory)] if catch.accessory is not None else []
+        part_notes += [pets.wild_banner(catch.wild_pet)] if catch.wild_pet is not None else []
         return rewards_result(f"You caught a {catch.fish.display}!", items=Counter({catch.fish.id: 1 + catch.extra_fish}) + Counter(catch.extras), xp=catch.xp,
                               notes=lines[1:] + part_notes, headline=lines[:1], odds=odds.fishing_catch(), emoji=emojis.skill("fishing", "🎣"), accent=int(rarity.color, 16),
                               again=self._cast, again_label="Cast again", live=live, actions=actions)

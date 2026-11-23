@@ -85,14 +85,14 @@ async def test_inventory_is_plain_lines_without_rarity_words(db):
     from tests.test_hub import all_text, hub
 
     reg = get_registry()
-    orb = reg.item("key_orb_familiar")
-    assert inventory_lines({"key_orb_familiar": 2}) == [f"{orb.emoji} 2 {orb.name}"]
+    deed = reg.item("key_land_deed")
+    assert inventory_lines({"key_land_deed": 2}) == [f"{deed.emoji} 2 {deed.name}"]
     nav, _ = await hub("inventory")
     assert "```" not in all_text(nav)
     user = await User.get(1)
-    await user.add_item("key_orb_familiar", 2)
+    await user.add_item("key_land_deed", 2)
     nav, _ = await hub("inventory")
-    assert "```" not in all_text(nav) and f"{orb.emoji} 2 {orb.name}" in all_text(nav)
+    assert "```" not in all_text(nav) and f"{deed.emoji} 2 {deed.name}" in all_text(nav)
     user = await User.get(1)
     await set_columns(user, purse=10**9)
     nav, _ = await hub("shop")

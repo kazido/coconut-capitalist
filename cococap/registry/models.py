@@ -1444,6 +1444,17 @@ class ExchangeRules(_Data):
     daily_limit: int = Field(ge=0)
 
 
+class WildPetRules(_Data):
+    """Pets are found in the wild while you play a skill (one roll per finished action: a catch, a mine run, a tree, a harvest)."""
+
+    chance: dict[Literal["mining", "fishing", "foraging", "farming"], float]  # the base chance of a find per action, by skill
+    pity_step: float = Field(ge=0)  # every action without a find adds this share of the base chance to the next one...
+    max_pity: float = Field(ge=1)  # ...up to this many times the base chance (a find resets it)
+    global_factor: float = Field(gt=0)  # a global pet (no skill) is this much as likely as one of the skill's own, and turns up in every skill
+    weights: dict[int, float]  # pet rarity -> how likely each pet of it is to be the one that shows up (before the area gate)
+    min_area: dict[int, int]  # pet rarity -> the first area (1 = the starter mine/water/forest/field) where such a pet can show up
+
+
 class PetRules(_Data):
     max_level: int = Field(ge=1)
     xp_scale: dict[int, int]  # by pet rarity: a pet's level = 1 + sqrt(xp / its rarity's scale), up to max_level (common pets level quickest)
@@ -1457,10 +1468,7 @@ class PetRules(_Data):
     matched_food_multiplier: float = Field(ge=1)  # food of the pet's own skill is worth this many times as much...
     global_food_multiplier: float = Field(ge=1)  # ...and to a pet with no skill, any food is worth this many times as much
     maxed_xp: int = Field(ge=0)  # a duplicate of a pet that already has every star gives it this much xp
-    target_boost: float = Field(ge=1)  # a targeted pet is this many times likelier from an orb...
-    pity_boost: float = Field(ge=0)  # ...plus this much more for every orb that missed it
-    max_boost: float = Field(ge=1)  # ...but never more than this many times
-    orbs: dict[str, dict[int, float]]  # orb item id -> chance weight of each pet rarity when you open that orb
+    wild: "WildPetRules"
 
 
 class StarAnchor(_Data):

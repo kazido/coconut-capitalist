@@ -11,6 +11,12 @@
 
 [[entry]]
 date = "2026-11-23"
+title = "Pets are found in the wild"
+body = "- **Pets now turn up while you play.** Every catch, mine run, tree and harvest has a small chance of a wild pet that belongs to that skill (or a global pet). Rarer pets live in deeper areas, and every miss makes the next find a little likelier.\n- A pet joins your collection the moment you find it, and a duplicate adds a star.\n- **Familiar Orbs are gone** (shop, drops and chests). Every orb you held was refunded in **bits at its shop price**.\n- The Pets page is unchanged. Later, merchants in some areas will sell their own pets."
+major = true
+
+[[entry]]
+date = "2026-11-23"
 title = "The Map has three tabs, and quests arrive"
 body = "- **The Map is now three tabs.** **Map**: where you are, your skills, the Ship and sailing. **Shops**: the merchant, the Forge, the wizards and the rotating merchants standing in this area. **Quests**: the story and side quests.\n- **A story through all 7 areas**, told by Coco, a talking coconut that sailed with you, and by the people you meet. It is optional but pays well: bits, items and smithing parts.\n- **Side quests** in every area: hunts, digging depths, pets, trades and more. Progress counts from the moment a quest opens, so nothing you did earlier finishes it for free.\n- Finished quests can be claimed from anywhere. The Map button on Home lights up when one is ready."
 major = true

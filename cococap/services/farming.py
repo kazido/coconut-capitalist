@@ -436,6 +436,7 @@ class Harvest:
     replanted: bool = False  # Evergreen: the plot is growing the same crop again
     part: ItemInstance | None = None  # a smithing part from this harvest, if any
     accessory: ItemInstance | None = None  # a rare accessory from this harvest, if any
+    wild_pet: pets.WildFind | None = None  # a wild pet that turned up in the field
     golden: bool = False  # Golden Sprout: this plot grew golden, so the harvest is tripled
 
 
@@ -575,6 +576,7 @@ async def harvest(
     for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits (any skill drops any)
         extras[item_id] = extras.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "farming", rng, reg)  # one accessory roll per harvest
+    wild_pet = await pets.maybe_find_wild(user, "farming", taken["zone"], rng, reg)  # one wild pet roll per harvest
     anomaly = rng.randint(1, rules.anomaly_odds) == 1
     if crop_scroll := reg.item(taken["crop"]).crop.scroll:  # a rare scroll only this crop drops: 1 in its odds harvests
         if rng.randint(1, crop_scroll.odds) == 1:
@@ -588,7 +590,7 @@ async def harvest(
     if anomaly:
         await user.refresh_cooldowns(Cooldowns.WORK, Cooldowns.DAILY)
         await user.inc_stat("anomalies")  # stats page
-    return Harvest(number, taken["crop"], taken["amount"], taken["xp"], anomaly, extras, taken.get("replanted", False), part=part, accessory=accessory, golden=taken["golden"])
+    return Harvest(number, taken["crop"], taken["amount"], taken["xp"], anomaly, extras, taken.get("replanted", False), part=part, accessory=accessory, golden=taken["golden"], wild_pet=wild_pet)
 
 
 async def harvest_all(

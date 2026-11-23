@@ -14,8 +14,7 @@ class OwnedPet(BaseModel):
 class Pethouse(BaseModel):
     active: str | None = None  # the species whose bonuses are in effect
     pets: dict[str, OwnedPet] = Field(default_factory=dict)  # species id -> your one pet of that kind
-    target: str | None = None  # the pet you are hunting: orbs are likelier to give it
-    misses: int = 0  # orbs opened since that missed it (makes the next one likelier)
+    wild_misses: dict[str, int] = Field(default_factory=dict)  # skill -> actions since its last wild pet find (the pity that makes the next likelier)
     fuel_seconds: float = 0.0  # the ONE tank, for the active pet: seconds of idle work left (crops fill it, capped by pet_score.toml)
     fuel_kinds: list[str] = Field(default_factory=list)  # crop kinds in the tank now (each widens the cap); cleared when it runs empty
     last_collect: float = 0.0  # unix time the idle haul was last collected or the tank last topped up (0 = never)

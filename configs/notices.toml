@@ -11,6 +11,12 @@
 #   body  = the message (Discord markdown, at most 1500 characters)
 
 [[notice]]
+id = "wild_pets_2026_11"
+date = "2026-11-23"
+title = "Pets are found in the wild, orbs are gone"
+body = "You no longer open **Familiar Orbs** to get pets. Instead, fishing, mining, foraging and farming each have a small chance to turn up a wild pet that fits the skill, and it joins you straight away (a duplicate adds a star). Deeper areas can turn up rarer pets. Every orb you owned was **refunded in bits at its shop price**. The Wiki's Pets page shows where each pet is found."
+
+[[notice]]
 id = "map_quests_2026_11"
 date = "2026-11-23"
 title = "The Map has Shops and Quests tabs"

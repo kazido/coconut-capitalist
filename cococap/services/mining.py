@@ -617,6 +617,7 @@ class RunSummary:
     depth: int
     part: ItemInstance | None = None  # a smithing part the run dropped, if any (kept out of the stackable haul)
     accessory: ItemInstance | None = None  # a rare accessory the run dropped, if any
+    wild_pet: pets.WildFind | None = None  # a wild pet that turned up in the mine
 
 
 # ---- the wyrmhole -----------------------------------------------------------------------------
@@ -868,7 +869,8 @@ async def settle_run(user: User, run: MineRun, registry: Registry | None = None)
         run.haul[run.mine_type.scroll.item] += 1
     if run.reached_top and run.outcome != "collapse" and run.rng.random() < 1 / rules.descent.second_wind_odds:  # Second Wind's scroll: runs that got to the top label
         run.haul[rules.descent.second_wind_item] += 1
-    summary = replace(summary, haul=Counter(run.haul), part=part, accessory=accessory)
+    wild_pet = await pets.maybe_find_wild(user, "mining", mine_no, run.rng, registry)  # one wild pet roll per run banked
+    summary = replace(summary, haul=Counter(run.haul), part=part, accessory=accessory, wild_pet=wild_pet)
     for item_id, quantity in run.haul.items():
         await user.add_item(item_id, quantity)
 

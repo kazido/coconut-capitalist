@@ -7,7 +7,7 @@ The Pets pane (`cococap/screens/pets.py` `PetScreen.build`) is one wall of text:
 sidekicks, tank, banking note, then four dropdowns. The idle haul banks itself on open (`pets.bank_idle_haul`), so coming back
 to your pet feels like nothing.
 
-## New layout: three tabs (`PetsScreen.panes`): Pet, Feed, Orbs
+## New layout: three tabs (`PetsScreen.panes`): Pet, Feed (the Orbs tab was cut: pets are found in the wild now)
 
 **Pet tab** (look at your pet, collect its work)
 1. Section with a big thumbnail on the right (`section_art`):
@@ -21,11 +21,10 @@ to your pet feels like nothing.
 **Feed tab** (everything you put into the pet): food dropdown (+ the food hint when you have none), tank bar + fuel
 dropdown, Spirit dropdown. Moved as-is from the Pet tab and `_sidekick_block`.
 
-**Orbs tab**: unchanged.
 
 ## Collect that feels good
 - Remove auto-banking on open (`bank_idle_haul` call in `build`; delete the helper if nothing else uses it).
-- Collect opens a `Result` (like the orb hatch): title `Rex is back!`, hours worked, `+9,812 mining xp` (+ level-up line),
+- Collect opens a `Result` (like a result screen): title `Rex is back!`, hours worked, `+9,812 mining xp` (+ level-up line),
   the finds list with `flair.banner(drops)`, buttons `Back to Rex`.
 - The Work line is a live preview: worked = min(now - last_collect, fuel) (already computed in `_sidekick_block`), xp from
   `pet_score.haul_xp_per_hour`. Finds stay a surprise.
@@ -45,5 +44,4 @@ Every pet (all 30, incl. Seraph) already has a drawn, animated `pet_<id>` applic
 `emojis.image_url("pet", pet.id, size=256)` (gif when animated); fall back to plain text if it is not loaded.
 
 ## Seraph (Celestial) is unobtainable
-`configs/economy.toml` `[pets.orbs.*]` gives rarity 8 weight 0 in every orb, and hunting multiplies a 0 weight, so no
-player can ever hatch him. Needs a source (owner's call), then more interesting pets as a separate step.
+`configs/economy.toml` `[pets.wild.min_area]` lets a rarity-8 pet appear only in area 14 (weight 0.05), so Seraph is a very rare wild find. Needs a source (owner's call), then more interesting pets as a separate step.

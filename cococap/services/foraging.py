@@ -427,6 +427,7 @@ class Reward:
     party: bool = False  # ...or it came from a party tree
     part: ItemInstance | None = None  # a smithing part from a tree you felled yourself
     accessory: ItemInstance | None = None  # a rare accessory from a tree you felled yourself
+    wild_pet: pets.WildFind | None = None  # a wild pet that turned up by the tree
     timber: bool = False  # Timber!: this tree toppled into the next one
 
 
@@ -508,6 +509,7 @@ async def fell_private(user: User, tree: Tree, rng: random.Random, registry: Reg
     for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits (any skill drops any)
         drops[item_id] = drops.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "foraging", rng, reg)  # one accessory roll per tree felled
+    wild_pet = await pets.maybe_find_wild(user, "foraging", tree.zone, rng, reg)  # one wild pet roll per tree felled
     for scroll in roll_tree_scrolls(tree, rng, reg):  # a rare scroll per source (its species, its grain), one roll each whatever the size
         drops[scroll] += 1
     bits = round(tree.max_hp * rules.bits_per_hp * zone_reward_factor(tree.zone, rules) * (1 + tree.bonus + final_cut))
@@ -515,7 +517,7 @@ async def fell_private(user: User, tree: Tree, rng: random.Random, registry: Reg
     await _pay(user, drops, bits, xp, trees=1)
     if tree.species:  # stats page: species felled
         await user.inc_stat(f"felled:{tree.species}")
-    return Reward(drops, bits, xp, part=part, accessory=accessory, timber=timber)
+    return Reward(drops, bits, xp, part=part, accessory=accessory, timber=timber, wild_pet=wild_pet)
 
 
 # ---- the community tree: the clock ---------------------------------------------------------------------------

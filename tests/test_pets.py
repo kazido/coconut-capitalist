@@ -41,7 +41,7 @@ def rod(power=3):
 def test_every_pet_has_a_bonus_and_every_bonus_is_something_the_game_uses():
     used = {b.stat for p in REG.pets.values() for b in p.bonuses}
     assert used <= pets.KNOWN_STATS, used - pets.KNOWN_STATS
-    assert all(p.bonuses and p.rarity in RULES.xp_scale and all(p.rarity in table for table in RULES.orbs.values()) for p in REG.pets.values())
+    assert all(p.bonuses and p.rarity in RULES.xp_scale and p.rarity in RULES.wild.weights and p.rarity in RULES.wild.min_area for p in REG.pets.values())
     assert pets.KNOWN_STATS <= used, pets.KNOWN_STATS - used  # ...and every kind of bonus has a pet that gives it
 
 
@@ -51,6 +51,73 @@ def test_pets_cover_every_part_of_the_game():
     assert {"ore_yield", "dig_shave"} <= stats  # mining
     assert {"good_chop"} <= stats and {"grow_chance", "extra_harvest"} <= stats  # foraging, farming
     assert {"work_bonus", "xp_all"} <= stats  # the economy
+
+
+# ---- wild pets: found while you play ----------------------------------------------------------------------------------------
+WILD = RULES.wild
+
+
+def test_every_skill_has_a_wild_chance_and_a_pet_to_find_in_its_first_area():
+    for skill in WILD.chance:
+        assert 0 < WILD.chance[skill] < 1
+        odds = pets.wild_odds(REG, skill, 1)
+        assert odds and sum(odds.values()) == pytest.approx(1.0)
+        assert all(REG.pets[i].skill in (skill, "global") and WILD.min_area[REG.pets[i].rarity] <= 1 for i in odds)
+
+
+def test_rare_pets_need_deep_areas_and_only_the_skills_own_pets_show_up():
+    shallow, deep = pets.wild_odds(REG, "fishing", 1), pets.wild_odds(REG, "fishing", 14)
+    assert set(shallow) < set(deep) and max(REG.pets[i].rarity for i in shallow) < max(REG.pets[i].rarity for i in deep)
+    assert not any(REG.pets[i].skill in ("mining", "farming", "foraging", "combat") for i in deep)
+    commons = [p for p in REG.pets.values() if p.skill == "fishing" and p.rarity == 2]
+    global_ones = [p for p in REG.pets.values() if p.skill == "global" and p.rarity == 1]
+    assert commons and global_ones and deep[global_ones[0].id] < deep[commons[0].id]  # a global pet is rarer than the skill's own of its rarity
+
+
+def test_pity_makes_the_next_find_likelier_up_to_a_cap():
+    base = pets.wild_chance(REG, "mining", 0)
+    assert base == WILD.chance["mining"]
+    assert pets.wild_chance(REG, "mining", 10) == pytest.approx(base * (1 + 10 * WILD.pity_step))
+    assert pets.wild_chance(REG, "mining", 10**6) == pytest.approx(base * WILD.max_pity)
+
+
+async def test_a_miss_builds_pity_and_a_find_resets_it(db, monkeypatch):
+    user = await User.get(1)
+    never = Random(1)
+    monkeypatch.setattr(never, "random", lambda: 0.999999)
+    for _ in range(3):
+        assert await pets.maybe_find_wild(user, "fishing", 1, never, REG) is None
+    assert user.pethouse.wild_misses == {"fishing": 3} and not user.pethouse.pets
+    always = Random(1)
+    monkeypatch.setattr(always, "random", lambda: 0.0)
+    found = await pets.maybe_find_wild(user, "fishing", 1, always, REG)
+    assert found.is_new and found.stars == 1 and user.pethouse.wild_misses["fishing"] == 0
+    assert user.pethouse.active == found.pet.id and set(user.pethouse.pets) == {found.pet.id}  # the first pet starts working
+    assert found.pet.skill in ("fishing", "global")
+
+
+async def test_a_duplicate_adds_a_star_and_a_maxed_one_gives_xp_instead(db, monkeypatch):
+    user = await User.get(1)
+    always = Random(1)
+    monkeypatch.setattr(always, "random", lambda: 0.0)
+    monkeypatch.setattr(always, "choices", lambda ids, weights: [REG.pets["cinder"].id])
+    stars = [(await pets.maybe_find_wild(user, "mining", 1, always, REG)).stars for _ in range(RULES.max_stars)]
+    assert stars == [1, 2, 3, 4, 5]
+    last = await pets.maybe_find_wild(user, "mining", 1, always, REG)
+    assert last.maxed and not last.is_new
+    assert user.pethouse.pets["cinder"].xp == RULES.maxed_xp and user.pethouse.pets["cinder"].stars == RULES.max_stars
+    assert "every star" in pets.wild_banner(last) and "cinder" in pets.wild_banner(last).lower()
+
+
+def test_the_wiki_can_say_where_each_pet_is_found():
+    assert pets.wild_where(REG, REG.pets["drizzle"]) == [("fishing", WILD.min_area[2])]
+    assert {s for s, _ in pets.wild_where(REG, REG.pets["cinder"])} == set(WILD.chance)
+    assert pets.wild_where(REG, REG.pets["scorch"]) == []  # combat is paused: not found yet
+
+
+async def test_the_pet_house_for_someone_with_no_pets_says_to_go_find_them(db):
+    nav, inter = await hub("pets")
+    assert "No pets yet" in all_text(nav) and "wild" in all_text(nav) and "Orb" not in all_text(nav)
 
 
 # ---- strength, levels and stars --------------------------------------------------------------------------------------------
@@ -83,52 +150,12 @@ async def test_a_pets_bonus_is_its_configured_value_times_its_strength(db):
 
 
 # ---- orbs ---------------------------------------------------------------------------------------------------------------------
-def test_orbs_give_common_pets_often_and_rare_ones_rarely():
-    seen = {}
-    rng = Random(1)
-    for _ in range(8000):
-        pet = pets.roll_pet(rng, REG)
-        seen[pet.rarity] = seen.get(pet.rarity, 0) + 1
-    weights = RULES.orbs[pets.ORB]
-    assert set(seen) == {r for r, w in weights.items() if w > 0} and seen[1] > seen[2] > seen[3] > seen[4] > seen[5] > 0
-    total = sum(seen.values())
-    assert seen[5] / total == pytest.approx(weights[5] / sum(weights.values()), abs=0.01)
 
 
-async def test_opening_an_orb_spends_it_gives_a_pet_and_the_first_one_starts_working(db):
-    user = await User.get(1)
-    with pytest.raises(pets.PetError, match="don't have a Familiar Orb"):
-        await pets.open_orb(user, Random(1), REG)
-    await user.add_item(pets.ORB, 2)
-    got = await pets.open_orb(user, Random(1), REG)
-    assert got.is_new and got.stars == 1 and not got.maxed
-    assert await user.item_quantity(pets.ORB) == 1
-    house = user.pethouse
-    assert house.active == got.pet.id and set(house.pets) == {got.pet.id}
 
 
-async def test_a_duplicate_adds_a_star_and_a_maxed_one_gives_xp_instead(db, monkeypatch):
-    user = await User.get(1)
-    monkeypatch.setattr(pets, "roll_pet", lambda rng, reg, target=None, misses=0, orb=pets.ORB: REG.pets["cinder"])
-    await user.add_item(pets.ORB, 8)
-    stars = [(await pets.open_orb(user, Random(1), REG)).stars for _ in range(RULES.max_stars)]
-    assert stars == [1, 2, 3, 4, 5]
-    last = await pets.open_orb(user, Random(1), REG)
-    assert last.maxed and last.stars == RULES.max_stars and not last.is_new
-    assert user.pethouse.pets["cinder"].xp == RULES.maxed_xp and user.pethouse.pets["cinder"].stars == RULES.max_stars
 
 
-async def test_the_orb_comes_back_if_the_pet_cannot_be_added(db, monkeypatch):
-    user = await User.get(1)
-    await user.add_item(pets.ORB, 1)
-
-    async def broken(*_a, **_k):
-        raise RuntimeError("database hiccup")
-
-    monkeypatch.setattr(user, "update_pethouse", broken)
-    with pytest.raises(RuntimeError):
-        await pets.open_orb(user, Random(1), REG)
-    assert await user.item_quantity(pets.ORB) == 1
 
 
 async def test_switching_pets_only_works_for_pets_you_own(db):
@@ -290,48 +317,10 @@ async def test_the_frog_makes_crops_grow_more_often_and_the_bee_makes_harvests_b
 
 
 # ---- the Pet House -----------------------------------------------------------------------------------------------------------------------
-async def test_the_pet_house_for_someone_with_no_pets_explains_orbs(db):
-    nav, inter = await hub("pets")
-    assert "No pets yet" in all_text(nav) and "Familiar Orb" in all_text(nav)
-    assert not any(b.label == "Familiar Orbs" for b in buttons(nav))  # the tab menu switches pages now
-    nav.screen.tab = "orbs"
-    await nav.refresh(inter)
-    assert nav.screen.tab == "orbs" and find_button(nav, f"Buy Familiar Orb ({REG.item(pets.ORB).price:,} bits)").disabled
 
 
-async def test_orbs_are_bought_on_the_orbs_page_for_the_configured_price(db):
-    from cococap.screens.pets import orb_items
-    from tests.test_hub import submit
-
-    orb = REG.item(pets.ORB)
-    assert orb in orb_items(REG) and orb.buyable
-    user = await User.get(1)
-    await set_columns(user, purse=orb.price * 4)
-    nav, inter = await hub("pets", tab="orbs")
-    assert not [b for b in buttons(nav) if b.label == "Buy several"]
-    await click(nav, inter, f"Buy {orb.name} ({orb.price:,} bits)")  # (opens a popup asking how many)
-    modal = await submit(inter, "4")
-    await modal.on_submit(inter)
-    user = await User.get(1)
-    assert await user.item_quantity(pets.ORB) == 4 and user.purse == 0 and "Bought 4" in all_text(nav)
-    assert find_button(nav, f"Open {orb.name} (4)")  # (owning some turns the button into Open)
-    assert not [b for b in buttons(nav) if b.label == f"Buy {orb.name} ({orb.price:,} bits)"]
 
 
-async def test_opening_an_orb_from_the_orbs_page_shows_a_result_page(db, monkeypatch):
-    monkeypatch.setattr(pets, "roll_pet", lambda rng, reg, target=None, misses=0, orb=pets.ORB: REG.pets["drizzle"])
-    user = await User.get(1)
-    await user.add_item(pets.ORB, 2)
-    nav, inter = await hub("pets", tab="orbs")
-    await click(nav, inter, "Open Familiar Orb (2)")
-    assert nav.screen.id == "result" and "Drizzle" in all_text(nav) and "A new friend" in all_text(nav) and "waiting for a bite" in all_text(nav)
-    await click(nav, inter, "Another orb")
-    assert "Another Drizzle" in all_text(nav) and "2" in all_text(nav)
-    await click(nav, inter, "Back to the orbs")
-    assert nav.screen.tab == "orbs"
-    nav.screen.tab = "pets"
-    await nav.refresh(inter)
-    assert nav.screen.id == "pets" and "Drizzle" in all_text(nav) and "⭐⭐" in all_text(nav)
 
 
 async def test_the_pet_house_switches_pets_and_feeds_skill_food(db):
@@ -388,76 +377,14 @@ async def test_a_specialist_pet_boosts_only_its_own_skill(db):
     assert await xp_multiplier(phoenix.id, REG, "mining") == pytest.approx(1 + REG.pets["halo"].bonuses[0].value)
 
 
-# ---- the target system ----------------------------------------------------------------------------------------------------------------
-def test_the_odds_add_up_and_a_target_is_much_likelier_with_every_miss_making_it_more_so():
-    plain = pets.orb_odds(REG)
-    assert sum(plain.values()) == pytest.approx(1.0) and set(plain) == set(REG.pets)
-    aimed = pets.orb_odds(REG, "tempest")
-    assert aimed["tempest"] == pytest.approx(plain["tempest"] * RULES.target_boost / (1 + plain["tempest"] * (RULES.target_boost - 1)), rel=0.01)
-    assert aimed["tempest"] > 5 * plain["tempest"] and sum(aimed.values()) == pytest.approx(1.0)
-    chances = [pets.orb_odds(REG, "tempest", misses)["tempest"] for misses in (0, 5, 10, 20, 100)]
-    assert chances == sorted(chances) and chances[-1] > chances[0] * 2
-    assert pets.target_boost(10**6, REG) == RULES.max_boost  # there is a ceiling
-    assert all(aimed[p] < plain[p] for p in plain if p != "tempest" and plain[p] > 0)  # everything else is a little less likely
 
 
-def test_aiming_really_does_get_you_the_pet_more_often():
-    def hits(target, misses=0, n=20000):
-        rng = Random(2)
-        return sum(pets.roll_pet(rng, REG, target, misses).id == "tempest" for _ in range(n))
-
-    assert hits("tempest") > 5 * hits(None) > 0
-    assert hits("tempest", misses=15) > hits("tempest")
 
 
-async def test_misses_pile_up_a_hit_resets_them_and_a_maxed_target_is_dropped(db, monkeypatch):
-    user = await User.get(1)
-    await user.add_item(pets.ORB, 12)
-    await pets.set_target(user, "tempest", REG)
-    seen = []
-    monkeypatch.setattr(pets, "roll_pet", lambda rng, reg, target=None, misses=0, orb=pets.ORB: (seen.append((target, misses)) or REG.pets["cinder"]))
-    for _ in range(3):
-        got = await pets.open_orb(user, Random(1), REG)
-        assert not got.target_hit
-    assert seen == [("tempest", 0), ("tempest", 1), ("tempest", 2)] and user.pethouse.misses == 3
-    monkeypatch.setattr(pets, "roll_pet", lambda rng, reg, target=None, misses=0, orb=pets.ORB: REG.pets["tempest"])
-    hit = await pets.open_orb(user, Random(1), REG)
-    assert hit.target_hit and user.pethouse.misses == 0 and user.pethouse.target == "tempest" and user.pethouse.pets["tempest"].stars == 1
-    for _ in range(RULES.max_stars - 1):
-        await pets.open_orb(user, Random(1), REG)
-    assert user.pethouse.pets["tempest"].stars == RULES.max_stars
-    assert user.pethouse.target is None  # you have every star: nothing left to hunt
 
 
-async def test_choosing_a_new_target_starts_the_count_again_and_nonsense_is_refused(db):
-    user = await User.get(1)
-    await pets.set_target(user, "tempest", REG)
-    await user.update_pethouse(lambda h: setattr(h, "misses", 7))
-    await pets.set_target(user, "tempest", REG)  # same one: keep the misses
-    assert user.pethouse.misses == 7
-    await pets.set_target(user, "drizzle", REG)
-    assert user.pethouse.target == "drizzle" and user.pethouse.misses == 7  # switching keeps the pity
-    assert await pets.set_target(user, None, REG) is None and user.pethouse.target is None
-    with pytest.raises(pets.PetError, match="no such pet"):
-        await pets.set_target(user, "unicorn", REG)
-    await with_pet("cinder", stars=RULES.max_stars)
-    with pytest.raises(pets.PetError, match="every star"):
-        await pets.set_target(user, "cinder", REG)
 
 
-async def test_the_pet_house_lets_you_aim_and_shows_your_chances(db):
-    user = await User.get(1)
-    await user.add_item(pets.ORB, 1)
-    nav, inter = await hub("pets", tab="orbs")
-    await choose(nav, inter, select_named(nav, "Hunt which rarity"), str(REG.pets["tempest"].rarity))
-    await choose(nav, inter, select_named(nav, "Hunt a pet"), "tempest")
-    await user.refresh()
-    assert user.pethouse.target == "tempest"
-    page = all_text(nav)
-    assert "Tempest" in page and "Hunting" in page and "boost" in page
-    await choose(nav, inter, select_named(nav, "Hunt a pet"), "none")
-    await user.refresh()
-    assert user.pethouse.target is None and "Hunting" not in all_text(nav)
 
 
 # ---- skill food and pet skills --------------------------------------------------------------------------------------------------------
@@ -583,13 +510,6 @@ async def test_the_pet_page_puts_the_description_under_the_name_and_stars_only_o
     assert user
 
 
-async def test_the_orbs_and_pet_pages_are_switched_by_the_tab_menu_not_buttons(db):
-    await with_pet("drizzle")
-    nav, inter = await hub("pets")
-    assert not any(b.label == "Familiar Orbs" for b in buttons(nav))
-    nav.screen.tab = "orbs"
-    await nav.refresh(inter)
-    assert not any(b.label == "Your pets" for b in buttons(nav))
 
 
 # ---- pets level as you play, and a much wider range of strength -----------------------------------------------------------------------
@@ -661,60 +581,12 @@ async def test_play_xp_includes_the_real_skill_xp_you_were_paid_for_a_catch(db):
     assert user.pethouse.pets["ripple"].xp == round(caught.xp * RULES.play_xp_share) > 0
 
 
-# ---- orb tiers -----------------------------------------------------------------------------------------------------------------------
-def test_every_orb_has_odds_a_price_and_the_cheaper_ones_give_commoner_pets():
-    kinds = pets.orb_ids(REG)
-    assert pets.ORB in kinds and len(kinds) >= 3 and set(kinds) == set(RULES.orbs)
-    prices = [REG.item(i).price for i in kinds]
-    assert prices == sorted(prices) and len(set(prices)) == len(prices)
-
-    def average_rarity(orb):
-        return sum(c * REG.pets[pid].rarity for pid, c in pets.orb_odds(REG, orb=orb).items())
-
-    averages = [average_rarity(i) for i in kinds]
-    assert averages == sorted(averages) and averages[0] < averages[-1]
-    for orb in kinds:
-        assert sum(pets.orb_odds(REG, orb=orb).values()) == pytest.approx(1.0)
 
 
-def test_the_cheapest_orb_leans_on_rarity_1_and_2_and_the_priciest_on_4_and_5():
-    cheap, dear = pets.orb_ids(REG)[0], pets.orb_ids(REG)[-1]
-
-    def share(orb, rarities):
-        return sum(c for pid, c in pets.orb_odds(REG, orb=orb).items() if REG.pets[pid].rarity in rarities)
-
-    assert share(cheap, {1, 2}) > 0.5 and share(dear, {4, 5}) > 0.5
-    assert share(cheap, {4, 5}) < share(pets.ORB, {4, 5}) < share(dear, {4, 5})
 
 
-async def test_each_kind_of_orb_is_spent_when_opened_and_rolls_from_its_own_table(db, monkeypatch):
-    seen = []
-    real = pets.roll_pet
-    monkeypatch.setattr(pets, "roll_pet", lambda rng, reg, target=None, misses=0, orb=pets.ORB: (seen.append(orb), real(rng, reg, target, misses, orb))[1])
-    user = await User.get(1)
-    for orb in pets.orb_ids(REG):
-        with pytest.raises(pets.PetError, match=REG.item(orb).name):
-            await pets.open_orb(user, Random(1), REG, orb=orb)
-        await user.add_item(orb, 1)
-        await pets.open_orb(user, Random(1), REG, orb=orb)
-        assert await user.item_quantity(orb) == 0
-    assert seen == pets.orb_ids(REG)
-    with pytest.raises(pets.PetError):
-        await pets.open_orb(user, Random(1), REG, orb="key_land_deed")
 
 
-async def test_the_orbs_page_lets_you_buy_and_open_every_kind(db, monkeypatch):
-    monkeypatch.setattr(pets, "roll_pet", lambda rng, reg, target=None, misses=0, orb=pets.ORB: REG.pets["drizzle"])
-    user = await User.get(1)
-    for orb in pets.orb_ids(REG):
-        await user.add_item(orb, 1)
-    nav, inter = await hub("pets", tab="orbs")
-    for orb in pets.orb_ids(REG):
-        item = REG.item(orb)
-        await click(nav, inter, f"Open {item.name} (1)")
-        assert nav.screen.id == "result"
-        await click(nav, inter, "Back to the orbs")
-        assert find_button(nav, f"Buy {item.name} ({item.price:,} bits)")
 
 
 # ---- levels depend on rarity, and nobody loses a level when that was introduced ---------------------------------------------------------------
@@ -809,12 +681,3 @@ def test_the_score_breakdown_has_a_value_per_skill():
     assert breakdown.skills_total == sum(breakdown.skills.values()) and all(0 <= v <= pet_score.MAX_SKILL for v in breakdown.skills.values())
 
 
-async def test_every_pet_can_be_hunted_however_many_there_are(db):
-    """A dropdown holds 25 options: the rarity dropdown makes sure no pet is ever cut off the hunt list."""
-    await User.get(1)
-    nav, inter = await hub("pets", tab="orbs")
-    seen = set()
-    for option in select_named(nav, "Hunt which rarity").options:
-        await choose(nav, inter, select_named(nav, "Hunt which rarity"), option.value)
-        seen |= {o.value for o in select_named(nav, "Hunt a pet").options} - {"none"}
-    assert seen == set(REG.pets)

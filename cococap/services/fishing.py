@@ -747,6 +747,7 @@ class Catch:
     streak_bits: int = 0  # what the Angler's Hot Streak added (clean reels in a row)
     part: ItemInstance | None = None  # a smithing part that came up with the fish, if any
     accessory: ItemInstance | None = None  # a rare accessory that came up with the fish, if any
+    wild_pet: pets.WildFind | None = None  # a wild pet that turned up while you fished
 
 
 def catch_extras(rng: random.Random, registry: Registry) -> Counter:
@@ -791,6 +792,8 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
     for item_id, n in smithing.roll_extras(rng or random.Random(), reg).items():  # element spirits (any skill drops any)
         extras[item_id] = extras.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "fishing", rng or random.Random(), reg)  # one accessory roll per catch
+    water_no = next((i for i, w in enumerate(rules.waters, 1) if cast.water is not None and w.id == cast.water.id), 1)
+    wild_pet = await pets.maybe_find_wild(user, "fishing", water_no, rng or random.Random(), reg)  # one wild pet roll per catch
     for item_id, quantity in extras.items():
         await user.add_item(item_id, quantity)
     if cast.water is not None and cast.water.scroll and (rng or random.Random()).random() < 1 / cast.water.scroll.odds:
@@ -877,7 +880,7 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
     if slack_bits + streak_bits:
         await user.add_bits(slack_bits + streak_bits)
     return Catch(cast.fish, xp, tuple(finished), quest_bits, extras, seen[0] if seen else None,
-                 tuple(cast.reveals), cast.extra_fish, cast.size, bool(best), server_record, record_bits, holder, cast.slips_left, slack_bits, bycatch, streak_bits, part=part, accessory=accessory)
+                 tuple(cast.reveals), cast.extra_fish, cast.size, bool(best), server_record, record_bits, holder, cast.slips_left, slack_bits, bycatch, streak_bits, part=part, accessory=accessory, wild_pet=wild_pet)
 
 
 RECORDS_KEY = "fishing_records"

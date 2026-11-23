@@ -45,7 +45,8 @@ def rewards_page(rewards: list[foraging.Reward], title: str, note: str = "", **a
         title, items=sum((r.drops for r in rewards), Counter()), bits=sum(r.bits for r in rewards), xp=sum(r.xp for r in rewards),
         headline=[reward_headline(r) for r in rewards],
         notes=[n for n in (note, *(smithing.part_line(r.part) for r in rewards if r.part is not None),
-                              *(accessories.accessory_line(r.accessory) for r in rewards if r.accessory is not None)) if n],
+                              *(accessories.accessory_line(r.accessory) for r in rewards if r.accessory is not None),
+                              *(pets.wild_banner(r.wild_pet) for r in rewards if r.wild_pet is not None)) if n],
         odds=odds.foraging(), emoji=emojis.icon("tree", "🌳"), accent=0x2E7D32, **after)
 
 

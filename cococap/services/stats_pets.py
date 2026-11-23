@@ -21,7 +21,7 @@ async def page(user: User, stats: dict[str, int]) -> StatPage:
             ("Active pet", active),
         ]),
         ("Care", [
-            ("Orbs opened", seen(stats, "orbs_opened")),
+            ("Wild pets found", seen(stats, "wild_pets_found")),
             ("Pet foods fed", seen(stats, "pet_foods_fed")),
         ]),
     ])

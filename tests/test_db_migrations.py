@@ -312,3 +312,28 @@ def test_the_skill_spirits_become_one_random_element_spirit_each(tmp_path):
     assert sum(q for (u, i), q in items.items() if u == 1 and i in elements) == 3 + 1 + 2  # one each, plus the fire spirit already held
     assert all(i in elements for (u, i) in items if u == 1)
     assert items[(2, "material_copper_ore")] == 4
+
+
+def test_familiar_orbs_are_refunded_in_bits_at_their_shop_price(tmp_path):
+    """Migration 0018: each orb a player held becomes its shop price in bits; the stacks are deleted and nothing else is touched."""
+    import sqlite3
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    upgrade_sync(url, "0017")
+    con = sqlite3.connect(tmp_path / "old.db")
+    cols = [(r[1], r[2]) for r in con.execute("PRAGMA table_info(users)") if r[3] and r[4] is None]
+    for uid in (1, 2):
+        values = {name: (uid if name == "discord_id" else "x" if "CHAR" in kind.upper() or kind.upper() == "TEXT" else 0) for name, kind in cols}
+        con.execute(f"INSERT INTO users ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
+    con.executemany(
+        "INSERT INTO user_items (user_id, item_id, quantity) VALUES (?, ?, ?)",
+        [(1, "key_orb_lesser", 2), (1, "key_orb_familiar", 1), (1, "key_orb_greater", 1), (2, "material_copper_ore", 4)],
+    )
+    con.commit()
+    con.close()
+    upgrade_sync(url)
+    con = sqlite3.connect(tmp_path / "old.db")
+    assert con.execute("SELECT purse FROM users WHERE discord_id = 1").fetchone()[0] == 2 * 150_000 + 1_500_000 + 15_000_000
+    assert con.execute("SELECT purse FROM users WHERE discord_id = 2").fetchone()[0] == 0
+    items = {(u, i): q for u, i, q in con.execute("SELECT user_id, item_id, quantity FROM user_items")}
+    assert items == {(2, "material_copper_ore"): 4}

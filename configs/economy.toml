@@ -82,9 +82,6 @@ food_xp = [200, 1000, 5000]
 matched_food_multiplier = 3.0
 global_food_multiplier = 2.0
 maxed_xp = 2000
-target_boost = 8.0                 # a pet you are hunting is this many times likelier from an orb...
-pity_boost = 1.0                   # ...and +1 more for every orb that missed it (reset when you get it)
-max_boost = 40.0                   # ...up to this many times
 [pets.xp_scale]                    # a pet's level = 1 + sqrt(xp / its rarity's scale): common pets level quickest, rare ones slowest. TODO(balance)
 # Rarity 3 (300): level 2 at 300 xp, 10 at 24,300, 20 at 108,300, 50 at 720,300, 100 at 2,940,300. Rarity 1 needs half of that, rarity 5 double.
 1 = 150
@@ -95,30 +92,33 @@ max_boost = 40.0                   # ...up to this many times
 6 = 800
 7 = 1000
 8 = 1200
-# What each kind of orb can turn out to be: one table per orb item (an item in items.toml whose id ends `_orb`), keyed by pet rarity.
-# Each rarity's weight is shared among its species. The standard Familiar Orb is the baseline; the Lesser one is cheap and mostly
-# gives common pets, the Greater one costs 10x and mostly gives rare ones. TODO(balance)
-[pets.orbs.key_orb_lesser]
-1 = 55
-2 = 35
-3 = 9
-4 = 1
-5 = 0
-6 = 0
-8 = 0
-[pets.orbs.key_orb_familiar]
+# Wild pets: found while you play. One roll per finished action (a catch, a mine run banked, a tree felled, a harvest). Only a pet of that
+# skill, or a global pet, can show up, and a rare pet needs a deep enough area (1 = the first mine/water/forest/field, 14 = the last).
+# Combat pets are not found yet (combat is paused). TODO(balance): every number here.
+[pets.wild]
+pity_step = 0.02                   # every action without a find adds 2% of the base chance to the next one...
+max_pity = 4.0                     # ...up to 4x the base chance; a find resets it
+global_factor = 0.5                # a global pet is half as likely as one of the skill's own, but turns up in every skill
+[pets.wild.chance]                 # base chance per action: about 1 find in 150 casts, 60 mine runs, 100 trees, 80 harvests
+fishing = 0.0067
+mining = 0.0167
+foraging = 0.01
+farming = 0.0125
+[pets.wild.weights]                # each pet's relative chance by rarity
 1 = 40
 2 = 30
 3 = 20
 4 = 8
 5 = 2
-6 = 0.3
-8 = 0
-[pets.orbs.key_orb_greater]
-1 = 0
-2 = 5
-3 = 20
-4 = 50
-5 = 25
-6 = 3
-8 = 0
+6 = 0.5
+7 = 0.2
+8 = 0.05
+[pets.wild.min_area]               # the first area a pet of this rarity can show up in
+1 = 1
+2 = 1
+3 = 3
+4 = 6
+5 = 9
+6 = 12
+7 = 13
+8 = 14

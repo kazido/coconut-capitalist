@@ -1,4 +1,4 @@
-"""Pets: collect them from Familiar Orbs, feed them crops, and the active one helps you everywhere.
+"""Pets: find them in the wild while you play a skill, feed them crops, and the active one helps you everywhere.
 
 * A pet species has one or more **bonuses** (``stat`` + value, in ``configs/pets.toml``). The game looks the stats up with
   ``bonuses(user)``: fishing asks for ``bite_speed``, mining for ``danger_reduction``, the Work button for ``work_bonus``...
@@ -18,7 +18,6 @@ from cococap.models.pethouse import CURVE_VERSION, OwnedPet, Pethouse
 from cococap.registry import Item, Pet, Registry, get_registry
 from cococap.user import User
 
-ORB = "key_orb_familiar"  # the standard orb; others are the items whose id ends `_orb`, each with its own odds table in economy.toml [pets.orbs]
 LEGACY_XP_SCALE = 300  # the one xp scale every pet had before levels depended on rarity (curve version 0); history, not balance
 
 # Every stat the rest of the game looks up (a test checks that pets cover all of them and use no others).
@@ -330,65 +329,66 @@ async def lend_tool(user: User, instance_id: str | None, pet_id: str | None = No
     await user.update_pethouse(put)
 
 
-# ---- getting pets -------------------------------------------------------------------------------------------
+# ---- getting pets: found in the wild while you play ----------------------------------------------------------
 @dataclass(frozen=True)
-class OrbResult:
+class WildFind:
     pet: Pet
     is_new: bool
     stars: int
     maxed: bool  # you had it at full stars: it gave xp instead
-    target_hit: bool = False  # it was the pet you were hunting
 
 
-def target_boost(misses: int, registry: Registry) -> float:
-    """How many times likelier your targeted pet is: a base boost, plus a little more for every orb that missed it."""
-    rules = registry.economy.pets
-    return min(rules.max_boost, rules.target_boost + rules.pity_boost * max(0, misses))
+def wild_chance(registry: Registry, skill: str, misses: int = 0) -> float:
+    """The chance that one finished action in `skill` turns up a pet: the base chance, a little more for every action that did not."""
+    wild = registry.economy.pets.wild
+    return wild.chance[skill] * min(wild.max_pity, 1 + wild.pity_step * max(0, misses))
 
 
-def orb_ids(registry: Registry) -> list[str]:
-    """Every kind of orb (cheapest first): the items whose id ends `_orb`. Each has an odds table in economy.toml [pets.orbs]."""
-    return sorted((i for i in registry.items if i.startswith("key_orb_")), key=lambda i: (registry.items[i].price, i))
+def wild_candidates(registry: Registry, skill: str, area: int) -> dict[str, float]:
+    """Who can show up in `skill` at area number `area` (1 = the first mine/water/forest/field), with relative weights.
+    The skill's own pets, and global pets at `global_factor`; a rare pet needs a deep enough area."""
+    wild = registry.economy.pets.wild
+    found = {}
+    for pet in registry.pets.values():
+        if pet.skill not in (skill, "global") or area < wild.min_area[pet.rarity]:
+            continue
+        found[pet.id] = wild.weights[pet.rarity] * (wild.global_factor if pet.skill == "global" else 1.0)
+    return found
 
 
-def orb_odds(registry: Registry, target: str | None = None, misses: int = 0, orb: str = ORB) -> dict[str, float]:
-    """The chance of each pet from one orb (they add up to 1). Each rarity has a weight (per orb kind) shared among its species,
-    and a targeted pet's share is boosted."""
-    weights = registry.economy.pets.orbs[orb]
-    pets_ = sorted(registry.pets.values(), key=lambda p: p.id)
-    per_rarity = {r: sum(1 for p in pets_ if p.rarity == r) for r in weights}
-    raw = {p.id: weights.get(p.rarity, 0) / max(1, per_rarity.get(p.rarity, 1)) for p in pets_}
-    if target in raw:
-        raw[target] *= target_boost(misses, registry)
-    total = sum(raw.values())
-    return {pet_id: w / total for pet_id, w in raw.items()}
+def wild_odds(registry: Registry, skill: str, area: int) -> dict[str, float]:
+    """Each pet's share of the finds in `skill` at `area` (adds up to 1; empty if none can show up)."""
+    weights = wild_candidates(registry, skill, area)
+    total = sum(weights.values())
+    return {pet_id: w / total for pet_id, w in weights.items()} if total else {}
 
 
-def roll_pet(rng: random.Random, registry: Registry, target: str | None = None, misses: int = 0, orb: str = ORB) -> Pet:
-    odds = orb_odds(registry, target, misses, orb)
-    ids = sorted(odds)
-    return registry.pets[rng.choices(ids, weights=[odds[i] for i in ids])[0]]
+def wild_where(registry: Registry, pet: Pet) -> list[tuple[str, int]]:
+    """Where a pet can be found, for the wiki: (skill, first area) for every skill it can show up in. Combat pets are not found yet."""
+    wild = registry.economy.pets.wild
+    skills = list(wild.chance) if pet.skill == "global" else [pet.skill] if pet.skill in wild.chance else []
+    return [(skill, wild.min_area[pet.rarity]) for skill in skills]
 
 
-async def open_orb(user: User, rng: random.Random, registry: Registry | None = None, orb: str = ORB) -> OrbResult:
-    """Spend an orb (the standard Familiar Orb unless you name another kind): a random pet, or another star for one you have."""
+async def maybe_find_wild(user: User, skill: str, area: int, rng: random.Random, registry: Registry | None = None) -> WildFind | None:
+    """Roll once for a finished skill action: with a small chance a wild pet turns up and joins you (a pet you own gains a star).
+    `area` is how deep the action was (the number of the mine/water/forest/field, from 1)."""
     reg = registry or get_registry()
     rules = reg.economy.pets
-    if orb not in rules.orbs:
-        raise PetError("That isn't an orb.")
-    name = reg.item(orb).name
-    try:
-        await user.remove_item(orb, 1)
-    except ValueError:
-        raise PetError(f"You don't have a {name}.") from None
-    house_now = user.pethouse
-    pet = roll_pet(rng, reg, house_now.target, house_now.misses, orb)
+    misses = user.pethouse.wild_misses.get(skill, 0)
+    odds = wild_odds(reg, skill, area)
+    if not odds or rng.random() >= wild_chance(reg, skill, misses):
+        def miss(house: Pethouse) -> None:
+            house.wild_misses[skill] = misses + 1  # (a found-nothing action still builds the pity)
+
+        await user.update_pethouse(miss)
+        return None
+    ids = sorted(odds)
+    pet = reg.pets[rng.choices(ids, weights=[odds[i] for i in ids])[0]]
     outcome: dict = {}
+
     def add(house: Pethouse) -> None:
-        if house.target:  # hunting a pet: a miss makes the next orb likelier, a hit resets it
-            hit = pet.id == house.target
-            outcome["target_hit"] = hit
-            house.misses = 0 if hit else house.misses + 1
+        house.wild_misses[skill] = 0
         owned = house.pets.get(pet.id)
         if owned is None:
             house.pets[pet.id] = OwnedPet()
@@ -401,39 +401,24 @@ async def open_orb(user: User, rng: random.Random, registry: Registry | None = N
         else:
             owned.xp += rules.maxed_xp
             outcome.update(new=False, stars=owned.stars, maxed=True)
-        if house.target and house.target in house.pets and house.pets[house.target].stars >= rules.max_stars:
-            house.target, house.misses = None, 0  # you have it at full stars: nothing left to hunt
 
-    try:
-        await user.update_pethouse(add)
-    except Exception:
-        await user.add_item(orb, 1)  # the pet never arrived: the orb isn't wasted
-        raise
-    await user.inc_stat("orbs_opened")  # for the Pets stats page
-    return OrbResult(pet, outcome["new"], outcome["stars"], outcome["maxed"], bool(outcome.get("target_hit")))
+    await user.update_pethouse(add)
+    await user.inc_stat("wild_pets_found")  # for the Pets stats page
+    return WildFind(pet, outcome["new"], outcome["stars"], outcome["maxed"])
+
+
+def wild_banner(find: WildFind) -> str:
+    """The announcement a skill's result screen shows when a wild pet turned up."""
+    pet = find.pet
+    head = f"## {emojis.icon('sparkle', '✨')} A wild {pet.emoji or ''} {pet.name} appeared! {emojis.icon('sparkle', '✨')}"
+    if find.is_new:
+        return f"{head}\n*{pet.description}*\nIt joins your collection. See it on the Pets page." if pet.description else f"{head}\nIt joins your collection."
+    if find.maxed:
+        return f"{head}\nYou already have every star on it, so it gave it {get_registry().economy.pets.maxed_xp:,} xp instead."
+    return f"{head}\nIt joins you again: now {'⭐' * find.stars}."
 
 
 # ---- looking after them -------------------------------------------------------------------------------------
-async def set_target(user: User, pet_id: str | None, registry: Registry | None = None) -> Pet | None:
-    """Choose the pet you are hunting (None to stop). Orbs are likelier to give it, and likelier still for every miss."""
-    reg = registry or get_registry()
-    if pet_id is not None and pet_id not in reg.pets:
-        raise PetError("There is no such pet.")
-    if pet_id is not None:
-        await user.refresh()
-        owned = user.pethouse.pets.get(pet_id)
-        if owned is not None and owned.stars >= reg.economy.pets.max_stars:
-            raise PetError(f"Your {reg.pets[pet_id].name} already has every star.")
-
-    def aim(house: Pethouse) -> None:
-        # Misses are kept when you switch: the pity you built up still counts toward whatever you hunt next
-        # (a hit on any pet resets it, in open_orb).
-        house.target = pet_id
-
-    await user.update_pethouse(aim)
-    return reg.pets[pet_id] if pet_id else None
-
-
 async def set_active(user: User, pet_id: str, registry: Registry | None = None) -> Pet:
     reg = registry or get_registry()
     outcome: dict = {}

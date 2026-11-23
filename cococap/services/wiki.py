@@ -67,7 +67,7 @@ def _start(reg: Registry) -> list[str]:
         "**Where to start.** Check in (Work, Daily, Weekly) for bits, use **/play**: you start with a free starter tool for every skill (a Rookie Pickaxe, Starter Axe, Starter Rod and Tin Watering "
         "Can, equipped for you; the Tools page hands out any you are missing) and pick a skill. You own **one tool of each kind**; make it better "
         "with upgrades. Skills level with use, and levels open new things.",
-        "**More ways to play.** Join a **party** for bonus xp in every skill, hatch **pets** with Familiar Orbs, and play the minigames "
+        "**More ways to play.** Join a **party** for bonus xp in every skill, find wild **pets** while you play, and play the minigames "
         "and casino for luckbucks. Use **Home** and **Back** to move around; wins and losses get a page of their own.",
     ]
 
@@ -258,18 +258,9 @@ def _pets(reg: Registry) -> list[str]:
     rules = reg.economy.pets
     from cococap.services import pets as pet_service
 
-    kinds = pet_service.orb_ids(reg)
-    orb_lines = []
-    for orb_id in kinds:
-        orb = reg.item(orb_id)
-        chances = pet_service.orb_odds(reg, orb=orb_id)
-        by_rarity = {r: sum(c for pid, c in chances.items() if reg.pets[pid].rarity == r) for r in sorted(rules.xp_scale)}
-        orb_lines.append(f"{orb.emoji} **{orb.name}** ({orb.price:,} bits): " + ", ".join(
-            f"{Rarities.from_value(r).rarity_name} {c:.0%}" for r, c in by_rarity.items() if c > 0))
     return [
-        f"**Pets** hatch from **Familiar Orbs** (shop, treasure chests, boss loot). Your active pet's bonuses work everywhere. A duplicate adds a star "
-        f"(up to {rules.max_stars}, +{rules.star_bonus:.0%} each), your active pet also levels as you play (it gains {rules.play_xp_share:.0%} of the xp you earn in its own skill; a global pet {rules.play_xp_global:.0%} of any), food and crops level it faster (to {rules.max_level}), and a Spirit adds skill xp. **Hunt** a pet in the "
-        f"Familiar Orbs page and orbs favour it (×{rules.target_boost:g}, more with each miss).",
+        f"**Pets** are found in the wild while you play: every catch, mine run, tree and harvest has a small chance (rarer pets need deeper areas, and every miss makes the next find a little likelier). Your active pet's bonuses work everywhere. A duplicate adds a star "
+        f"(up to {rules.max_stars}, +{rules.star_bonus:.0%} each), your active pet also levels as you play (it gains {rules.play_xp_share:.0%} of the xp you earn in its own skill; a global pet {rules.play_xp_global:.0%} of any), food and crops level it faster (to {rules.max_level}), and a Spirit adds skill xp.",
         f"**Feeding.** Pets level up on **food**: crops (farming's food) and what each skill drops in three tiers (worth {', '.join(f'{x:,}' for x in rules.food_xp)} pet xp): "
         "foraging drops **Acorn Mix, Honeycomb and Golden Sap**, mining **Stone Biscuit, Crystal Chew and Geode Feast**, fishing **Fish Flakes, Dried Squid and Sea Feast**. "
         f"Every pet has **one skill**, shown as an emoji after its name: {emojis.icon('rod', '🎣')} fishing, {emojis.icon('pickaxe', '⛏️')} mining, {emojis.icon('tree', '🌳')} foraging, {emojis.icon('can', '🌽')} farming, {emojis.icon('sword', '⚔️')} combat, or {emojis.icon('world', '🌐')} **global** "
@@ -277,9 +268,19 @@ def _pets(reg: Registry) -> list[str]:
         f"Food of **a pet's own skill is worth x{rules.matched_food_multiplier:g}** to it, a {emojis.icon('world', '🌐')} global pet gets **x{rules.global_food_multiplier:g}** from any food, "
         "and food of another skill is worth the plain amount. **Crops are the exception: every pet gets x{rules.matched_food_multiplier:g} from them.** "
         "A pet's numbers are shown at its current level (a fresh pet gives a tenth) with the max level in brackets.",
-        "**Orbs** come in three kinds, bought on the Familiar Orbs page. A cheaper orb mostly gives common pets, a pricier one mostly rare ones "
-        "(chance of each rarity):\n" + "\n".join(orb_lines),
     ]
+
+
+def _where(pet, reg: Registry) -> str:
+    """Where a pet turns up, for its wiki line ("" for a combat pet: they cannot be found yet)."""
+    from cococap.services import pets as pet_service
+
+    where = pet_service.wild_where(reg, pet)
+    if not where:
+        return ""
+    if len(where) > 1:
+        return f", found in any skill from area {where[0][1]}"
+    return f", found {where[0][0]} from area {where[0][1]}"
 
 
 def _pet_list(reg: Registry, chunk: int) -> list[str]:
@@ -287,20 +288,19 @@ def _pet_list(reg: Registry, chunk: int) -> list[str]:
     rules = reg.economy.pets
     from cococap.services import pets as pet_service
 
-    odds = pet_service.orb_odds(reg)
     lines = []
     every = sorted(reg.pets.values(), key=lambda p: (p.rarity, p.name))
     pages = -(-len(every) // PETS_PER_PAGE)
     for pet in every[chunk * PETS_PER_PAGE:(chunk + 1) * PETS_PER_PAGE]:
         bonus = ", ".join(b.text.format(v=b.value) for b in pet.bonuses)
-        lines.append(f"{pet.emoji} **{pet.name}** {pet_service.skill_emoji(pet)} ({Rarities.from_value(pet.rarity).rarity_name}, {odds[pet.id]:.1%} per orb): {bonus}")
-    listing = f"**All pets** ({chunk + 1}/{pages}; bonuses at max level, one star; the odds are for the standard orb)\n" + "\n".join(lines)
+        lines.append(f"{pet.emoji} **{pet.name}** {pet_service.skill_emoji(pet)} ({Rarities.from_value(pet.rarity).rarity_name}{_where(pet, reg)}): {bonus}")
+    listing = f"**All pets** ({chunk + 1}/{pages}; bonuses at max level, one star; where each is found)\n" + "\n".join(lines)
     if chunk:
         return [listing]
     return [
         "**Levels.** Common pets level up quickest and rare pets slowest: a level costs xp of "
         + ", ".join(f"{Rarities.from_value(r).rarity_name} x{s / rules.xp_scale[3]:.2g}" for r, s in sorted(rules.xp_scale.items())) + " (relative to a rarity-3 pet).",
-        "**All pets** (bonuses at max level, one star; the odds are for the standard orb)\n" + "\n".join(lines),
+        "**All pets** (bonuses at max level, one star; where each is found)\n" + "\n".join(lines),
     ]
 
 
