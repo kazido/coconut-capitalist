@@ -321,5 +321,3 @@ class MapScreen(TabsScreen):
     description = "Where you are, who is here, your quests and where to sail"
     links = ("ship", "shop", "forge", "imbue", *SKILL_SCREENS.values())
     panes = {"map": WorldPane, "shops": ShopsPane, "quests": QuestsPane}
-    tab_placeholder = "Map, shops or quests"
-    tab_buttons = True  # three tabs you flip between all the time: buttons, not a dropdown

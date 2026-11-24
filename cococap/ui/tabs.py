@@ -18,7 +18,7 @@ class TabsScreen(Screen):
     tab_placeholder = "Choose a tab"
     hidden_tabs: tuple[str, ...] = ()  # panes reached only by a direct link (a button elsewhere), never listed in the dropdown
     tab_menu = True  # False: the host switches panes itself (self.tab = ...) and shows no dropdown
-    tab_buttons = False  # True: a row of tab buttons (the open tab lit) instead of a dropdown; for a few tabs that are used all the time
+    tab_buttons = True  # a row of tab buttons (the open tab lit); False: a dropdown, for a long list of tabs
 
     def __init__(self, nav):
         super().__init__(nav)
@@ -88,7 +88,8 @@ class TabsScreen(Screen):
                 tabs = [button(cls.label, emoji=cls.emoji or None, on_click=self._open(key),
                                style=discord.ButtonStyle.primary if key == self._tab else discord.ButtonStyle.secondary)
                         for key, cls in self.panes.items() if key not in self.hidden_tabs]
-                page.body.insert(0, row(*tabs))
+                for n in range(0, len(tabs), 5):  # a row holds at most 5 buttons
+                    page.body.insert(n // 5, row(*tabs[n:n + 5]))
                 return page
             options = [
                 discord.SelectOption(label=cls.label, value=key, emoji=cls.emoji or None, default=key == self._tab)

@@ -117,9 +117,7 @@ async def test_the_fishing_bestiary_page_hides_unmet_fish_and_has_a_group_picker
     fish = next(i for i in REG.items.values() if i.skill == "fishing" and i.category == "fish" and i.drop)
     await user.update_skill("fishing", lambda s: s.stats.caught.update({fish.id: 7}))
     nav, inter = await hub("bestiary")
-    menu = select_named(nav, "Show")
-    menu._values = ["fishing"]
-    await menu.callback(inter)
+    await click(nav, inter, "Fish and sea bosses")
     text = all_text(nav)
     assert fish.name in text and "7 caught" in text and "❓ Unknown" in text and "Sea bosses" in text
 

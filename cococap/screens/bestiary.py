@@ -4,7 +4,7 @@ from cococap import emojis
 from cococap.registry import get_registry
 from cococap.services import bestiary
 from cococap.ui import Page, Screen
-from cococap.ui.components import button, row, select, sep, text
+from cococap.ui.components import button, row, sep, text
 
 
 class BestiaryScreen(Screen):
@@ -44,9 +44,9 @@ class BestiaryScreen(Screen):
             blocks.append(text(f"### {emojis.icon('crown', '👑')} Sea bosses\n" + "\n".join(self._line(c) for c in mine if c.boss)))
         blocks.append(sep())
         blocks.append(text(f"-# {sum(1 for c in every if c.count)} of {len(every)} creatures found"))
-        blocks.append(row(select("Show...", [
-            discord.SelectOption(label=name, value=key, emoji=emojis.skill(key, "⚔️" if key == "combat" else "🎣"), default=key == self.group) for key, name in bestiary.GROUPS.items()
-        ], self._pick)))
+        blocks.append(row(*(button(name, emoji=emojis.skill(key, "⚔️" if key == "combat" else "🎣"), on_click=self._show(key),
+                                   style=discord.ButtonStyle.primary if key == self.group else discord.ButtonStyle.secondary)
+                            for key, name in bestiary.GROUPS.items())))
         if pager:
             blocks.append(pager)
         return Page("Bestiary", blocks, accent=0x8E44AD)
@@ -85,6 +85,9 @@ class BestiaryScreen(Screen):
             lines.append("Moves: " + ", ".join(reg.combat.skills[s].name for s in enemy.skills))
         return "\n".join(lines)
 
-    async def _pick(self, interaction: discord.Interaction, values: list[str]) -> None:
-        self.group, self.page = values[0], 0
-        await self.refresh(interaction)
+    def _show(self, key: str):
+        async def go(interaction: discord.Interaction) -> None:
+            self.group, self.page = key, 0
+            await self.refresh(interaction)
+
+        return go

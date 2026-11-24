@@ -1013,10 +1013,10 @@ from cococap.registry import get_registry as _reg  # noqa: E402
 START_LUCK = _reg().economy.starting_luckbucks
 
 
-async def test_games_dropdown_lists_every_game(db):
+async def test_games_tabs_list_every_game(db):
     nav, _ = await hub("games")
-    options = [o.label for o in select_named(nav, "Choose a game").options]
-    assert options == ["High-Low", "Blackjack", "Flashcard", "Unscramble", "Sequence", "Trivia"]
+    labels = [b.label for b in buttons(nav)][:6]
+    assert labels == ["High-Low", "Blackjack", "Flashcard", "Unscramble", "Sequence", "Trivia"]
 
 
 async def test_flashcard_round_trip_pays_luckbucks(db):

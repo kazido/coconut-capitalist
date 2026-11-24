@@ -150,10 +150,10 @@ async def test_unknown_recipe_and_zero_times_are_refused(db):
 
 # ---- the screen --------------------------------------------------------------------------------------------------------------------------
 async def test_the_workbench_is_a_tab_of_the_smithing_page(db):
-    from tests.test_hub import choose, select_named
+    from tests.test_hub import click
 
     nav, inter = await hub("smithing")
-    await choose(nav, inter, select_named(nav, "Choose a tab"), "workbench")
+    await click(nav, inter, "Workbench")
     assert nav.screen.tab == "workbench" and "Radar Battery" in all_text(nav)
 
 
