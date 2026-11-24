@@ -1,10 +1,13 @@
 # Named weapon parts (rare): a named Core or Binding drops from one specific enemy and forges a NAMED weapon of its kind with its own skills.
+# min_share: a normal tier counts as its area's "best normal tier" when it is at least this share of that area's drops (so the 1-in-20000
+# Celestial in area 6 does not make every named part there Celestial). Areas 6 and 7 reach the tier cap (8), so their named parts
+# are both T8 and the set bonus does nothing there (a known limit of the cap, TODO(balance)).
+min_share = 0.01
 # A named part's tier is its AREA's best normal part tier + 1 (cap 8), so it is stronger than anything normal from that area and weaker
 # than the next area's best. A matching named pair (a SET: a core whose `set` is the binding and a binding whose `set` is the core) forges a
 # rarer SET weapon with +1 tier on both parts (cap 8) and the set skill. Plan: docs/plans/chase-weapons.csv (drafted content).
 # Each named part names its `area` (1-based, as in smithing.toml area_weights), the `enemy` that drops it and its 1-in-`odds`.
 # The set core carries `set_weapon` (the set's name) and `set_skill`. Skills are in combat.toml. TODO(balance) all odds and skills.
-# Areas 4-7 have no named parts yet (follow-up).
 
 [[named]]
 id = "rusty_blade"
@@ -93,3 +96,95 @@ area = 3
 skills = ["rivet_jab"]
 drop = { enemy = "rust_bot", odds = 1300 }   # TODO(balance): the set's binding is rarer
 set = "rivet_plate"
+
+[[named]]
+id = "gator_jaw"
+name = "Gator-Jaw Core"
+slot = "core"
+kind = "crossbow"
+weapon = "Gator-Jaw Crossbow"
+area = 4
+skills = ["snap_trap"]
+drop = { enemy = "canal_gator", odds = 900 }   # TODO(balance)
+
+[[named]]
+id = "regent_gear"
+name = "Regent's Gear"
+slot = "binding"
+kind = "staff"
+weapon = "Regent's Clockwork Staff"
+area = 4
+skills = ["time_slip"]
+drop = { enemy = "clockwork_regent", odds = 200 }   # TODO(balance): a boss
+
+[[named]]
+id = "gale_string"
+name = "Gale String"
+slot = "core"
+kind = "bow"
+weapon = "Gale Longbow"
+area = 5
+skills = ["gale_volley"]
+drop = { enemy = "cloud_harpy", odds = 700 }   # TODO(balance)
+set = "roc_talon"
+set_weapon = "Stormroc Longbow"
+set_skill = "wind_mark"
+
+[[named]]
+id = "roc_talon"
+name = "Roc Talon"
+slot = "binding"
+kind = "bow"
+weapon = "Roc-Talon Bow"
+area = 5
+skills = ["dive_shot"]
+drop = { enemy = "storm_roc", odds = 200 }   # TODO(balance): a boss; the set's binding is rarer
+set = "gale_string"
+
+[[named]]
+id = "star_plate"
+name = "Star Plate"
+slot = "core"
+kind = "shield"
+weapon = "Star Warden's Aegis"
+area = 6
+skills = ["constellation"]
+drop = { enemy = "star_warden", odds = 250 }   # TODO(balance): a boss
+set = "starlight_strap"
+set_weapon = "Constellation Aegis"
+set_skill = "guardians_vow"
+
+[[named]]
+id = "starlight_strap"
+name = "Starlight Strap"
+slot = "binding"
+kind = "shield"
+weapon = "Starlight Buckler"
+area = 6
+skills = ["nova_bash"]
+drop = { enemy = "star_sentinel", odds = 600 }   # TODO(balance)
+set = "star_plate"
+
+[[named]]
+id = "null_edge"
+name = "Null Edge"
+slot = "core"
+kind = "sword"
+weapon = "Blade of the Null Knight"
+area = 7
+skills = ["unmake"]
+drop = { enemy = "null_knight", odds = 1000 }   # TODO(balance)
+set = "null_hilt"
+set_weapon = "Hollow Sovereign"
+set_skill = "void_rampage"
+
+[[named]]
+id = "null_hilt"
+name = "Null Hilt"
+slot = "binding"
+kind = "sword"
+weapon = "Hollow Hilt"
+area = 7
+skills = ["null_cut"]
+drop = { enemy = "unmade_horror", odds = 1500 }   # TODO(balance): the set's binding is rarer
+set = "null_edge"

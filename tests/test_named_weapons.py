@@ -35,8 +35,10 @@ class Rigged(random.Random):
 
 
 def best_normal_tier(area: int) -> int:
+    """The area's best normal tier: the highest tier at least min_share of its drops (read from the registry)."""
     weights = REG.smithing.weights_for_area(area)
-    return max(i + 1 for i, w in enumerate(weights) if w > 0)
+    total = sum(weights)
+    return max(i + 1 for i, w in enumerate(weights) if w / total >= REG.named_weapons.min_share)
 
 
 async def give(user: User, named_id: str) -> int:
@@ -52,6 +54,11 @@ async def stocked_user(db) -> User:
     user = await User.get(1)
     await user.add_item(NIT, 100_000)
     return user
+
+
+def test_every_area_has_named_parts_and_the_late_areas_have_a_set():
+    assert {n.area for n in NAMED} == {a for a in range(1, len(REG.areas.areas) + 1)}
+    assert any(n.set for n in NAMED if n.area >= 4)
 
 
 def test_every_named_part_drops_from_a_real_enemy_at_its_odds():
@@ -79,13 +86,15 @@ def test_a_named_part_is_one_tier_above_its_area_best_normal_tier_and_capped():
         assert named_weapons.tier_of(n, REG) == min(8, best_normal_tier(n.area) + 1)
 
 
-def test_a_named_part_beats_its_area_but_not_the_next_areas_named_part():
+def test_a_named_part_beats_its_area_and_never_drops_below_the_next_area():
     by_area = sorted(NAMED, key=lambda n: n.area)
     for n in by_area:
         assert named_weapons.tier_of(n, REG) > best_normal_tier(n.area)
     for a, b in zip(by_area, by_area[1:], strict=False):
         if b.area > a.area:
-            assert named_weapons.tier_of(a, REG) < named_weapons.tier_of(b, REG)
+            # Areas 6 and 7 both reach the tier cap, so the next area can only tie there.
+            assert named_weapons.tier_of(a, REG) <= named_weapons.tier_of(b, REG)
+    assert all(named_weapons.tier_of(n, REG) <= 8 for n in NAMED)
 
 
 async def test_forging_a_named_part_makes_the_named_weapon_of_its_kind(db):

@@ -2374,6 +2374,7 @@ class NamedPart(_Data):
 
 class NamedRules(_Data):
     named: list[NamedPart] = Field(default_factory=list)
+    min_share: float = Field(default=0.01, gt=0, lt=1)  # a tier is the area's best normal tier when it is this share of its drops
 
     def part(self, named_id: str) -> NamedPart:
         return next(n for n in self.named if n.id == named_id)

@@ -30,12 +30,17 @@ def weapon_named_ids(weapon: ItemInstance | None) -> list[str]:
     return [n for slot in smithing.WEAPON_PART_TYPES if (n := named_id_of(parts.get(slot)))]
 
 
-def tier_of(named: NamedPart, registry: Registry | None = None) -> int:
-    """The named part's tier: one above the best normal part its area can drop (cap 8)."""
+def best_normal_tier(area: int, registry: Registry | None = None) -> int:
+    """The area's best normal part tier: the highest tier at least `min_share` of its drops (a 1-in-20000 tier does not count)."""
     reg = registry or get_registry()
-    weights = reg.smithing.weights_for_area(named.area)
-    best = max((i + 1 for i, w in enumerate(weights) if w > 0), default=1)
-    return min(PART_TIERS, best + 1)
+    weights = reg.smithing.weights_for_area(area)
+    total = sum(weights)
+    return max((i + 1 for i, w in enumerate(weights) if total and w / total >= reg.named_weapons.min_share), default=1)
+
+
+def tier_of(named: NamedPart, registry: Registry | None = None) -> int:
+    """The named part's tier: one above its area's best normal tier (cap 8)."""
+    return min(PART_TIERS, best_normal_tier(named.area, registry) + 1)
 
 
 def set_core(core_id: str | None, binding_id: str | None, registry: Registry | None = None) -> NamedPart | None:
