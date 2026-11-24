@@ -255,3 +255,32 @@ async def test_farming_and_foraging_pages_link_to_their_mastery_and_it_opens(db)
         nav, inter = await hub(screen)
         await click(nav, inter, "Mastery")
         assert nav.screen.id == "mastery" and nav.screen.skill == skill and f"{skill.title()} Mastery" in all_text(nav)
+
+
+async def test_the_mastery_page_draws_the_path_and_reads_one_upgrade_at_a_time(db):
+    """One short line per upgrade, the full text of one (the next by default), a dropdown to read any other, and the path's picture."""
+    user = await User.get(1)
+    await level_up(user, "mining", 5)
+    nav, inter = await hub("mastery", skill="mining")
+    branch = REG.mastery.trees[0].branches[0]
+    first, cap = branch.nodes[0], branch.nodes[-1]
+    text = all_text(nav)
+    assert first.description in text and cap.description.removeprefix("CAPSTONE: ") not in text  # only the next one in full
+    assert all(n.name in text for n in branch.nodes)  # ...but every upgrade has its short line
+    assert [name for name, _ in nav._files] == ["path.png"]
+    reader = select_named(nav, "Read an upgrade")
+    assert [o.value for o in reader.options] == [n.id for n in branch.nodes]
+    await choose(nav, inter, reader, cap.id)
+    assert cap.description.removeprefix("CAPSTONE: ") in all_text(nav) and first.description not in all_text(nav)
+
+
+def test_the_path_picture_changes_with_progress(tmp_path):
+    from cococap import mastery_art as art
+
+    start = art.render_path([art.READY, art.LOCKED, art.LOCKED], cache_dir=None)
+    later = art.render_path([art.OWNED, art.READY, art.LOCKED], cache_dir=None)
+    assert start != later and start[:8] == b"\x89PNG\r\n\x1a\n"
+    art.render_path([art.OWNED, art.NEXT], cache_dir=tmp_path)
+    assert (tmp_path / "path_on_x6.png").exists()
+    with pytest.raises(ValueError):
+        art.render_path(["shiny"], cache_dir=None)
