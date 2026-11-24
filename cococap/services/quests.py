@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from cococap.errors import GameRuleError
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import QUEST_COUNTED_FROM_START, Quest, QuestGoal
-from cococap.services import areas, community, smithing
+from cococap.services import areas, community, named_weapons, smithing
 from cococap.user import SKILL_MODELS, User
 
 _DEFAULT = {"active": {}, "claimed": []}
@@ -172,4 +172,6 @@ async def claim(user: User, quest_id: str, registry: Registry | None = None, rng
     part = None
     if quest.reward.part and reg.smithing is not None:
         part = await smithing.roll_part(user, reg.areas.area_index(quest.area) + 1, rng or random.Random(), registry=reg)
+    if quest.reward.named:
+        part = await named_weapons.give_part(user, reg.named_weapons.part(quest.reward.named), rng or random.Random(), reg)
     return QuestStatus(quest, CLAIMED, current.target, current.target, bits, part_line=smithing.part_line(part, reg) if part else "")

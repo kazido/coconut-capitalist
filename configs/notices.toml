@@ -11,6 +11,15 @@
 #   body  = the message (Discord markdown, at most 1500 characters)
 
 [[notice]]
+id = "named_weapons_2026_11"
+date = "2026-11-23"
+title = "Named weapon parts are out"
+body = """
+Rare named Cores and Bindings now drop from certain monsters. Forge one with a normal part of the other slot to make its named weapon, which has its own skills.
+A matching named pair (a set) makes a rarer set weapon. Named parts show a ★ in your part lists. The Heat of the forge quest gives you one.
+"""
+
+[[notice]]
 id = "wild_pets_2026_11"
 date = "2026-11-23"
 title = "Pets are found in the wild, orbs are gone"

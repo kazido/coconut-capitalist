@@ -11,6 +11,17 @@
 
 [[entry]]
 date = "2026-11-23"
+title = "Named weapons: rare named parts from specific monsters"
+major = true
+body = """
+Some monsters now drop **named** Cores and Bindings, very rarely: a Rusty Blade from a Zombie, a Mummy Wrap from a Sunken Mummy, a Foundry Maul Head from a Foundry Brute, and more.
+Forge a named part with a normal part of the other slot and you get the **named weapon** (for example the Sanguine Sword), with its own skills and more power than anything normal from its area.
+A matching named pair makes a rarer **set weapon** with one more tier on both parts.
+The Heat of the forge quest gives you a named Core to start with.
+"""
+
+[[entry]]
+date = "2026-11-23"
 title = "Pets are found in the wild"
 body = "- **Pets now turn up while you play.** Every catch, mine run, tree and harvest has a small chance of a wild pet that belongs to that skill (or a global pet). Rarer pets live in deeper areas, and every miss makes the next find a little likelier.\n- A pet joins your collection the moment you find it, and a duplicate adds a star.\n- **Familiar Orbs are gone** (shop, drops and chests). Every orb you held was refunded in **bits at its shop price**.\n- The Pets page is unchanged. Later, merchants in some areas will sell their own pets."
 major = true

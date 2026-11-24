@@ -632,10 +632,20 @@ def class_for(kind: str | None, registry: Registry | None = None):
     return next((c for c in reg.combat.classes.values() if kind in c.weapons), None)
 
 
-def unlocked_skills(kind: str, class_level: int, weapon_tier: int, registry: Registry | None = None) -> list[str]:
-    """The skills of this weapon type's pool that your class level AND the weapon's tier have opened, in slot order."""
+def unlocked_skills(kind: str, class_level: int, weapon_tier: int, registry: Registry | None = None, named: list[str] | tuple = ()) -> list[str]:
+    """The skills of this weapon type's pool that your class level AND the weapon's tier have opened, in slot order. A named weapon
+    (configs/named_weapons.toml) adds its own `named` skills from tier 1, after the type's pool."""
     reg = registry or get_registry()
-    return [k.skill for k in reg.combat.weapons[kind].kit if k.level <= class_level and k.tier <= weapon_tier]
+    kit = [k.skill for k in reg.combat.weapons[kind].kit if k.level <= class_level and k.tier <= weapon_tier]
+    return kit + [s for s in named if s not in kit]
+
+
+async def current_named_skills(user: User, registry: Registry | None = None) -> list[str]:
+    """The named skills of the weapon in your combat slot ([] for a normal weapon or bare hands)."""
+    from cococap.services import named_weapons
+
+    instance = await user.equipped_instance("combat")
+    return named_weapons.named_skills(instance, registry) if instance is not None else []
 
 
 async def current_weapon(user: User, registry: Registry | None = None) -> tuple[str | None, int]:
@@ -672,7 +682,7 @@ async def loadout(user: User, registry: Registry | None = None) -> list[str]:
     kind, tier = await current_weapon(user, reg)
     if key not in reg.combat.classes:
         return list(reg.combat.kits["default"])
-    unlocked = unlocked_skills(kind, class_level, tier, reg)
+    unlocked = unlocked_skills(kind, class_level, tier, reg, await current_named_skills(user, reg))
     saved_all = (await user.skill("combat")).loadout  # saved per weapon type (older saves are under the class id)
     saved = [s for s in (saved_all.get(kind) or saved_all.get(key, [])) if s in unlocked]
     return saved[:LOADOUT_SIZE] or unlocked[:LOADOUT_SIZE]
@@ -685,7 +695,7 @@ async def set_loadout(user: User, skill_ids: list[str], registry: Registry | Non
     kind, tier = await current_weapon(user, reg)
     if key not in reg.combat.classes:
         raise GameRuleError("Bare hands have no loadout to pick.")
-    unlocked = set(unlocked_skills(kind, class_level, tier, reg))
+    unlocked = set(unlocked_skills(kind, class_level, tier, reg, await current_named_skills(user, reg)))
     picks = list(dict.fromkeys(skill_ids))
     if not 1 <= len(picks) <= LOADOUT_SIZE or not unlocked.issuperset(picks):
         raise GameRuleError(f"Pick 1 to {LOADOUT_SIZE} skills you have unlocked.")
@@ -857,10 +867,14 @@ async def settle(user: User, battle: Battle, registry: Registry | None = None, r
     if battle.outcome != "win":
         return result
     await user.inc_stat("fights_won")  # quests
+    from cococap.services import named_weapons, smithing  # (imported here: smithing imports the equipment module, which the engine also uses)
+
+    named_lines: list[str] = []
     for unit in battle.units:
         if unit.side == "enemy" and not unit.alive:
             if unit.enemy_id:
                 result.slain[unit.enemy_id] = result.slain.get(unit.enemy_id, 0) + 1
+                named_lines += await named_weapons.roll_drops(user, unit.enemy_id, rng, reg)  # rare named parts (1 in odds per kill)
             result.bosses += unit.boss
             drop = loot.roll_kill(unit.drops, unit.drop_chance, reg, rng)
             if drop is None:
@@ -868,10 +882,10 @@ async def settle(user: User, battle: Battle, registry: Registry | None = None, r
             result.bits += drop.bits
             if drop.item_id:
                 result.items[drop.item_id] = result.items.get(drop.item_id, 0) + drop.quantity
-    from cococap.services import smithing  # (imported here: smithing imports the equipment module, which the engine also uses)
-
     if part := await smithing.maybe_drop_weapon_part(user, rng, reg):
         result.part_line = smithing.part_line(part, reg)
+    if named_lines:
+        result.part_line = "\n".join([result.part_line, *named_lines] if result.part_line else named_lines)
     for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits drop from fights too
         result.items[item_id] = result.items.get(item_id, 0) + n
     class_key = (await current_class(user, reg))[0]

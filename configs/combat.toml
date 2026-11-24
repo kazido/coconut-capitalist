@@ -1140,3 +1140,141 @@ enemies = ["unmade_horror", "null_knight"]
 max_foes = 3
 rare = "the_hollow_king"
 rare_chance = 8  # TODO(balance)
+
+# Named weapon skills (configs/named_weapons.toml): a named weapon adds its own skills to its pool from tier 1.
+[skills.sanguine_cut]
+name = "Sanguine Cut"
+description = "A cut that opens a vein: the foe bleeds."
+power = 1.0
+effects = [{ kind = "bleed", turns = 3, value = 0.2 }]
+
+[skills.grip_lash]
+name = "Grip Lash"
+description = "A hard swing with the grip. A chance to stun."
+power = 0.8
+effects = [{ kind = "stun", chance = 20 }]
+
+[skills.curse_wrap]
+name = "Curse Wrap"
+description = "Old bandages wrap the foe: it hits softer and bleeds."
+power = 0.5
+effects = [{ kind = "attack_down", turns = 3, value = 0.3 }, { kind = "bleed", turns = 3, value = 0.2 }]
+
+[skills.venom_jab]
+name = "Venom Jab"
+description = "A fast stab; the wound may keep bleeding."
+power = 0.9
+effects = [{ kind = "bleed", turns = 4, value = 0.2, chance = 50 }]
+
+[skills.scrap_toss]
+name = "Scrap Toss"
+description = "Hurl scrap at the foe's guard."
+power = 1.0
+effects = [{ kind = "defense_down", turns = 2, value = 0.3 }]
+
+[skills.molten_slam]
+name = "Molten Slam"
+description = "Slam the ground: every foe is hit and may be stunned."
+target = "all_enemies"
+power = 1.4
+effects = [{ kind = "stun", turns = 1, chance = 30 }]
+
+[skills.rivet_gun]
+name = "Rivet Gun"
+description = "Five quick rivets."
+power = 0.3
+hits = 5
+
+[skills.rivet_jab]
+name = "Rivet Jab"
+description = "A rivet punch that slows the foe."
+power = 0.8
+effects = [{ kind = "speed_down", turns = 2, value = 0.2 }]
+
+[skills.blood_pact]
+name = "Blood Pact"
+description = "Bind the foe in blood: it bleeds hard for four turns."
+power = 1.2
+cooldown = 3
+effects = [{ kind = "bleed", turns = 4, value = 0.35 }]
+
+[skills.overclock]
+name = "Overclock"
+description = "Crank the rivets: hit harder for three turns."
+target = "self"
+cooldown = 3
+effects = [{ kind = "attack_up", turns = 3, value = 0.3 }]
+
+[skills.snap_trap]
+name = "Snap Trap"
+description = "Two bolts; the second may stun."
+power = 0.8
+hits = 2
+effects = [{ kind = "stun", chance = 25 }]
+
+[skills.time_slip]
+name = "Time Slip"
+description = "Every foe may lose its turn."
+target = "all_enemies"
+power = 0.5
+effects = [{ kind = "stun", chance = 40 }]
+
+[skills.gale_volley]
+name = "Gale Volley"
+description = "A volley over every foe that slows them."
+target = "all_enemies"
+power = 0.8
+effects = [{ kind = "speed_down", turns = 2, value = 0.2 }]
+
+[skills.dive_shot]
+name = "Dive Shot"
+description = "A diving arrow that always crits."
+power = 3.0
+always_crit = true
+cooldown = 2
+
+[skills.wind_mark]
+name = "Wind Mark"
+description = "Mark your target by the wind: your next hit lands harder."
+target = "self"
+cooldown = 3
+effects = [{ kind = "empower", turns = 3, value = 1.6 }]
+
+[skills.constellation]
+name = "Constellation"
+description = "Stars shield every ally a little."
+target = "all_allies"
+cooldown = 3
+effects = [{ kind = "shield", value = 0.3 }]
+
+[skills.guardians_vow]
+name = "Guardian's Vow"
+description = "Raise your guard with a vow (a shield on yourself; the csv's ally-guard is approximated)."
+target = "self"
+cooldown = 3
+effects = [{ kind = "shield", value = 0.4 }]
+
+[skills.nova_bash]
+name = "Nova Bash"
+description = "A star-bright bash that may stun."
+power = 2.0
+effects = [{ kind = "stun", chance = 40 }]
+
+[skills.unmake]
+name = "Unmake"
+description = "A cut that unmakes a foe already under a quarter of its health (not bosses)."
+power = 0.6
+kill_below = 0.25
+
+[skills.null_cut]
+name = "Null Cut"
+description = "A heavy cut through the void."
+power = 1.5
+cooldown = 2
+
+[skills.void_rampage]
+name = "Void Rampage"
+description = "A rampage through every foe of the void."
+target = "all_enemies"
+power = 2.0
+cooldown = 3

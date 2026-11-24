@@ -32,4 +32,5 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 - ART TODO (pets): new Mythical pets and 1 Celestial pet (see `plans/pet-score-1000.md`), and all pets drawn with the rarity border and a dark outline.
 - ART TODO: the 8 accessories (`acc_*`) all use a 💍 placeholder emoji; each needs framed item art named by its id.
 - Emoji upload state may lag the art: check with `scripts/upload_emojis.py` (dry run) before assuming; restart the bot after uploading.
+- Named weapon parts (16 named parts in all areas 1-7, 5 set weapons at the Forge, the Heat of the forge quest gives one): built on `worktree-agent-ab5256f7153341871`, balance TODO. DESIGN.md "Named weapon parts".
 - Not built yet: fishing minigame rework, party versions of each skill, channel drops (`exts/economy/drops.py` is old Mongo code).

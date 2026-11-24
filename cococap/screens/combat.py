@@ -206,7 +206,7 @@ class ClassPane(Screen):
         body.append(sep())
         body.append(text("\n".join(lines)))
         equipped = await combat.loadout(self.user, reg)
-        unlocked = combat.unlocked_skills(kind, class_level, tier, reg)
+        unlocked = combat.unlocked_skills(kind, class_level, tier, reg, await combat.current_named_skills(self.user, reg))
         body.append(text(f"**Loadout** (your fight buttons): {', '.join(rules.skills[s].name for s in equipped)}"))
         body.append(row(select(f"Pick up to {combat.LOADOUT_SIZE} skills...",
                                [discord.SelectOption(label=rules.skills[s].name, value=s, default=s in equipped) for s in unlocked],

@@ -33,7 +33,9 @@ def test_every_weapon_type_has_a_template_a_profile_and_a_class():
 
 def test_new_effect_skills_are_in_a_pool():
     """Every weapon-type skill is reachable from some pool (nothing authored and forgotten)."""
-    authored = {k for k in RULES.skills if k not in ("bone_strike", "strike", "frost_bolt", "fireball", "chain_lightning", "blizzard", "meteor",
+    # Named weapon skills (configs/named_weapons.toml) sit on their named weapon, not in a type's pool: test_named_weapons covers them.
+    named = {s for n in REG.named_weapons.named for s in [*n.skills, *([n.set_skill] if n.set_skill else [])]}
+    authored = {k for k in RULES.skills if k not in named and k not in ("bone_strike", "strike", "frost_bolt", "fireball", "chain_lightning", "blizzard", "meteor",
                                                       "sanguine_priming", "enter_the_mind", "glistening_haven", "armor_slam", "rattle", "soul_drain",
                                                       "death_knell", "grave_chill", "sand_blast", "venom_spit", "rust_bite", "static_shock", "star_burn")}
     assert authored <= pool_skills() | {"slash"}

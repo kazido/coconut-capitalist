@@ -10,7 +10,7 @@ from cococap.errors import GameRuleError
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import ForgeRules, Imbuer
-from cococap.services import areas, smithing
+from cococap.services import areas, named_weapons, smithing
 from cococap.user import InsufficientFunds, User
 
 FEATURE = "forge"
@@ -55,13 +55,46 @@ async def forge_weapon(
     rng: random.Random,
     registry: Registry | None = None,
 ) -> ItemInstance:
-    """Forge one of the specialty weapon types from a core and a binding. You must be at the Forge; the parts and the nits are used up."""
+    """Forge one of the specialty weapon types from a core and a binding. You must be at the Forge; the parts and the nits are used up.
+
+    A NAMED part (configs/named_weapons.toml) decides the weapon instead: one named part and a normal part of the other slot make the
+    named weapon of the named part's kind (`kind` is ignored); a matching named pair makes the set weapon, +1 tier on both parts (cap 8).
+    Two unrelated named parts are refused."""
     reg = registry or get_registry()
+    named_ids = [n for n in (named_weapons.named_id_of(await user.instance(core_id)), named_weapons.named_id_of(await user.instance(binding_id))) if n]
+    if named_ids:
+        return await _forge_named(user, core_id, binding_id, picks, rng, reg)
     if kind not in config(reg).kinds:
         raise GameRuleError("The Forge makes the specialty weapons; the basic ones are made on the Smithing page.")
     if (problem := await where_text(user, reg)) is not None:
         raise GameRuleError(problem)
     weapon = await smithing.build_weapon(user, kind, core_id, binding_id, picks, rng, reg)
+    await user.inc_stat("forged")  # quests
+    return weapon
+
+
+async def _forge_named(
+    user: User,
+    core_id: int,
+    binding_id: int,
+    picks: dict[int, str | list[str] | None],
+    rng: random.Random,
+    reg: Registry,
+) -> ItemInstance:
+    """The named weapon (or the set weapon) a named part makes. The Forge only, like every specialty weapon."""
+    if (problem := await where_text(user, reg)) is not None:
+        raise GameRuleError(problem)
+    core, binding = await user.instance(core_id), await user.instance(binding_id)
+    core_named, binding_named = named_weapons.named_id_of(core), named_weapons.named_id_of(binding)
+    if core_named and binding_named:
+        named = named_weapons.set_core(core_named, binding_named, reg)
+        if named is None:
+            raise GameRuleError("Two named parts only make a weapon as a matching set (each names the other).")
+        bonus = 1
+    else:
+        named = reg.named_weapons.part(core_named or binding_named)
+        bonus = 0
+    weapon = await smithing.build_weapon(user, named.kind, core_id, binding_id, picks, rng, reg, bonus_tier=bonus)
     await user.inc_stat("forged")  # quests
     return weapon
 

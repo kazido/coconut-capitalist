@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .models import QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
+from .models import NamedRules, QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -101,6 +101,7 @@ class Registry:
         accessories: AccessoryRules | None = None,
         levels: LevelRules | None = None,
         quests: QuestRules | None = None,
+        named_weapons: NamedRules | None = None,
     ):
         # Player news, newest first (a stable sort keeps the file order for entries of the same day, so write new ones at the top).
         self.notices: list[Notice] = sorted(notices or [], key=lambda n: n.date, reverse=True)
@@ -129,6 +130,7 @@ class Registry:
         self.forge = forge  # the Forge and the imbuing wizards (configs/forge.toml)
         self.market = market  # the Travelling Merchant and Black Market (configs/market.toml)
         self.quests = quests  # the story and side quests (configs/quests.toml)
+        self.named_weapons = named_weapons or NamedRules()  # rare named Cores/Bindings and their weapons (configs/named_weapons.toml)
         self.levels = levels  # what every skill level pays (configs/levels.toml)
         self.scrolls = scrolls
         self.recipes: dict[str, Recipe] = {r.id: r for r in recipes or []}
@@ -279,6 +281,26 @@ class Registry:
             problems += [f"{where}: reward item '{i}' does not exist" for i in q.reward.items if i not in self.items]
         return problems
 
+    def _validate_named(self) -> list[str]:
+        """Named parts name real enemies, areas, weapon kinds and skills; quest rewards name real named parts."""
+        named = self.named_weapons.named
+        problems: list[str] = []
+        areas = {row.area for row in self.smithing.area_weights} if self.smithing else set()
+        skills = self.combat.skills if self.combat else {}
+        for n in named:
+            where = f"named_weapons.toml [{n.id}]"
+            if n.drop.enemy not in self.enemies:
+                problems.append(f"{where}: unknown enemy '{n.drop.enemy}'")
+            if areas and n.area not in areas:
+                problems.append(f"{where}: no smithing area_weights row for area {n.area}")
+            if self.combat is not None and n.kind not in self.combat.weapons:
+                problems.append(f"{where}: '{n.kind}' is not a weapon type")
+            problems += [f"{where}: unknown skill '{s}'" for s in [*n.skills, *([n.set_skill] if n.set_skill else [])] if s not in skills]
+        if self.quests is not None:
+            ids = {n.id for n in named}
+            problems += [f"quests.toml {q.id}: unknown named part '{q.reward.named}'" for q in self.quests.quests if q.reward.named and q.reward.named not in ids]
+        return problems
+
     def _validate_accessories(self) -> list[str]:
         """Accessory traits and templates must name stats the engines read, and every template needs its item entry."""
         if self.accessories is None:
@@ -318,6 +340,7 @@ class Registry:
             problems += [f"forge.toml [[imbuer]] {i.id}: needs a [[gate]] in areas.toml" for i in self.forge.imbuers
                          if self.areas and i.id not in {g.feature for g in self.areas.gates}]
         problems += self._validate_quests()
+        problems += self._validate_named()
         if self.scrolls is not None:
             for skill in ("mining", "foraging"):
                 source = getattr(self.scrolls, skill)
@@ -598,6 +621,8 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     accessories = _build(AccessoryRules, "accessories", [("accessories", _read(config_dir, "accessories"))])[0]
     raw_quests = _read(config_dir, "quests")
     quests = _build(QuestRules, "quests", [("quests", {"companion": raw_quests.get("companion", {}), "bits": raw_quests.get("rewards", {}).get("bits", []), "quest": raw_quests.get("quest", [])})])[0]
+    raw_named = _read(config_dir, "named_weapons")
+    named_weapons = _build(NamedRules, "named_weapons", [("named_weapons", {"named": raw_named.get("named", []), "min_share": raw_named.get("min_share", 0.01)})])[0]
     scrolls = _build(ScrollRules, "scrolls", [("scrolls", _read(config_dir, "scrolls"))])[0]
     recipes = _build(Recipe, "recipes", ((k, {"id": k, **v}) for k, v in _read(config_dir, "recipes").items()))
     pet_score = _build(PetScoreRules, "pet_score", [("pet_score", _read(config_dir, "pet_score"))])[0]
@@ -608,7 +633,8 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     changelog = _build(ChangelogEntry, "changelog", ((f"entry {i + 1}", e) for i, e in enumerate(_read(config_dir, "changelog").get("entry", []))))
     return Registry(items, pets, enemies, ranks, enchants, mining, economy, farming, foraging, fishing, combat, drops, bestiary, mastery, tools,
                     shipments, scrolls, recipes, pet_score, areas, locations, notices=notices, changelog=changelog, smithing=smithing,
-                    legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels, quests=quests)
+                    legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels, quests=quests,
+                    named_weapons=named_weapons)
 
 
 def _name_waters(rules: FishingRules, locations: dict[str, list[Location]]) -> FishingRules:

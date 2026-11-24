@@ -76,12 +76,25 @@ def element_icon(element: str, registry: Registry | None = None, plain: bool = F
     return glyph if plain else emojis.ui(f"element_{element}", glyph)
 
 
-def part_label(slot: str, tier: int, restricted: bool = False, element: str | None = None, plain: bool = False) -> str:
+def part_label(
+    slot: str, tier: int, restricted: bool = False, element: str | None = None, plain: bool = False, named: str | None = None
+) -> str:
     """How a part reads everywhere: "Base Part (T8)". The rarity is the tier, so it is not spelled out. An imbued part
-    adds its element emoji (`plain` = the glyph, for select text where custom emoji do not render)."""
+    adds its element emoji (`plain` = the glyph, for select text where custom emoji do not render). A named part (`named` =
+    its name, see configs/named_weapons.toml) reads as "★ Rusty Blade (Core Part T4)"."""
     mark = f" {emojis.icon('restricted', '🔺')}" if restricted else ""
     el = f" {element_icon(element, plain=plain)}" if element else ""
+    if named:
+        return f"★ {named} ({slot.title()} Part T{tier}){mark}{el}"
     return f"{slot.title()} Part (T{tier}){mark}{el}"
+
+
+def named_name(part, registry: Registry | None = None) -> str | None:
+    """The name of a named part (configs/named_weapons.toml) a part instance or part dict is, else None."""
+    data = part.rolled if isinstance(part, ItemInstance) else (part or {})
+    if not data.get("named"):
+        return None
+    return (registry or get_registry()).named_weapons.part(data["named"]).name
 
 
 # Plain glyphs for button/select text and until the `ui_trait_<stat>` emoji load (art/gen/trait_icons.py, raven_magic.toml).
@@ -165,10 +178,13 @@ def kept_for(rules: SmithingRules, kind: str, tier: int) -> int:
 
 
 def _flag(part) -> dict:
-    """What a part carries onto a weapon (and back off it again): the restricted flag and its element."""
+    """What a part carries onto a weapon (and back off it again): the restricted flag, its element and its named id."""
     flag = {"restricted": 1} if is_restricted(part) else {}
     if element := element_of(part):
         flag["element"] = element
+    data = part.rolled if isinstance(part, ItemInstance) else (part or {})
+    if data.get("named"):
+        flag["named"] = data["named"]
     return flag
 
 
@@ -227,6 +243,23 @@ async def roll_part(
     if part_type not in ALL_PART_TYPES:
         raise GameRuleError("Unknown part type.")
     tier = rng.choices(range(1, PART_TIERS + 1), weights=rules.weights_for_area(area))[0]
+    return await give_part(user, part_type, tier, rng, registry, restricted_roll=True)
+
+
+async def give_part(
+    user: User,
+    part_type: str,
+    tier: int,
+    rng: random.Random,
+    registry: Registry | None = None,
+    named: str | None = None,
+    restricted_roll: bool = False,
+) -> ItemInstance:
+    """A part of `tier` with fresh traits from the part type's pool (how many by the tier). `named` marks it as a named part
+    (configs/named_weapons.toml); `restricted_roll` lets the restricted chance apply (skill drops do, named parts do not)."""
+    rules = _rules(registry)
+    if part_type not in ALL_PART_TYPES:
+        raise GameRuleError("Unknown part type.")
     if is_weapon_part(part_type):
         pool = [t.id for t in rules.weapon_trait_pool]
     else:
@@ -235,8 +268,10 @@ async def roll_part(
     count = rng.randint(lo, hi)
     traits = rng.sample(pool, min(count, len(pool)))
     rolled = {"tier": tier}
-    if rng.random() < rules.restricted.chance:
+    if restricted_roll and rng.random() < rules.restricted.chance:
         rolled["restricted"] = 1
+    if named:
+        rolled["named"] = named
     return await user.give_instance(f"part_{part_type}", rolled=rolled, traits=traits)
 
 
@@ -246,7 +281,8 @@ def part_line(part: ItemInstance, registry: Registry | None = None) -> str:
     rules = _rules(reg)
     slot = part.template_id.removeprefix("part_")
     named = f" {trait_icons(part.traits, rules)}" if part.traits else ""
-    return f"Found a **{part_label(slot, _part_tier(part), is_restricted(part), element_of(part))}**{named}! Smith with it on Tools → Smithing."
+    label = part_label(slot, _part_tier(part), is_restricted(part), element_of(part), named=named_name(part, reg))
+    return f"Found a **{label}**{named}! Smith with it on Tools → Smithing."
 
 
 async def _area_for_drops(user: User, rules: SmithingRules, registry: Registry | None) -> int:
@@ -371,11 +407,13 @@ async def build_weapon(
     picks: dict[int, str | list[str] | None],
     rng: random.Random,
     registry: Registry | None = None,
+    bonus_tier: int = 0,
 ) -> ItemInstance:
-    """Build a weapon of any type with no location check (use `smith_weapon` or `forge.forge_weapon`). Costs nits."""
+    """Build a weapon of any type with no location check (use `smith_weapon` or `forge.forge_weapon`). Costs nits.
+    `bonus_tier` raises both parts' tier for the weapon (a named set, cap 8)."""
     if kind not in WEAPON_KINDS:
         raise GameRuleError("Tools are smithed from a base part and a trim part.")
-    return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry)
+    return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry, bonus_tier)
 
 
 async def _build(
@@ -385,6 +423,7 @@ async def _build(
     picks: dict[int, str | list[str] | None],
     rng: random.Random,
     registry: Registry | None,
+    bonus_tier: int = 0,
 ) -> ItemInstance:
     rules = _rules(registry)
     reg = registry or get_registry()
@@ -392,6 +431,7 @@ async def _build(
         raise GameRuleError(f"A tool can be a {', '.join(KINDS[:-1])} or {KINDS[-1]}.")
     slots = tuple(ids)
     parts = {slot: await _owned_part(user, pid, slot) for slot, pid in ids.items()}
+    tiers = {slot: min(PART_TIERS, _part_tier(parts[slot]) + bonus_tier) for slot in slots}
     level = await smithing_level(user)
 
     if sum(1 for p in parts.values() if is_restricted(p)) > 1:
@@ -404,7 +444,7 @@ async def _build(
             raise GameRuleError("That trait is not on this tool's parts.")
         wanted = [] if value is None else [value] if isinstance(value, str) else list(value)
         slot = slot_of[pid]
-        limit = kept_for(rules, kind, _part_tier(parts[slot]))
+        limit = kept_for(rules, kind, tiers[slot])
         if len(set(wanted)) != len(wanted):
             raise GameRuleError("Pick each trait once.")
         if len(wanted) > limit:
@@ -425,13 +465,13 @@ async def _build(
         if open_slots and candidates:
             slot_traits[rng.choice(open_slots)] = [rng.choice(candidates)]
 
-    tool_parts = {slot: _part_info(_part_tier(parts[slot]), slot_traits[slot], _flag(parts[slot])) for slot in slots}
+    tool_parts = {slot: _part_info(tiers[slot], slot_traits[slot], _flag(parts[slot])) for slot in slots}
     quality = _roll_quality(rules, level, rng)
     cosmetic = {"rolled": True} if rng.random() < rules.cosmetic_chance else {}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
 
     # Everything checked: take the nits (weapons only) and then the parts.
-    cost = nit_cost((_part_tier(p) for p in parts.values()), registry) if kind in WEAPON_KINDS else 0
+    cost = nit_cost(tiers.values(), registry) if kind in WEAPON_KINDS else 0
     if cost:
         have = await nits_held(user, registry)
         if have < cost:

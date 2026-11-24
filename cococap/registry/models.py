@@ -2300,6 +2300,7 @@ class QuestReward(_Data):
     bits_mult: float = Field(default=1.0, ge=0)  # x the area's default bits (`[rewards] bits`)
     items: dict[str, int] = Field(default_factory=dict)
     part: bool = False  # a smithing part, rolled like a level milestone (tier weights of area + 1)
+    named: str = ""  # a named weapon part (configs/named_weapons.toml id), given at its own tier
 
 
 class Quest(_Data):
@@ -2343,4 +2344,62 @@ class QuestRules(_Data):
         ids = [q.id for q in self.quests]
         if dupes := sorted({i for i in ids if ids.count(i) > 1}):
             raise ValueError(f"duplicate quest ids {dupes}")
+        return self
+
+
+class NamedDrop(_Data):
+    """Where a named part drops: the enemy, and its 1-in-`odds` chance per kill."""
+
+    enemy: str
+    odds: int = Field(ge=1)
+
+
+class NamedPart(_Data):
+    """A rare named Core or Binding (configs/named_weapons.toml). Forging it makes the named weapon of its kind; a matching set makes the set weapon."""
+
+    id: str
+    name: str
+    slot: Literal["core", "binding"]
+    kind: str  # the weapon type it makes (sword, wand, ...)
+    weapon: str  # the named weapon it makes on its own
+    area: int = Field(ge=1, le=7)  # its area: its tier is that area's best normal part tier + 1
+    skills: list[str] = Field(min_length=1, max_length=2)  # the weapon's own skills (combat.toml)
+    drop: NamedDrop
+    set: str | None = None  # the id of the matching named part of the other slot (a set)
+    set_weapon: str | None = None  # the set weapon's name (on the core only)
+    set_skill: str | None = None  # the set weapon's skill (on the core only)
+
+    _id = field_validator("id")(check_id)
+
+
+class NamedRules(_Data):
+    named: list[NamedPart] = Field(default_factory=list)
+    min_share: float = Field(default=0.01, gt=0, lt=1)  # a tier is the area's best normal tier when it is this share of its drops
+
+    def part(self, named_id: str) -> NamedPart:
+        return next(n for n in self.named if n.id == named_id)
+
+    def drops_from(self, enemy_id: str) -> list[NamedPart]:
+        return [n for n in self.named if n.drop.enemy == enemy_id]
+
+    @model_validator(mode="after")
+    def _sets(self):
+        ids = [n.id for n in self.named]
+        if dupes := sorted({i for i in ids if ids.count(i) > 1}):
+            raise ValueError(f"duplicate named part ids {dupes}")
+        by_id = {n.id: n for n in self.named}
+        for n in self.named:
+            if n.set is None:
+                if n.set_weapon or n.set_skill:
+                    raise ValueError(f"{n.id}: only a set's core names the set weapon and skill")
+                continue
+            partner = by_id.get(n.set)
+            if partner is None or partner.set != n.id:
+                raise ValueError(f"{n.id}: its set must name a named part whose set names it back")
+            if partner.slot == n.slot or partner.kind != n.kind:
+                raise ValueError(f"{n.id}: a set is one core and one binding of the same weapon kind")
+            if n.slot == "core" and not (n.set_weapon and n.set_skill):
+                raise ValueError(f"{n.id}: a set's core needs set_weapon and set_skill")
+            if n.slot == "binding" and (n.set_weapon or n.set_skill):
+                raise ValueError(f"{n.id}: only the core of a set names the set weapon and skill")
         return self

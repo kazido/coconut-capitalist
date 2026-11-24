@@ -191,7 +191,7 @@ speaker = "The Forge Smith"
 intro = ["The Forge here makes the weapons nobody else can. It wants two good parts and a pile of nits."]
 outro = ["Hot off the anvil! Be careful with that thing."]
 goal = { kind = "stat", key = "forged", target = 1, unit = "weapons" }
-reward = { items = { material_nit = 50 } }
+reward = { items = { material_nit = 50 }, named = "foundry_maul_head" }
 
 [[quest]]
 id = "rb_titan"

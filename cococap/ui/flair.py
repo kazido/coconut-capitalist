@@ -49,6 +49,12 @@ def announce(lvl: int, item: Item, quantity: int) -> str:
     return f"{emojis.icon('sparkle', '✨')} **Rare drop!** {what}"
 
 
+def named_banner(part_name: str, weapon_name: str) -> str:
+    """The big banner for a named weapon part (configs/named_weapons.toml): always a super rare find (level 2)."""
+    star, sparkle = emojis.icon("star", "🌟"), emojis.icon("sparkle", "✨")
+    return f"## {star}{sparkle} NAMED PART! {sparkle}{star}\n### {part_name}\n*Forge it with a matching part to make the {weapon_name}.*"
+
+
 def banner(drops: Mapping[str, int]) -> str:
     """The announcement for the best find in `drops` (item id -> quantity), or "" when there is none."""
     return "\n".join(announce(*f) for f in finds(drops))
