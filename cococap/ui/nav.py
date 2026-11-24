@@ -199,7 +199,10 @@ class Navigator(ui.LayoutView):
         # The last result page that was built but may never have reached the player (a self-refresh whose edit failed because the message was too
         # old, say). It stays here until an edit succeeds, and the next click shows it first, so what you were paid is never paid without being seen.
         self._unsent: Result | None = None
-        self._files: list[tuple[str, bytes]] = []  # the current page's pictures (Page.files), re-sent on every edit
+        self._files: list[tuple[str, bytes]] = []  # the current page's pictures (Page.files)
+        # Pictures already on the message, by filename: (hash of the bytes sent, the Discord attachment). An edit that shows the same
+        # picture again keeps that attachment instead of uploading it again (re-uploading the map on every click made it slow).
+        self._uploaded: dict[str, tuple[int, discord.Attachment]] = {}
         self._levels: dict[str, int] | None = None  # skill levels at the last look, for the level-up notification
 
     async def name_of(self, user_id: int) -> str:
@@ -228,6 +231,7 @@ class Navigator(ui.LayoutView):
         await interaction.response.send_message(view=self, **({"files": files} if files else {}))
         self._unsent = None
         self.message = await interaction.original_response()
+        self._remember(self.message)
         await self._replace_old_menu(interaction)
         self._restart_ticker()
 
@@ -278,23 +282,40 @@ class Navigator(ui.LayoutView):
                     except discord.HTTPException as error:
                         log.info("old menu %s of %s not deleted: %s", self.message.id, self.owner.id, error)
 
-    def _attachments(self) -> list[discord.File]:
-        """Fresh discord.File objects for the current page (a File is used up once it is sent)."""
-        return [discord.File(io.BytesIO(data), filename=name) for name, data in self._files]
+    def _attachments(self) -> list[discord.File | discord.Attachment]:
+        """The current page's pictures: the attachment already on the message when it is the same picture, else a fresh
+        discord.File (a File is used up once it is sent)."""
+        out: list[discord.File | discord.Attachment] = []
+        for name, data in self._files:
+            kept = self._uploaded.get(name)
+            out.append(kept[1] if kept and kept[0] == hash(data) else discord.File(io.BytesIO(data), filename=name))
+        return out
+
+    def _remember(self, sent, files: list[tuple[str, bytes]] | None = None) -> None:
+        """Note the attachments of the message Discord sent back, so the next edit can keep them (see _uploaded).
+        `sent` is a Message, or an interaction callback response holding one; anything else just forgets (next edit uploads)."""
+        message = getattr(sent, "resource", sent)
+        attachments = getattr(message, "attachments", None)
+        if not isinstance(attachments, list):
+            self._uploaded = {}
+            return
+        data = dict(self._files if files is None else files)  # (a background edit passes what it sent: the page may have moved on)
+        self._uploaded = {a.filename: (hash(data[a.filename]), a) for a in attachments
+                          if isinstance(a, discord.Attachment) and a.filename in data}
 
     async def _respond(self, interaction: discord.Interaction) -> None:
         """Answer a click by showing the new panel. If Discord won't take the answer any more (the click was
         acknowledged too late, so "this interaction failed"), the game state has already changed, so show the new panel
         by editing the message directly instead of leaving the player staring at a stale one."""
         try:
-            await interaction.response.edit_message(view=self, attachments=self._attachments())
+            self._remember(await interaction.response.edit_message(view=self, attachments=self._attachments()))
             self._unsent = None  # (level-ups are not a popup any more: _render opens the Level up! screen)
         except (discord.NotFound, discord.InteractionResponded) as error:
             log.warning("interaction response failed (%s); editing the message directly", error)
             if self.message is None:
                 raise
             try:
-                await self.message.edit(view=self, attachments=self._attachments())
+                self._remember(await self.message.edit(view=self, attachments=self._attachments()))
                 self._unsent = None
             except discord.HTTPException:
                 raise error from None
@@ -315,7 +336,7 @@ class Navigator(ui.LayoutView):
         """Redraw again after the first response was used (for animations: keep it to ~1 per second)."""
         async with self._lock:
             await self._render()
-            await interaction.edit_original_response(view=self, attachments=self._attachments())
+            self._remember(await interaction.edit_original_response(view=self, attachments=self._attachments()))
             self._unsent = None
 
     # ---- self-refresh -------------------------------------------------------------------------------
@@ -334,11 +355,13 @@ class Navigator(ui.LayoutView):
         So a slow edit keeps running in the background (the next refresh waits for it) and we only stop waiting for it."""
         if self._pending_edit is not None and not self._pending_edit.done():
             return False
+        sent_files = list(self._files)
         task = self._pending_edit = asyncio.ensure_future(self.message.edit(view=self, attachments=self._attachments()))
 
         def settled(done: asyncio.Future) -> None:
             if not done.cancelled() and done.exception() is None:
                 self._unsent = None
+                self._remember(done.result(), sent_files)
             elif not done.cancelled() and not isinstance(done.exception(), discord.HTTPException):
                 log.error("self-refresh edit failed", exc_info=done.exception())
 
