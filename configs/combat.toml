@@ -986,7 +986,7 @@ name = "Wizard"
 weapons = ["staff", "wand", "orb"]
 resource = "mana"
 resource_max = 100
-description = "Mana refills each turn; spells cost it. Wands, staves and orbs each cast very differently."
+description = "Mana refills each turn; spells cost it. Wands, staves and tomes each cast very differently."
 
 [classes.tank]
 name = "Tank"
@@ -1039,7 +1039,7 @@ description = "Slow, effect heavy AOEs."
 kit = [{ skill = "arcane_pulse", level = 0, tier = 1 }, { skill = "weakening_wave", level = 0, tier = 1 }, { skill = "slowing_field", level = 0, tier = 1 }, { skill = "sundering_burst", level = 0, tier = 1 }, { skill = "hex_storm", level = 6, tier = 3 }, { skill = "cataclysm", level = 10, tier = 5 }, { skill = "nether_surge", level = 15, tier = 7 }, { skill = "worldbreaker", level = 20, tier = 8 }]
 
 [weapons.orb]
-name = "Orb"
+name = "Tome"  # id stays "orb" (saved weapons use it); players see Tome
 description = "Support focused buffs and debuffs. Damage over time and life stealing attacks."
 kit = [{ skill = "siphon", level = 0, tier = 1 }, { skill = "wither", level = 0, tier = 1 }, { skill = "warding_light", level = 0, tier = 1 }, { skill = "enfeeble", level = 0, tier = 1 }, { skill = "empower_ally", level = 6, tier = 3 }, { skill = "drain_life", level = 10, tier = 5 }, { skill = "soul_rot", level = 15, tier = 7 }, { skill = "soulbind", level = 20, tier = 8 }]
 

@@ -11,7 +11,7 @@ from cococap import emojis
 from cococap.registry import get_registry
 from cococap.services import equipment, forge, named_weapons, smithing
 from cococap.services.equipment import TOOL_FOR_SKILL
-from cococap.services.inventory import instance_label
+from cococap.services.inventory import instance_label, kind_name
 from cococap.ui import Page, Screen
 from cococap.screens.craft import WorkbenchPane
 from cococap.screens.combat import weapon_emoji
@@ -209,17 +209,17 @@ class SmithingPane(Screen):
             inst = picked[slot]
             icon = smithing.trait_icons(self.picks.get(inst.id, []), rules)
             body.append(text(f"{smithing.part_label(slot, _tier(inst), smithing.is_restricted(inst), smithing.element_of(inst), named=smithing.named_name(inst))} {icon}"))
-        kind = self.kind.title() if self.kind else "-"
+        kind = kind_name(self.kind) if self.kind else "-"
         named_ids = [n for i in picked.values() if (n := named_weapons.named_id_of(i))]
         if self.at_forge and named_ids:  # a named part decides what the Forge makes (its kind, its name)
             reg = get_registry()
             if len(named_ids) == 2 and (core := named_weapons.set_core(*named_ids, reg)) is not None:
                 body.append(text(f"Makes the set weapon **{core.set_weapon}** (+1 tier on both parts)."))
-                kind = reg.named_weapons.part(core.id).kind.title()
+                kind = kind_name(reg.named_weapons.part(core.id).kind)
             elif len(named_ids) == 1:
                 named = reg.named_weapons.part(named_ids[0])
                 body.append(text(f"Makes the **{named.weapon}**. A named part decides the kind."))
-                kind = named.kind.title()
+                kind = kind_name(named.kind)
             else:
                 body.append(text("-# Two named parts only make a weapon as a matching set."))
         body.append(text(f"Kind **{kind}** · power **{power:g}** before quality"))

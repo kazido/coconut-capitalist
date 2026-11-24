@@ -115,7 +115,7 @@ _GROUPS: dict[str, str] = {
     "lifeline": "🛟",
     "wyrmhole": "🕳️",
     "bug": "🪲🐌",
-    "orb": "🔮",
+    "orb": "📖",  # the Tome (id orb)
     "sun": "🌅🌤️🌞",
     "coconut": "🥥",
     "ship": "🚢🛶⛵🛳️🚀🛸",

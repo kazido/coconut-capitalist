@@ -26,7 +26,7 @@ HOW = {
     "crossbow": "🏹 Power = a harder hit and a quicker you. Makes you an Archer: quick multi-target bolts that ramp up.",
     "sling": "🪨 Power = a harder hit and a quicker you. Makes you an Archer: heals, support and a few heavy stones.",
     "wand": "🪄 Power = a much harder hit, but a frailer you. Makes you a Wizard: quick casts and big single-target hits.",
-    "orb": "🔮 Power = a harder hit, but a frailer you. Makes you a Wizard: buffs, debuffs, damage over time and life steal.",
+    "orb": "📖 Power = a harder hit, but a frailer you. Makes you a Wizard: buffs, debuffs, damage over time and life steal.",
     "mace": "🔨 Power = a lot more hp and defense, and a heavier hit. Makes you a Tank: big attacks and defensive stances.",
     "gauntlets": "🥊 Power = a quicker hit and a little tankiness. Makes you a Tank: fast chained hits and area slams.",
 }

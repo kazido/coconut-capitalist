@@ -39,7 +39,7 @@ def inventory_lines(items: dict[str, int], filter: str | None = None) -> list[st
 
 
 # How a kind reads in a smithed tool's name when its id alone is not enough ("can" -> "Watering Can").
-KIND_NAMES = {"can": "Watering Can", "battleaxe": "Battle Axe", "mace": "Mace and Board"}
+KIND_NAMES = {"can": "Watering Can", "battleaxe": "Battle Axe", "mace": "Mace and Board", "orb": "Tome"}  # (the Tome keeps its old id "orb")
 
 
 def kind_name(kind: str) -> str:

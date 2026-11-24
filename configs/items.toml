@@ -1906,10 +1906,10 @@ power = 3
 requirement = 0
 
 [tool_orb_starter]
-name = "Starter Orb"
-description = "A plain orb. Smith one to fight as a Wizard."
-wiki = "The orb sets your combat class and its own pool of skills."
-emoji = "🔮"
+name = "Starter Tome"
+description = "A plain spellbook. Smith one to fight as a Wizard."
+wiki = "The tome sets your combat class and its own pool of skills."
+emoji = "📖"
 rarity = 1
 skill = "combat"
 category = "tool"
