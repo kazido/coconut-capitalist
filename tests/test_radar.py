@@ -8,6 +8,7 @@ from cococap.registry import get_registry
 from cococap.services import fishing as f
 from cococap.services.equipment import equip
 from cococap.user import User
+from tests.conftest import reach_area
 from tests.test_hub import all_text, buttons, choose, find_button, hub, select_named
 
 REG = get_registry()
@@ -19,6 +20,7 @@ async def angler(uid=1, level_xp=XP25):
     user = await User.get(uid)
     await equip(user, "fishing", (await user.give_instance("tool_rod_starter")).id)
     await user.add_xp("fishing", level_xp)
+    await reach_area(user, "cadrega_city")  # (the radar is built in Cadrega City; harmless in the open world)
     return user
 
 
@@ -33,7 +35,7 @@ def test_each_radar_level_is_stronger_and_costlier_and_the_battery_is_crafted():
     assert [l.multiplier for l in levels] == sorted(l.multiplier for l in levels) and [l.slots for l in levels] == sorted(l.slots for l in levels)
     assert [l.bits for l in levels] == sorted(l.bits for l in levels) and levels[-1].multiplier <= 8 and levels[-1].slots <= 3
     battery = REG.item(R.battery)
-    assert battery.price == 0 and R.battery in REG.recipes and battery.skill == "fishing" and R.unlock_level > REG.areas.location_levels[3]
+    assert battery.price == 0 and R.battery in REG.recipes and battery.skill == "fishing"
     for level in levels:
         assert all(REG.find_item(i) for i in level.items)  # (every ask is a real item)
 
@@ -105,10 +107,14 @@ async def test_the_chase_changes_what_a_cast_catches(db):
 
 
 # ---- upgrading ---------------------------------------------------------------------------------------------------------------------------
-async def test_upgrading_pays_bits_and_fish_all_or_nothing_and_needs_the_level(db):
+@pytest.mark.world
+async def test_the_radar_needs_cadrega_city(db):
     low = await User.get(2)
-    with pytest.raises(f.FishingError, match="opens at fishing level"):
+    with pytest.raises(f.FishingError, match="Cadrega City"):
         await f.upgrade_radar(low, REG)
+
+
+async def test_upgrading_pays_bits_and_fish_all_or_nothing(db):
     user = await angler()
     first = R.levels[0]
     with pytest.raises(f.FishingError, match="not have everything"):
@@ -134,7 +140,8 @@ async def test_upgrading_pays_bits_and_fish_all_or_nothing_and_needs_the_level(d
 
 
 # ---- the page ----------------------------------------------------------------------------------------------------------------------------
-async def test_the_fishing_page_has_a_radar_button_that_opens_at_its_level_and_the_page_works(db):
+@pytest.mark.world
+async def test_the_fishing_page_has_a_radar_button_that_opens_in_its_area_and_the_page_works(db):
     nav, _ = await hub("fish")
     assert find_button(nav, "Radar").disabled
     user = await angler()
@@ -151,9 +158,10 @@ async def test_the_fishing_page_has_a_radar_button_that_opens_at_its_level_and_t
     assert (await f.radar(user, REG)).on and find_button(nav, "Turn off")
 
 
-async def test_the_radar_page_before_its_level_is_locked_and_the_page_can_build_it(db):
+@pytest.mark.world
+async def test_the_radar_page_before_its_area_is_locked_and_the_page_can_build_it(db):
     nav, _ = await hub("radar")
-    assert "opens at **fishing level" in all_text(nav).replace("fishing level 25", "fishing level") or "fishing level" in all_text(nav)
+    assert "Cadrega City" in all_text(nav)
     user = await angler()
     first = R.levels[0]
     await user.add_bits(first.bits)

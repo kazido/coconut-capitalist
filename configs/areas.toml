@@ -158,6 +158,73 @@ area = "aerial_glades"
 feature = "black_market"
 area = "aerial_glades"
 
+# ---- Skill mechanics (docs/plans/area-mechanics.md): each opens when you reach its area, no level needed. Once open it stays open.
+
+[[gate]]
+feature = "fishing_quests"
+area = "slime_hill"
+
+[[gate]]
+feature = "fishing_pots"
+area = "twilight_desert"
+
+[[gate]]
+feature = "fishing_book"
+area = "twilight_desert"
+
+[[gate]]
+feature = "fishing_radar"
+area = "cadrega_city"
+
+[[gate]]
+feature = "fishing_community"
+area = "cadrega_city"
+
+[[gate]]
+feature = "magnet"
+area = "rust_belt"
+
+[[gate]]
+feature = "reactor"
+area = "cadrega_city"
+
+[[gate]]
+feature = "party_tree"
+area = "star_kingdom"
+
+[[gate]]
+feature = "releaf"
+area = "star_kingdom"
+
+[[gate]]
+feature = "farmers_market"
+area = "cadrega_city"
+
+[[gate]]
+feature = "pet_house"
+area = "twilight_desert"
+
+[[gate]]
+feature = "pet_dealer"
+area = "star_kingdom"
+
+# Personal shipments: the basic crate opens with its skill; the hard one when you reach the second area that has spots of the skill.
+[[gate]]
+feature = "shipments_hard_fishing"
+area = "twilight_desert"
+
+[[gate]]
+feature = "shipments_hard_mining"
+area = "cadrega_city"
+
+[[gate]]
+feature = "shipments_hard_foraging"
+area = "star_kingdom"
+
+[[gate]]
+feature = "shipments_hard_farming"
+area = "aerial_glades"
+
 # ---- The ship: tier N takes you to area N. `parts` are used up; `skill_floors`: ANY ONE of these skills at its level is enough.
 # Ship levels also add +1% xp to every skill (docs/plans/map-world.md, built in phase 2).
 [[ship_tier]]

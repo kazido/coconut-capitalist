@@ -10,6 +10,19 @@
 #   major = true for a big change (shown with a star), false for a grouped list of small ones
 
 [[entry]]
+date = "2026-11-24"
+title = "Special features now open in areas"
+major = true
+body = """
+The special parts of each skill no longer wait for a skill level: you unlock them by **travelling**.
+- **Slime Hill:** fishing quests. **Twilight Desert:** crab pots, the collection book and the pet house. **Rust Belt:** the mining magnet.
+- **Cadrega City:** the fish radar, the community book and goals, the reactor and the Farmer's Market.
+- **Star Kingdom:** party trees, the Releaf Foundation and the new **Pet Dealer**, who sells rare pets for a premium.
+- Basic shipments open with their skill; hard ones when you reach the skill's second area.
+Community features are shared by the whole server, and you join once you have reached their area.
+"""
+
+[[entry]]
 date = "2026-11-23"
 title = "Map tabs, places by name, and quest stories"
 major = true

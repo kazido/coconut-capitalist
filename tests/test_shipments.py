@@ -1,4 +1,4 @@
-"""Shipments: a basic and a harder crate per skill (unlocked by that skill's level), filled with materials and shipped for xp and bits. The weekly community one is off by default."""
+"""Shipments: a basic and a harder crate per skill (basic opens with the skill, hard at its second area), filled with materials and shipped for xp and bits. The weekly community one is off by default."""
 
 import asyncio
 from random import Random
@@ -8,6 +8,7 @@ import pytest
 from cococap.registry import get_registry
 from cococap.services import shipments as sh
 from cococap.user import User
+from tests.conftest import reach_area
 from tests.test_hub import all_text, buttons, choose, find_button, hub, select_named
 
 REG = get_registry()
@@ -17,11 +18,19 @@ C = REG.shipments.community
 LEVELS = lambda n: {s: n for s in sh.SKILLS}  # noqa: E731
 
 
+pytestmark = pytest.mark.world  # crates open by area (docs/plans/area-mechanics.md)
+
 XP10, XP30 = 20_000, 180_000  # about level 10 and level 30
+HARD_AREA = {"mining": "cadrega_city", "fishing": "twilight_desert", "foraging": "star_kingdom", "farming": "aerial_glades"}
+HOME_AREA = {"mining": "rust_belt", "fishing": "slime_hill", "foraging": "aerial_glades", "farming": "cadrega_city"}
 
 
 async def level_up(user, skill="mining", xp=XP10):
+    """Give the skill some xp and take the ship where its crates open: its home area, and (with plenty of xp) its second area too."""
     await user.add_xp(skill, xp)
+    await reach_area(user, HOME_AREA[skill])
+    if xp >= XP30:
+        await reach_area(user, HARD_AREA[skill])
     return user
 
 
@@ -29,7 +38,7 @@ async def level_up(user, skill="mining", xp=XP10):
 def test_a_crate_has_the_right_number_of_different_materials_worth_about_what_its_tier_says():
     for tier in P.tiers:
         t = P.tiers[tier]
-        for level in (t.unlock_level, 40, 80):
+        for level in (10, 40, 80):
             for skill in sh.SKILLS:
                 for seed in range(15):
                     ship = sh.make_shipment(Random(seed), skill, LEVELS(level), REG, tier)
@@ -47,7 +56,7 @@ def test_a_crate_is_mostly_its_own_skill_with_something_from_another():
 
 
 def test_the_harder_crate_is_worth_much_more_than_the_basic_one_and_pays_a_better_rate():
-    assert HARD.value_base > 3 * BASIC.value_base and HARD.unlock_level > BASIC.unlock_level and HARD.bits_factor > BASIC.bits_factor
+    assert HARD.value_base > 3 * BASIC.value_base and HARD.bits_factor > BASIC.bits_factor
     easy, hard = (sh.make_shipment(Random(3), "fishing", LEVELS(40), REG, t) for t in ("basic", "hard"))
     assert sh.worth(hard.need, REG) > 2.5 * sh.worth(easy.need, REG)
 
@@ -74,14 +83,14 @@ def test_wedges_and_things_you_cannot_sell_are_never_asked_for():
 # ---- your crates ------------------------------------------------------------------------------------------------------------------------------
 async def test_a_skill_unlocks_its_basic_crate_at_its_own_level_and_the_hard_one_later(db):
     user = await User.get(1)
-    assert await sh.mine(user) == []  # (nothing is open at level 1)
-    assert {(s, t) for s, t, _ in await sh.locked(user)} == set(sh.slot_ids(REG))
+    assert [c.id for c in await sh.mine(user)] == ["fishing:basic"]  # (only fishing is open at the start)
+    assert {(s, t) for s, t, _ in await sh.locked(user)} == set(sh.slot_ids(REG)) - {("fishing", "basic")}
     await level_up(user, "mining")
     mine = await sh.mine(user)
-    assert [c.id for c in mine] == ["mining:basic"]  # (only mining is high enough)
-    await level_up(user, "fishing", XP30)
-    assert [c.id for c in await sh.mine(user)] == ["mining:basic", "fishing:basic", "fishing:hard"]
-    assert ("mining", "hard", HARD.unlock_level) in await sh.locked(user)
+    assert [c.id for c in mine] == ["mining:basic", "fishing:basic", "fishing:hard"]  # (the Rust Belt is past the Twilight Desert, fishing's second area)
+    await level_up(user, "mining", XP30)
+    assert [c.id for c in await sh.mine(user)] == ["mining:basic", "mining:hard", "farming:basic", "fishing:basic", "fishing:hard"]
+    assert ("foraging", "hard") in {(s, t) for s, t, _ in await sh.locked(user)}
     first = await sh.mine(user)
     assert first == await sh.mine(user)  # (looking twice changes nothing)
     other = await level_up(await User.get(2), "mining")
@@ -126,7 +135,7 @@ async def test_fill_moves_what_you_hold_into_the_crate_and_ship_pays_and_replace
     for s, x in xp.items():
         assert (await user.skill(s)).xp - xp_before[s] >= x
     crates = await sh.mine(user)
-    assert [c.id for c in crates] == ["mining:basic"] and crates[0] != ship and not crates[0].have  # a new, empty crate took its place
+    assert [c.id for c in crates] == ["mining:basic", "fishing:basic", "fishing:hard"] and crates[0] != ship and not crates[0].have  # a new, empty crate took its place
 
 
 async def test_two_ships_at_once_pay_once(db):
@@ -150,7 +159,7 @@ async def test_crates_from_the_old_layout_are_cleared_and_what_was_inside_is_han
     user = await User.get(1)
     old = {"made": 5, "slots": [{"theme": "mining", "need": {"material_copper_ore": 100}, "have": {"material_copper_ore": 40, "material_tin_ore": 3}}, {"theme": "mixed", "need": {"material_coal": 5}, "have": {}}]}
     await community.update(sh._key(user.id), sh.DEFAULT, lambda d: d.update(old))
-    assert await sh.mine(user) == []
+    assert [c.id for c in await sh.mine(user)] == ["fishing:basic"]  # (the old crates are gone; only the open one is new)
     assert await user.item_quantity("material_copper_ore") == 40 and await user.item_quantity("material_tin_ore") == 3
     await sh.mine(user)
     assert await user.item_quantity("material_copper_ore") == 40  # (handed back once)
@@ -223,7 +232,7 @@ async def test_shipments_sit_on_the_home_page_right_after_the_map_and_say_when_t
     text = all_text(nav)
     assert text.index("Map") < text.index("Shipments") < text.index("Inventory")
     nav, inter = await hub("shipments")
-    assert f"level **{BASIC.unlock_level}**" in all_text(nav) and not [b for b in buttons(nav) if b.label in ("Fill", "Ship")]
+    assert "Locked:" in all_text(nav)
 
 
 async def test_the_dropdown_lists_the_unlocked_crates_one_page_each_and_mentions_what_is_locked(db):
@@ -330,7 +339,7 @@ def test_the_home_skills_materials_are_the_bulk_of_every_crate_and_the_rest_is_s
         for skill in sh.SKILLS:
             foreign_seen = set()
             for seed in range(120):
-                crate = sh.make_shipment(Random(seed), skill, LEVELS(unlock := P.tiers[tier].unlock_level), REG, tier)
+                crate = sh.make_shipment(Random(seed), skill, LEVELS(10), REG, tier)
                 total = sh.worth(crate.need, REG)
                 home = sum(REG.item(i).sell_price * q for i, q in crate.need.items() if REG.item(i).skill == skill)
                 assert home / total >= 0.7, (skill, tier, seed, crate.need)

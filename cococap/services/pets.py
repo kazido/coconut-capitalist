@@ -16,6 +16,7 @@ from cococap import emojis
 from cococap.errors import GameRuleError
 from cococap.models.pethouse import CURVE_VERSION, OwnedPet, Pethouse
 from cococap.registry import Item, Pet, Registry, get_registry
+from cococap.services import areas, payment
 from cococap.user import User
 
 LEGACY_XP_SCALE = 300  # the one xp scale every pet had before levels depended on rarity (curve version 0); history, not balance
@@ -370,10 +371,61 @@ def wild_where(registry: Registry, pet: Pet) -> list[tuple[str, int]]:
     return [(skill, wild.min_area[pet.rarity]) for skill in skills]
 
 
+# ---- the Pet Dealer (Star Kingdom) --------------------------------------------------------------------------------
+def dealer_price(pet: Pet, registry: Registry | None = None) -> int | None:
+    """What the dealer asks for this pet in bits, or None when he does not sell it."""
+    rules = (registry or get_registry()).economy.pets.dealer
+    base = rules.price.get(pet.rarity)
+    return None if base is None else round(base * rules.premium)
+
+
+def dealer_offers(registry: Registry | None = None) -> list[tuple[Pet, int]]:
+    """Every pet the dealer sells with its price, cheapest first."""
+    reg = registry or get_registry()
+    offers = [(p, price) for p in reg.pets.values() if (price := dealer_price(p, reg)) is not None]
+    return sorted(offers, key=lambda o: (o[1], o[0].id))
+
+
+async def buy_from_dealer(user: User, pet_id: str, registry: Registry | None = None) -> WildFind:
+    """Buy a pet. A new pet joins you; one you own gains a star (or xp once it has every star), exactly like a wild find."""
+    reg = registry or get_registry()
+    await areas.require(user, "pet_dealer", reg, PetError)
+    pet = reg.pets.get(pet_id)
+    price = dealer_price(pet, reg) if pet is not None else None
+    if price is None:
+        raise PetError("The dealer does not sell that.")
+    await payment.pay(user, price, {}, reg, PetError)
+    rules = reg.economy.pets
+    outcome: dict = {}
+
+    def add(house: Pethouse) -> None:
+        owned = house.pets.get(pet.id)
+        if owned is None:
+            house.pets[pet.id] = OwnedPet()
+            outcome.update(new=True, stars=1, maxed=False)
+            if house.active is None:
+                house.active = pet.id
+        elif owned.stars < rules.max_stars:
+            owned.stars += 1
+            outcome.update(new=False, stars=owned.stars, maxed=False)
+        else:
+            owned.xp += rules.maxed_xp
+            outcome.update(new=False, stars=owned.stars, maxed=True)
+
+    try:
+        await user.update_pethouse(add)
+    except Exception:
+        await payment.refund(user, price, {})
+        raise
+    return WildFind(pet, outcome["new"], outcome["stars"], outcome["maxed"])
+
+
 async def maybe_find_wild(user: User, skill: str, area: int, rng: random.Random, registry: Registry | None = None) -> WildFind | None:
     """Roll once for a finished skill action: with a small chance a wild pet turns up and joins you (a pet you own gains a star).
     `area` is how deep the action was (the number of the mine/water/forest/field, from 1)."""
     reg = registry or get_registry()
+    if not await areas.is_open(user, "pet_house", reg):
+        return None  # (no pet house yet: a wild pet would have nowhere to go)
     rules = reg.economy.pets
     misses = user.pethouse.wild_misses.get(skill, 0)
     odds = wild_odds(reg, skill, area)

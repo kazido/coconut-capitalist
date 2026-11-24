@@ -24,6 +24,8 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 - Combat follow-ups: icons for the 6 zone emoji (🪦🏛️🏭🌥️⛈️☄️) and the dungeon map glyphs (art, fixes `test_glyphs`); party-size boss scaling and dungeon run xp; refresh the combat rows in `scripts/balance.py`.
 - `notes-2026-11-18.md`: bigger ideas (fuels, recipe rebalance, tutorial/lore, screen streamlining).
 
+- `area-mechanics.md`: BUILT: skill mechanics (radar, reactor, magnet, pots, quests, books, market, Releaf, party tree, pet house, hard shipments) open by area, plus the Pet Dealer in Star Kingdom. Open: dealer prices, balance, art.
+
 ## Known open items
 - Balance is guesses (`TODO(balance)`): mining locations, axe/can road stats, shipment sizes, radar costs, fishing/foraging/farming capstones, Forest 14 unlock,
   waters 5-14 reuse placeholder fish.

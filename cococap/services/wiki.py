@@ -79,9 +79,9 @@ def _mining(reg: Registry) -> list[str]:
         "more (pressure), and the deeper you are the likelier a collapse. A collapse halves what you are carrying, so leave in time.",
         "**Reading the mine.** Signs tell you what lies below: ore, a rich lode, a cooling vent, a cache or a hole. Braces calm the pressure "
         f"(you start with {m.descent.braces_base}), Scarab Bombs blow {m.descent.bomb_layers} rows, and the vault at the bottom pays big.",
-        f"**Ores** and other mining materials sell or feed the **magnet** (level {m.magnet.level}): its meter holds {_n(m.magnet.capacity)} points (any mining material is worth "
+        f"**Ores** and other mining materials sell or feed the **magnet** (Rust Belt): its meter holds {_n(m.magnet.capacity)} points (any mining material is worth "
         f"its sell price / {m.magnet.bits_per_point}, at least 1) and every row you dig with it on marks the richest column and burns {m.magnet.drain_per_row:g}. "
-        "What is left stays for the next mine, and you can only feed it outside a mine. **Gems** are rare; with mining level {m.reactor.gem_slot_level} you can set them in the **reactor**, which also "
+        "What is left stays for the next mine, and you can only feed it outside a mine. **Gems** are rare; in Cadrega City you can set them in the **reactor**, which also "
         "mines lodes for you while you are away.",
         "**Kinds of mine.** Every mine you enter is rolled: most are **Standard**, but now and then you get one with a twist, shown at the top of the mine before you dig. "
         + "; ".join(f"{t.emoji} **{t.name}** ({t.description.rstrip('.').lower()})" for t in m.mine_types[1:]) + ".",
@@ -104,7 +104,7 @@ def _farming(reg: Registry) -> list[str]:
         "give bigger harvests and more drops). A harvest also drops **materials** (Rich Compost, Morning Dewdrop, Beeswax, Living Vine, Golden Pollen, Plant Fiber): "
         "longer crops roll more often, and you spend them upgrading cans and a little in every other tool.",
         f"**Extras.** A rain in which something grew may bring a rain god's blessing. A harvest has a 1 in {f.anomaly_odds} chance of an "
-        f"anomaly that refreshes your Work and Daily. The **Farmer's Market** (farming level {f.market.min_level}, open {f.market.open_hours}h at a time, daily from {', '.join(f'{h}:00' for h in sorted(f.market.opens))} UTC) pays "
+        f"anomaly that refreshes your Work and Daily. The **Farmer's Market** (Cadrega City, open {f.market.open_hours}h at a time, daily from {', '.join(f'{h}:00' for h in sorted(f.market.opens))} UTC) pays "
         f"+{f.market.price_bonus:.0%} for crops.",
         "**Crops**\n" + "\n".join(lines),
     ]
@@ -134,7 +134,7 @@ def _foraging(reg: Registry) -> list[str]:
         "Stuck on a bad grain? Use a **rotation wedge** (find it chopping or buy it in the shop) to move off at once: the Iron and Gilded wedges, made at the Workbench, lean toward the good grains. A good chop hits extra hard.",
         f"**Special spots** are rare and wear out fast, but chopped in the right style they pay off: {emojis.icon('gem', '💎')} **Heartwood** hits the tree several times harder, {emojis.icon('sparkle', '✨')} **Golden Knot** pays double xp, "
         f"and {emojis.icon('page', '🏷️')} **Rich Seam** marks a tree of your own for more drops when it falls. Better wedges make them likelier. An axe with **Double Strike** sometimes chops twice.",
-        f"**Releaf Foundation** (level {f.releaf.min_level}, a button on the foraging page): the whole server gives foraging drops of any rarity (the item is gone for good) "
+        f"**Releaf Foundation** (Star Kingdom, a button on the foraging page): the whole server gives foraging drops of any rarity (the item is gone for good) "
         f"to one shared meter, worth {', '.join(f'{p} for rarity {r}' for r, p in sorted(f.releaf.points.items()))}. When the meter is full (the goal is **{f.releaf.share_points}** points per active forager) a **Bloom** starts for {f.releaf.bloom_hours:g} hours: "
         f"**+{f.releaf.bloom_xp:.0%}** foraging xp and **+{f.releaf.bloom_drops:.0%}** drop chances for EVERYONE, whether they gave or not. Giving is closed during a Bloom, "
         f"and one person can give at most {f.releaf.share_cap:g} shares ({int(f.releaf.share_points * f.releaf.share_cap)} points) per round. There is no personal reward, only the thank-you list.",
@@ -150,7 +150,7 @@ def _fishing(reg: Registry) -> list[str]:
         "**Fishing** needs a rod. **Cast** and wait for a bite, then you have a few seconds to **pull up the line** (a little forgiveness is built in). "
         "Then you **reel**: press the arrows shown, in order. A few steps turn into **Reel** as you reach them, and the toughest fish hide arrows "
         f"behind a **{emojis.icon('unknown', '❓')}** that follows that fish's own secret pattern: your **field notes** (Records page) record what each {emojis.icon('unknown', '❓')} turned out to be.",
-        f"**Quests** (level {r.quests.min_level}): daily and weekly catches of specific fish. **Collection books** (level {r.book.min_level}): turn fish in "
+        "**Quests** (Slime Hill): daily and weekly catches of specific fish. **Collection books** (Twilight Desert): turn fish in "
         "for rewards and level the book up. The **community book** and **monthly goals** are shared by the whole server.",
         f"**Extras.** About 1 in {r.treasure.hallucination_odds} catches brings a **hallucination**: remember the four numbers, because a **treasure chest** "
         f"may turn up next. About 1 cast in {r.boss.odds} is a **boss** with its own twist and a pile of loot. Every catch has a size, with personal and server records.",
@@ -203,7 +203,7 @@ def _pots(reg: Registry) -> list[str]:
         + (f"  ·  {_n(lv.upgrade_bits)} bits, {_materials(lv.upgrade_items, reg)}" if n > 1 else "")
         for n, lv in enumerate(p.levels, start=1))
     return [
-        f"**Crab pots** (fishing level {p.min_level}; you may own one at level {p.slot_levels[0]}, more at {', '.join(map(str, p.slot_levels[1:]))}). "
+        f"**Crab pots** (Twilight Desert; you may own more at fishing level {', '.join(map(str, p.slot_levels[1:]))}). "
         f"Craft one for {_n(p.craft_bits)} bits and {_materials(p.craft_items, reg)}, put it in a water, load **bait**, and it catches "
         f"**{Rarities.from_value(p.min_rarity).rarity_name} fish and better** while you are away, using one bait per catch. Collect them later.",
         "**Pot levels**\n" + levels,

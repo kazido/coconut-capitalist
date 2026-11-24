@@ -702,7 +702,6 @@ class MiniWyrmholeRules(_Data):
 
 
 class ReactorRules(_Data):
-    gem_slot_level: int = Field(ge=1)
     max_prestige: int = Field(ge=1)
     prestige_per_extra_column: int = Field(ge=1)
     core_gems: list[str] = Field(min_length=4, max_length=4)
@@ -711,7 +710,6 @@ class ReactorRules(_Data):
 
 
 class MagnetRules(_Data):
-    level: int = Field(ge=1)
     capacity: int = Field(ge=1)
     drain_per_row: float = Field(default=0.0, ge=0)  # meter points one dug row uses while the magnet marks it
     bits_per_point: int = Field(ge=1)  # a material gives sell_price // bits_per_point meter points (at least 1)
@@ -905,7 +903,6 @@ class MiningRules(_Data):
 class MarketRules(_Data):
     """The Farmer's Market: open a couple of times a day (UTC), better prices, blessings for land deeds."""
 
-    min_level: int = Field(ge=1)
     opens: list[int] = Field(min_length=1)  # UTC hours of day the market opens (each day, each of them)
     open_hours: int = Field(ge=1, le=12)  # how many hours it stays open each time (may run past midnight)
     price_bonus: float = Field(ge=0)  # +50% -> 0.5
@@ -1047,13 +1044,12 @@ class ChoppingRules(_Data):
 class ReleafRules(_Data):
     """The Releaf Foundation: the whole server gives rare foraging drops to one shared meter; when it fills, a temporary server-wide Bloom starts."""
 
-    min_level: int = Field(ge=1)  # foraging level to give
     min_rarity: int = Field(ge=1, le=7)  # only items of this rarity or more can be given (a real loss, never the junk)
     points: dict[int, int] = Field(min_length=1)  # rarity -> meter points one item is worth (a rarity with no entry is not accepted)
     share_points: int = Field(ge=1)  # one forager's share of the goal; goal = share_points x active foragers
     share_cap: float = Field(gt=0)  # the most one player can give in one cycle, in shares (1.5 = 1.5 x share_points)
     min_foragers: int = Field(ge=1)  # the goal never counts fewer foragers than this
-    active_days: float = Field(gt=0)  # a forager is active if they pressed anything within this many days (and have foraging level >= min_level)
+    active_days: float = Field(gt=0)  # a forager is active if they pressed anything within this many days 
     bloom_hours: float = Field(gt=0)  # how long a Bloom lasts
     bloom_xp: float = Field(ge=0)  # +this to every foraging xp reward during a Bloom (0.10 = +10%)
     bloom_drops: float = Field(ge=0)  # +this to every drop chance of foraging trees during a Bloom (0.10 = +10%)
@@ -1218,7 +1214,6 @@ class QuestRules(_Data):
 class BookRules(_Data):
     """The personal collection book: turn in fish, get rewards, finish it to level it up."""
 
-    min_level: int = Field(ge=1)  # fishing level that opens it
     max_rarity: int = Field(ge=1, le=7)  # it holds every fish up to this rarity
     max_level: int = Field(ge=1)
     need_base: int = Field(ge=1)  # fish per entry at book level 1...
@@ -1364,7 +1359,6 @@ class PotLevel(_Data):
 class PotRules(_Data):
     """Crab pots: craft them, load bait, and they catch rare fish while you are away. An extra, never the main earner."""
 
-    min_level: int = Field(ge=1)  # fishing level to have one
     slot_levels: list[int] = Field(min_length=1)  # the fishing levels at which you may own 1, 2, 3... pots
     min_rarity: int = Field(ge=1, le=7)  # a pot only brings up fish of this rarity or better
     xp_factor: float = Field(ge=0)  # a catch gives this share of the xp it would from your rod
@@ -1390,7 +1384,6 @@ class RadarLevel(_Data):
 
 
 class RadarRules(_Data):
-    unlock_level: int = Field(ge=1)  # fishing level that opens the radar
     battery: str  # the item one cast with the radar on uses up
     levels: list[RadarLevel] = Field(min_length=1)  # level 1 first; owning level N gives levels[N - 1]
 
@@ -1470,6 +1463,13 @@ class WildPetRules(_Data):
     min_area: dict[int, int]  # pet rarity -> the first area (1 = the starter mine/water/forest/field) where such a pet can show up
 
 
+class PetDealerRules(_Data):
+    """The Pet Dealer: sells the pets of the rarities in `price` for bits (price x premium)."""
+
+    premium: float = Field(ge=1)
+    price: dict[int, int]  # pet rarity -> base price in bits
+
+
 class PetRules(_Data):
     max_level: int = Field(ge=1)
     xp_scale: dict[int, int]  # by pet rarity: a pet's level = 1 + sqrt(xp / its rarity's scale), up to max_level (common pets level quickest)
@@ -1484,6 +1484,7 @@ class PetRules(_Data):
     global_food_multiplier: float = Field(ge=1)  # ...and to a pet with no skill, any food is worth this many times as much
     maxed_xp: int = Field(ge=0)  # a duplicate of a pet that already has every star gives it this much xp
     wild: "WildPetRules"
+    dealer: "PetDealerRules"
 
 
 class StarAnchor(_Data):
@@ -1657,9 +1658,8 @@ class ToolRules(_Data):
 
 # ---- Shipments (configs/shipments.toml) ------------------------------------------------------------------------------------------------
 class ShipmentTier(_Data):
-    """One kind of personal crate (every skill has one of each tier, once its level reaches `unlock_level`)."""
+    """One kind of personal crate (every skill has one of each tier; basic opens with its skill, hard at the skill's second area, see areas.toml)."""
 
-    unlock_level: int = Field(ge=1)
     kinds: int = Field(ge=2)  # different materials in the crate
     theme_kinds: int = Field(ge=1)  # of which this many are from the crate's own skill
     value_base: int = Field(ge=1)  # bits' worth of materials at skill level 1...
@@ -1769,6 +1769,9 @@ LOCATIONS_PER_AREA = 2
 LOCATION_SKILLS = ("mining", "fishing", "foraging", "farming", "combat")  # skills with locations (spots on the map)
 GATED_SKILLS = (*LOCATION_SKILLS, "smithing")
 SITES = ("shop", "traveling_merchant", "black_market", "forge", "dune_wizard", "glade_wizard")
+# Skill mechanics and extras that open when you reach an area, with no level (docs/plans/area-mechanics.md).
+MECHANICS = ("fishing_quests", "fishing_pots", "fishing_book", "fishing_radar", "fishing_community", "magnet", "reactor", "party_tree", "releaf",
+             "farmers_market", "pet_house", "pet_dealer", "shipments_hard_fishing", "shipments_hard_mining", "shipments_hard_foraging", "shipments_hard_farming")
 
 
 class Gate(_Data):
@@ -1812,11 +1815,11 @@ class AreaRules(_Data):
         features = [g.feature for g in self.gates]
         if len(set(features)) != len(features):
             raise ValueError("one [[gate]] per feature")
-        missing = set(GATED_SKILLS + SITES) - set(features)
+        missing = set(GATED_SKILLS + SITES + MECHANICS) - set(features)
         if missing:
             raise ValueError(f"no [[gate]] for {sorted(missing)}")
         for g in self.gates:
-            if g.feature not in GATED_SKILLS + SITES:
+            if g.feature not in GATED_SKILLS + SITES + MECHANICS:
                 raise ValueError(f"gate '{g.feature}': unknown feature")
             if g.area not in ids:
                 raise ValueError(f"gate '{g.feature}': unknown area '{g.area}'")

@@ -582,7 +582,7 @@ async def radar(user: User, registry: Registry | None = None) -> RadarView:
     level = max(0, min(skill.radar.level, len(rules.levels)))
     tier = rules.levels[level - 1] if level else None
     batteries = await user.item_quantity(rules.battery)
-    unlocked = User.xp_to_level(skill.xp) >= rules.unlock_level
+    unlocked = await areas.is_open(user, "fishing_radar", reg)
     return RadarView(level, skill.radar.on and level > 0, tuple(skill.radar.targets[: tier.slots if tier else 0]), tier.multiplier if tier else 1.0,
                      tier.slots if tier else 0, batteries, unlocked, rules.levels[level] if level < len(rules.levels) else None)
 
@@ -592,7 +592,7 @@ async def upgrade_radar(user: User, registry: Registry | None = None) -> int:
     reg = registry or get_registry()
     view = await radar(user, reg)
     if not view.unlocked:
-        raise FishingError(f"The radar opens at fishing level {reg.fishing.radar.unlock_level}.")
+        raise FishingError(await areas.gate_problem(user, "fishing_radar", reg) or "The radar is not open yet.")
     cost = view.next_cost
     if cost is None:
         raise FishingError("Your radar is already the best there is.")
@@ -703,10 +703,6 @@ def _period(kind: str, now: float) -> int:
     return day_of(now) if kind == "daily" else week_of(now)
 
 
-def quests_unlocked(level: int, rules: FishingRules) -> bool:
-    return level >= rules.quests.min_level
-
-
 def _quests_of(kind: str, user_id: int, saved, now: float, reg: Registry) -> list[Quest]:
     period = _period(kind, now)
     chosen = _chosen(kind, user_id, period, reg)
@@ -718,11 +714,11 @@ def _quests_of(kind: str, user_id: int, saved, now: float, reg: Registry) -> lis
 
 
 async def quests(user: User, now: float | None = None, registry: Registry | None = None) -> list[Quest]:
-    """This player's quests right now (empty until fishing level 3). Daily ones first."""
+    """This player's quests right now (empty until you reach Slime Hill, i.e. from the start). Daily ones first."""
     reg = registry or get_registry()
     now = time.time() if now is None else now
     skill = await user.skill("fishing")
-    if not quests_unlocked(User.xp_to_level(skill.xp), reg.fishing):
+    if not await areas.is_open(user, "fishing_quests", reg):
         return []
     return _quests_of("daily", user.id, skill.daily, now, reg) + _quests_of("weekly", user.id, skill.weekly, now, reg)
 
@@ -813,6 +809,8 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
     before: list[int] = []
     hot_streak = mastery_stats.stats.get("hot_streak", 0.0) if mastery_stats else 0.0
 
+    quests_open = await areas.is_open(user, "fishing_quests", reg)
+    community_open = await areas.is_open(user, "fishing_community", reg)
     streak: dict[str, int] = {}  # the clean-reel run before and after this catch (for the longest-run stat)
 
     def grant(skill) -> None:
@@ -838,9 +836,10 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
             log.info("New hallucination for user %s (old code %r, old window ended %.0fs ago)", user.id, skill.treasure.code, now - skill.treasure.armed_until)
             skill.treasure = TreasureState(code=code, armed_until=now + t.armed_minutes * 60)
             seen.append(code)
-        if not quests_unlocked(User.xp_to_level(skill.xp - xp), rules):  # unlocked before this catch, not by it
+        if community_open:
+            counts_for_community.append(True)
+        if not quests_open:
             return
-        counts_for_community.append(True)
         for kind in ("daily", "weekly"):
             saved = getattr(skill, kind)
             current = _quests_of(kind, user.id, saved, now, reg)
@@ -963,10 +962,6 @@ def book_need(level: int, rarity: int, rules: FishingRules) -> int:
     return rules.book.need_base + int((level - 1) * step)
 
 
-def book_unlocked(level: int, rules: FishingRules) -> bool:
-    return level >= rules.book.min_level
-
-
 async def book(user: User, registry: Registry | None = None) -> BookView:
     reg = registry or get_registry()
     saved = (await user.skill("fishing")).book
@@ -983,9 +978,7 @@ class TurnedIn:
 
 
 async def _require_book(user: User, reg: Registry) -> None:
-    level = User.xp_to_level((await user.skill("fishing")).xp)
-    if not book_unlocked(level, reg.fishing):
-        raise FishingError(f"The collection book opens at fishing level {reg.fishing.book.min_level}.")
+    await areas.require(user, "fishing_book", reg, FishingError)
 
 
 async def turn_in(user: User, fish_id: str, registry: Registry | None = None) -> TurnedIn:

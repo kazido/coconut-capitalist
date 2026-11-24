@@ -48,8 +48,7 @@ field_seeds = [
 [starter_seeds]                   # a free gift, once, the first time you open your farm, so you can plant straight away
 seed_apple = 3
 
-[market]                          # the Farmer's Market
-min_level = 5
+[market]                          # the Farmer's Market (opens in Cadrega City)
 opens = [1, 13]                   # opens every day at each of these UTC hours: 20:00 and 08:00 EST, 02:00/14:00 CET, 10:00/22:00 JST (TODO(balance))
 open_hours = 2                    # and each time stays open this many hours (TODO(balance))
 price_bonus = 0.5                 # crops sell for +50% while it is open

@@ -173,13 +173,12 @@ expired_factor = 0.25
 refresh_seconds = 5
 
 [releaf]                          # the Releaf Foundation: the whole server gives rare drops to ONE shared meter; a full meter starts a temporary server-wide Bloom
-min_level = 10                    # foraging level to give
 min_rarity = 1                    # every foraging drop can be given (low tiers are worth little), so a small server can always help
 points = { 1 = 1, 2 = 2, 3 = 3, 4 = 5, 5 = 15, 6 = 40, 7 = 100 }   # meter points one item is worth, by rarity: rises faster than the sell value, so a rare feather is better sold, cheap drops are the efficient gift  TODO(balance)
 share_points = 200                # one forager's share of the goal: about 30 active minutes of mid-game foraging if they give everything  TODO(balance)
 share_cap = 1.5                   # one player can give at most this many shares per cycle, so with 3 foragers two can still fill the meter (one alone cannot)
 min_foragers = 2                  # the goal never counts fewer foragers than this (a one-player server still needs 2 shares)
-active_days = 7                   # a forager counts toward the goal if they pressed anything in this many days and have foraging level >= min_level
+active_days = 7                   # a forager counts toward the goal if they pressed anything in this many days and are a forager
 # The goal of a cycle = share_points x active foragers (at least min_foragers), worked out when the cycle starts and fixed until its Bloom ends,
 # so the target never moves while people are giving. A small or quiet server gets a small goal; a busy one a bigger goal.
 bloom_hours = 3                   # a Bloom lasts this long, then the meter is empty and giving reopens

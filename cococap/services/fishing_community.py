@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from cococap.registry import Item, Registry, get_registry
 from cococap.registry.models import FishingRules, MonthlySlot
-from cococap.services import community
+from cococap.services import areas, community
 from cococap.services.fishing import FishingError, quest_pool
 from cococap.services.party import xp_multiplier
 from cococap.user import User
@@ -83,8 +83,7 @@ async def donate(user: User, fish_id: str, registry: Registry | None = None) -> 
     """Give the book as many of this fish as it still needs (and you have). The donor is paid straight away."""
     reg = registry or get_registry()
     rules = reg.fishing
-    if await _fishing_level(user) < rules.book.min_level:
-        raise CommunityError(f"The community book opens to anglers of fishing level {rules.book.min_level}.")
+    await areas.require(user, "fishing_community", reg, CommunityError)
     fish = next((i for i in book_fish(reg) if i.id == fish_id), None)
     if fish is None:
         raise CommunityError("The community book has no page for that.")
@@ -143,7 +142,7 @@ async def claim_book_rewards(user: User, registry: Registry | None = None) -> Bo
     """Collect your share of every time the server finished the book since you last looked (once each)."""
     reg = registry or get_registry()
     rules = reg.fishing
-    if await _fishing_level(user) < rules.book.min_level:
+    if not await areas.is_open(user, "fishing_community", reg):
         return None
     done = (await community.read(BOOK_KEY, BOOK_DEFAULT))["level"] - 1
     paid: dict = {}
@@ -275,7 +274,7 @@ async def claim_monthly(user: User, now: float | None = None, registry: Registry
     reg = registry or get_registry()
     rules = reg.fishing
     now = time.time() if now is None else now
-    if await _fishing_level(user) < rules.quests.min_level:
+    if not await areas.is_open(user, "fishing_community", reg):
         return None
     this = month_of(now)
     won: list[Goal] = []

@@ -137,7 +137,7 @@ may keep `<a:name:id>` strings; the name wins over the id. Missing emojis fall b
 Wiki rules, built as written: up to 9 plots (plot 1 free, the rest cost a **land deed**); seeds take `cycles` rains to
 grow; each hour it rains and every growing plot grows with `grow_chance`; a rain in which anything grew has a 1/10
 chance of a **rain god's blessing**; each harvest has a 1/25 chance of an **agricultural anomaly** (work and daily
-cooldowns refresh); the **Farmer's Market** (farming level 5, open twice a day for a couple of hours, UTC (`opens`, `open_hours`)) pays +50% for crops and turns blessings into
+cooldowns refresh); the **Farmer's Market** (Cadrega City, open twice a day for a couple of hours, UTC (`opens`, `open_hours`)) pays +50% for crops and turns blessings into
 land deeds at 1/10 each.
 
 **Rain is computed, not scheduled.** A farm catches up on missed rains whenever it is looked at or changed, and each
@@ -191,6 +191,15 @@ fields). The ship travels between 7 **areas** (`configs/areas.toml`). **Map worl
   in its themed area (`rotating_location`).
 - **Ship**: every tier adds `ship.xp_per_tier` (+1%) xp to every skill (`ship_xp_bonus`, in `party.xp_multiplier`).
 Stars use the location number as progress (`services/stars.py`).
+
+### Skill mechanics open by area (docs/plans/area-mechanics.md)
+
+Special mechanics have a `[[gate]]` in `configs/areas.toml` (`MECHANICS` in `registry/models.py`) and open when you REACH the area, with no level: fishing quests
+(Slime Hill), pots and the collection book (Twilight Desert), radar and the fishing community (Cadrega City), the magnet (Rust Belt), the reactor (Cadrega City),
+the Farmer's Market (Cadrega City), the party tree and Releaf (Star Kingdom), the pet house (Twilight Desert), the Pet Dealer (Star Kingdom, `[pets.dealer]` in
+economy.toml, price x premium, a pet you own gains a star) and each skill's hard shipment (its second area). Services call `areas.require(user, feature, reg, Error)`;
+screens show `areas.gate_problem`. Skill level only scales what a mechanic does. Community features are one shared pool: the area decides who may join, goals scale with
+the active contributors (Releaf counts foragers who have ever foraged).
 
 ## Foraging
 
@@ -255,7 +264,7 @@ a thing you learn once and remember, not a pattern you re-read every spot.
 ### The Releaf Foundation (server-wide Bloom)
 
 Rebuilt from the old per-player Re-leaf (donate a tree's drops for a personal double tree, removed). `services/releaf.py`, `screens/releaf.py`, `[releaf]`
-in `configs/foraging.toml`. It is reached from a button on the Foraging page (from foraging level 10); the reward pages no longer offer donations.
+in `configs/foraging.toml`. It is reached from a button on the Foraging page (Star Kingdom); the reward pages no longer offer donations.
 
 - **One shared meter** for the whole server, kept as one JSON document in the existing `community_state` table (key `releaf`, `services/community.py`: a read-modify-write
   in one serialized transaction, so two givers at once cannot start two Blooms or overfill it; no new table, so no migration). It holds the meter, this round's and lifetime
@@ -438,7 +447,7 @@ chests. Soloist is unchanged. Chances are `TODO(balance)` in `configs/items.toml
 
 ## Crab pots
 
-An AFK corner of fishing (fishing level 6; 1 pot at 6, 2 at 12, 3 at 20). **Craft** a pot (25,000 bits, hardwood, plant fiber
+An AFK corner of fishing (opens in the Twilight Desert; 1 pot at once, 2 at fishing level 12, 3 at 20). **Craft** a pot (25,000 bits, hardwood, plant fiber
 and coral), put it in a water you have opened, and **load bait**: each catch uses one. While you are away it catches
 **rare fish and better only** (never the common ones), one per interval, until it is full or out of bait; you collect
 them later (and they are a way to get fish for the collection books). Nothing is scheduled: the number waiting comes
@@ -562,7 +571,7 @@ one. Only that exact fish counts. Finishing a quest pays at once: bits = the fis
 weekly), xp = rarity x count x 20, shown in the catch message. Progress is saved with the fishing skill and resets when
 the day or week changes. The catch that takes you to level 3 doesn't count toward quests.
 
-### The collection book (fishing level 5; the wiki says 10)
+### The collection book (opens in the Twilight Desert)
 
 A personal book with a page for every fish up to rarity 4 (common to super rare, 12 of them). **Turn in** a fish and it
 fills that page (the book only takes as many as it needs) and pays **+50% of the fish's value** and xp, so turning in
@@ -597,7 +606,7 @@ Catch messages name the fish's rarity.
 **Fishing -> Community** (level 3) has two shared things, kept as small JSON documents in `community_state` (one
 serialized transaction per change, like everything else):
 
-- **The community book** holds 5 rare fish (2 legendary, 2 premium, 1 mythical). Anyone of fishing level 5+ donates
+- **The community book** holds 5 rare fish (2 legendary, 2 premium, 1 mythical). Anyone who has reached Cadrega City donates
   from their bag with a menu; the donor is paid +100% of the fish's value and xp straight away. When the last page fills
   the book is finished *exactly once* (in the transaction that took the last fish), the server's level goes up and every
   player of level 5+ is owed `300,000 x level` bits and xp. Nobody has to be online: each player collects their share
@@ -900,7 +909,7 @@ so the choice is also a choice of what you go out and collect.
 
 ## Shipments by skill, and the Home layout
 
-- **Shipments**: every skill has a *basic* crate (unlocks at that skill's level 10) and a *hard* one (level 30, about 4x the value and a better rate), sized by that skill's level so a player at the unlock level can finish it. Crates are mostly the skill's own materials with a few from others, shipped for xp in the skills involved. Old three-crate saves are cleared and whatever was inside is handed back. **Community shipments are off** (`[community] enabled = false`); the rules and code stay.
+- **Shipments**: every skill has a *basic* crate (opens with the skill) and a *hard* one (at the skill's second area, `shipments_hard_<skill>` gates, about 4x the value and a better rate), sized by that skill's level so a player at the unlock level can finish it. Crates are mostly the skill's own materials with a few from others, shipped for xp in the skills involved. Old three-crate saves are cleared and whatever was inside is handed back. **Community shipments are off** (`[community] enabled = false`); the rules and code stay.
 - **Home** (map world): balance + check-in + party line, then sections Map, Shipments, Inventory, Pets, Check-in, and one row (Player, Ranks, Party, More). More holds News, Trade, Games, Bestiary, Wiki, Settings. There is no Shop or Skills row: both are reached from the Map (`screens/map.py`).
 
 ## Tool lines: three plain upgrades, then the split
@@ -920,7 +929,7 @@ Players who had taken an old level-50 node get those points back (unknown nodes 
 
 ## The fishing radar
 
-A gadget (an upgrade level on your fishing skill, like the mining reactor, not a rod) that opens at fishing level 25. On the Radar page you pick the fish to chase (slots grow with its level), switch it on, and every cast in a water where a target lives uses one **Radar Battery** (crafted at the Workbench from coral shards and plant fiber; it was 3,000 bits in the shop). Chased fish are 1.4x to 3.3x likelier (their own odds are divided by the factor). Five levels cost bits and fish from the deeper waters. Balance: at level 1-2 it barely pays for the batteries (it is for chasing a quest, book or community fish); at level 3+ chasing the expensive deep-sea fish adds about a quarter to two-thirds to a cast's worth.
+A gadget (an upgrade level on your fishing skill, like the mining reactor, not a rod) that opens in Cadrega City. On the Radar page you pick the fish to chase (slots grow with its level), switch it on, and every cast in a water where a target lives uses one **Radar Battery** (crafted at the Workbench from coral shards and plant fiber; it was 3,000 bits in the shop). Chased fish are 1.4x to 3.3x likelier (their own odds are divided by the factor). Five levels cost bits and fish from the deeper waters. Balance: at level 1-2 it barely pays for the batteries (it is for chasing a quest, book or community fish); at level 3+ chasing the expensive deep-sea fish adds about a quarter to two-thirds to a cast's worth.
 
 
 ## Wedges, the burger, rare-drop fanfare, emoji

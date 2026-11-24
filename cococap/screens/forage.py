@@ -259,10 +259,12 @@ class ForageScreen(Screen):
                                on_click=self._chop),
                         button("Grain notes", emoji=emojis.icon("book", "📖"), on_click=self._notes),
                         button("Mastery", emoji=emojis.icon("star", "🌟"), on_click=self._mastery),
-                        *([button("Releaf Foundation", emoji=emojis.icon("sprout", "🌱"), on_click=self._releaf)] if level >= rules.releaf.min_level else [])))
+                        *([button("Releaf Foundation", emoji=emojis.icon("sprout", "🌱"), on_click=self._releaf)] if await areas.is_open(self.user, "releaf", reg) else [])))
         return Page("Foraging", body, accent=0x4C8C4A)
 
     async def _party_section(self, stats) -> list:
+        if (problem := await areas.gate_problem(self.user, "party_tree", get_registry())) is not None:
+            return [text(f"-# {emojis.icon('lock', '🔒')} Party trees: {problem}")]
         party = await Party.for_user(self.user.id)
         self.watching_party = party is not None and party.member_count() >= 2
         if party is None or party.member_count() < 2:

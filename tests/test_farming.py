@@ -314,11 +314,18 @@ def test_the_market_opens_twice_a_day_without_overlapping():
     assert len(OPENS) == 2 and OPENS[1] - OPENS[0] >= OPEN_HOURS and 24 - OPENS[1] + OPENS[0] >= OPEN_HOURS
 
 
-async def test_the_market_needs_level_five_and_an_open_day(db):
+@pytest.mark.world
+async def test_the_market_needs_cadrega_city(db):
+    from tests.conftest import reach_area
+
     user = await farmer(crop_apple=10)
-    with pytest.raises(f.FarmingError, match="level 5"):
+    with pytest.raises(f.FarmingError, match="Cadrega City"):
         await f.sell_crops(user, MARKET_OPEN)
-    await user.add_xp("farming", User.level_to_xp(5) + 1)
+    await reach_area(user, "cadrega_city")
+
+
+async def test_the_market_needs_an_open_day(db):
+    user = await farmer(crop_apple=10)
     with pytest.raises(f.FarmingError, match="closed"):
         await f.sell_crops(user, CLOSED)
     assert await user.item_quantity("crop_apple") == 10  # nothing was taken
@@ -365,7 +372,7 @@ async def test_blessings_only_sometimes_become_deeds(db):
 
 
 def test_land_deeds_and_the_farming_rules_are_real_data():
-    assert REG.item("key_land_deed").category == "key_item" and RULES.market.min_level == 5
+    assert REG.item("key_land_deed").category == "key_item"
     assert RULES.free_plots >= 1 and RULES.anomaly_odds == 25 and RULES.blessing_chance == 0.1
 
 

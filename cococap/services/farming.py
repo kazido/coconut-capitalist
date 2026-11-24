@@ -603,9 +603,7 @@ async def harvest_all(
 
 # ---- the Farmer's Market -----------------------------------------------------------------------------
 async def _require_market(user: User, now: float, reg: Registry) -> None:
-    farming = await user.skill("farming")
-    if level_of(farming) < reg.farming.market.min_level:
-        raise FarmingError(f"The Farmer's Market opens to farmers of level {reg.farming.market.min_level}.")
+    await areas.require(user, "farmers_market", reg, FarmingError)
     if not market_window(now, reg)[0]:
         raise FarmingError("The Farmer's Market is closed. It opens twice a day for a couple of hours.")
 

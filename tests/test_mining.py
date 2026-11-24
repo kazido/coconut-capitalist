@@ -195,19 +195,9 @@ async def test_the_auto_miner_feeds_the_magnet_first_when_you_ask_it_to_and_neve
     await m.settle_run(user, run)
 
 
-async def test_magnet_requires_level(db):
-    user = await player(level=1, material_gold_ore=1)
-    with pytest.raises(m.MiningError, match="level 5"):
-        await m.deposit_ore(user, "material_gold_ore", 1)
-    assert await user.item_quantity("material_gold_ore") == 1  # nothing was taken
-
-
 async def test_gem_placement_rules_and_prestige(db):
     gems = RULES.reactor.core_gems
     user = await player(level=1, **{g: 1 for g in gems}, key_gemstone_implosion=2)
-    with pytest.raises(m.MiningError, match="level 10"):
-        await m.place_gem(user, gems[0])
-    await user.add_xp("mining", User.level_to_xp(10) + 1)
 
     assert await m.place_gem(user, gems[0]) == 1  # each gem goes to its own slot
     assert (await user.skill("mining")).reactor.core_1.gem_id == gems[0]

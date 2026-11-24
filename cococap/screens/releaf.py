@@ -1,7 +1,7 @@
 import discord
 
 from cococap.registry import get_registry
-from cococap.services import releaf
+from cococap.services import areas, releaf
 from cococap.ui import Page, Screen
 from cococap.ui.components import bar, button, row, select, sep, text
 from cococap import emojis
@@ -28,7 +28,7 @@ class ReleafScreen(Screen):
         found = s.foundation
         body = [*self.note_block()]
         if not s.unlocked:
-            body.append(text(f"The Foundation opens at foraging level **{rules.min_level}**."))
+            body.append(text(await areas.gate_problem(self.user, "releaf", reg)))
             return Page("Releaf Foundation", body, accent=GREEN)
 
         head = (f"The whole server fills one meter with **rare** foraging drops. When it is full, a **Bloom** starts for everyone: "

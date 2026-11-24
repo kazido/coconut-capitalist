@@ -1378,12 +1378,11 @@ def labels_count(nav, label):
     return [b.label for b in buttons(nav)].count(label)
 
 
-async def test_market_is_locked_until_level_five_then_follows_the_calendar(db, monkeypatch):
+async def test_market_follows_the_calendar(db, monkeypatch):
     nav, inter = await hub("farm")
     await click(nav, inter, "Market")
-    assert nav.screen.id == "market" and "level 5" in all_text(nav)
+    assert nav.screen.id == "market"
     user = await User.get(1)
-    await user.add_xp("farming", User.level_to_xp(5) + 1)
     await user.add_item("crop_apple", 10)
     clock = SimpleNamespace(time=lambda: MARKET_OPEN)
     monkeypatch.setattr("cococap.screens.market.time", clock)

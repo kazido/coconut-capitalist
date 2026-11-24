@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from cococap.errors import GameRuleError
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import ReleafRules
-from cococap.services import activity, community
+from cococap.services import activity, areas, community
 from cococap.user import User
 
 KEY = "releaf"
@@ -52,7 +52,7 @@ def _tick(data: dict, now: float, rules: ReleafRules, foragers: int) -> None:
 
 
 async def _foragers(rules: ReleafRules, now: float) -> int:
-    return await activity.active_in_skill("foraging", rules.min_level, rules.active_days, now)
+    return await activity.active_in_skill("foraging", 1, rules.active_days, now)
 
 
 async def _load(now: float, rules: ReleafRules) -> dict:
@@ -161,7 +161,7 @@ async def status(user: User, now: float | None = None, registry: Registry | None
     now = time.time() if now is None else now
     skill = await user.skill("foraging")
     data = await _load(now, rules)
-    return Status(User.xp_to_level(skill.xp) >= rules.min_level, await foundation(now, reg), data["given"].get(str(user.id), 0),
+    return Status(await areas.is_open(user, "releaf", reg), await foundation(now, reg), data["given"].get(str(user.id), 0),
                   data["lifetime"].get(str(user.id), 0), cap_points(rules), skill.stats.releaf_donations)
 
 
@@ -194,8 +194,7 @@ async def donate(user: User, item_id: str, quantity: int, now: float | None = No
         raise ReleafError("Pick how many to give.")
     if points <= 0:
         raise ReleafError(f"The Foundation only takes foraging items of rarity {rules.min_rarity} or more ({item.name} is not one).")
-    if User.xp_to_level((await user.skill("foraging")).xp) < rules.min_level:
-        raise ReleafError(f"The Releaf Foundation opens at foraging level {rules.min_level}.")
+    await areas.require(user, "releaf", reg, ReleafError)
     try:
         await user.remove_item(item_id, quantity)
     except ValueError:

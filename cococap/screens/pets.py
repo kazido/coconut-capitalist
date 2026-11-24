@@ -6,10 +6,10 @@ import discord
 from cococap import emojis
 from cococap.constants import Rarities
 from cococap.registry import get_registry
-from cococap.services import pet_score, pets, shop
+from cococap.services import areas, pet_score, pets, shop
 from cococap.ui import Page, PromptModal, Result, Screen
 from cococap.ui.tabs import TabsScreen
-from cococap.ui.components import button, row, select, sep, text, xp_bar
+from cococap.ui.components import bits, button, row, select, sep, text, xp_bar
 from cococap.user import User
 
 def stars_text(n: int) -> str:
@@ -48,6 +48,8 @@ class PetScreen(Screen):
     async def build(self) -> Page:
         reg = get_registry()
         rules = reg.economy.pets
+        if (problem := await areas.gate_problem(self.user, "pet_house", reg)) is not None:
+            return Page("Pets", [*self.note_block(), text(f"{emojis.icon('lock', '🔒')} {problem}")], accent=0x27AE60)
         house = self.user.pethouse
         owned_items = await self.user.items()
         if house.pets and (banked := await pets.bank_idle_haul(self.user)):  # the idle haul banks itself when the page opens
@@ -184,12 +186,39 @@ class PetScreen(Screen):
             description=self._food_note(reg.item(crop_id), reg.pets[pet_id], reg)))
 
 
+class PetDealerScreen(Screen):
+    """The Pet Dealer (Star Kingdom): pets for bits, at a premium."""
+
+    label = "Pet Dealer"
+    emoji = emojis.Lazy("ui_pets", "🐾")
+    description = "Buy the rarer pets for bits"
+
+    async def build(self) -> Page:
+        reg = get_registry()
+        if (problem := await areas.gate_problem(self.user, "pet_dealer", reg)) is not None:
+            return Page("Pet Dealer", [*self.note_block(), text(f"{emojis.icon('lock', '🔒')} {problem}")], accent=0x27AE60)
+        house = self.user.pethouse
+        offers = pets.dealer_offers(reg)
+        lines = []
+        for pet, price in offers:
+            mine = house.pets.get(pet.id)
+            lines.append(f"{pet.emoji} **{pet.name}**  ·  {skill_line(pet)}  ·  {bits(price)} bits" + (f"  ·  you have {stars_text(mine.stars)}" if mine else ""))
+        body = [*self.note_block(), text(f"### {self.emoji} Pet Dealer\nRare pets, at a premium. A pet you already own gains a star.\n" + "\n".join(lines)),
+                row(select("Buy a pet...", [discord.SelectOption(label=f"{p.name} ({bits(price)} bits)", value=p.id, emoji=p.emoji or None,
+                                                                  description=f"{p.skill.title()} · {pets.max_buffs(p)}"[:100]) for p, price in offers[:25]], self._buy))]
+        return Page("Pet Dealer", body, accent=0x27AE60)
+
+    async def _buy(self, interaction: discord.Interaction, values: list[str]) -> None:
+        found = await pets.buy_from_dealer(self.user, values[0])
+        pet = found.pet
+        await self.refresh(interaction, f"{pet.emoji} Bought **{pet.name}**: " + ("it joins your collection." if found.is_new else "now " + "⭐" * found.stars + "." if not found.maxed else "you had every star, so it became xp."))
+
+
 class PetsScreen(TabsScreen):
-    """Pets: looking after them. (New pets are found in the wild while you play a skill; there is one pane for now: the merchant will add another.)"""
+    """Pets: looking after them. (New pets are found in the wild while you play a skill, or bought from the dealer in Star Kingdom.)"""
 
     id = "pets"
     label = "Pets"
     emoji = emojis.Lazy("ui_pets", "🐾")
     description = "Your pets: look at them, feed them, pick who helps you"
-    panes = {"pets": PetScreen}
-    tab_menu = False  # one pane for now: no tab dropdown
+    panes = {"pets": PetScreen, "dealer": PetDealerScreen}

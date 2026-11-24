@@ -122,3 +122,12 @@ farming = 0.0125
 6 = 12
 7 = 13
 8 = 14
+
+# The Pet Dealer (Star Kingdom, `[[gate]] pet_dealer`): sells the rarer pets for bits at a premium, so a pet you cannot find yet is never out of reach.
+# A pet is sold if its rarity is in `price`; its cost is price x premium. A pet you already own gains a star, like a wild find. TODO(balance): all of it.
+[pets.dealer]
+premium = 2.0
+[pets.dealer.price]
+4 = 300000
+5 = 1200000
+6 = 5000000

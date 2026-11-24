@@ -9,7 +9,7 @@ from cococap.registry import get_registry
 from cococap.services import fishing as f
 from cococap.services import areas, pets, pots
 from cococap.user import User
-from tests.conftest import set_columns
+from tests.conftest import reach_area, set_columns
 from tests.test_hub import all_text, choose, click, find_button, hub, select_named
 
 REG = get_registry()
@@ -21,7 +21,7 @@ BEST_PET = {"pot_speed": 0.25, "pot_luck": 0.5}
 
 async def angler(user_id=1, level=None, bits=10**9, materials=None):
     user = await User.get(user_id)
-    await user.add_xp("fishing", User.level_to_xp(level or P.min_level) + 1)
+    await user.add_xp("fishing", User.level_to_xp(level or P.slot_levels[0]) + 1)
     await set_columns(user, purse=bits)
     for item_id, quantity in (materials or {}).items():
         await user.add_item(item_id, quantity)
@@ -44,7 +44,7 @@ def test_better_pots_catch_faster_and_hold_more_and_cost_more_to_reach():
 
 
 def test_you_may_own_more_pots_as_you_level():
-    assert [pots.slots_for(lvl, RULES) for lvl in (1, P.min_level - 1, P.min_level, P.slot_levels[1], P.slot_levels[2], 99)] == [0, 0, 1, 2, 3, 3]
+    assert [pots.slots_for(lvl, RULES) for lvl in (1, P.slot_levels[1] - 1, P.slot_levels[1], P.slot_levels[2], 99)] == [1, 1, 2, 3, 3]
 
 
 def test_there_is_bait_for_sale_and_bait_that_is_only_found():
@@ -89,10 +89,16 @@ def test_optimising_really_does_pay_more(water):
 
 
 # ---- making a pot ------------------------------------------------------------------------------------------------------------------
-async def test_pots_open_at_the_level_and_cost_bits_and_materials(db):
-    newbie = await angler(1, level=P.min_level - 1, materials=P.craft_items)
-    with pytest.raises(pots.PotError, match=f"level {P.min_level}"):
+@pytest.mark.world
+async def test_pots_open_in_the_twilight_desert(db):
+    newbie = await angler(1, materials=P.craft_items)
+    with pytest.raises(pots.PotError, match="Twilight Desert"):
         await pots.craft(newbie, T0, REG)
+    await reach_area(newbie, "twilight_desert")
+    assert await areas.gate_problem(newbie, "fishing_pots", REG) is None
+
+
+async def test_pots_cost_bits_and_materials(db):
     user = await angler(2, materials={k: v - 1 for k, v in P.craft_items.items()})
     with pytest.raises(pots.PotError, match=r"\d+/\d+"):
         await pots.craft(user, T0, REG)
@@ -301,12 +307,13 @@ def clock(monkeypatch):
     return now
 
 
-async def test_the_pots_page_is_locked_until_the_level_and_linked_from_fishing(db):
+@pytest.mark.world
+async def test_the_pots_page_is_locked_until_the_area_and_linked_from_fishing(db):
     nav, _ = await hub("fish")
     assert find_button(nav, "Crab pots").disabled
     nav, _ = await hub("fishpots")
-    assert "open at fishing level" in all_text(nav)
-    await angler(2)
+    assert "Twilight Desert" in all_text(nav)
+    await reach_area(await angler(2), "twilight_desert")
     nav, inter = await hub("fish", user_id=2)
     await click(nav, inter, "Crab pots")
     assert nav.screen.id == "fishpots" and "no pots yet" in all_text(nav)

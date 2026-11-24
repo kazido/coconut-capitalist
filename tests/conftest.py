@@ -27,6 +27,16 @@ async def db(tmp_path):
     await close_database()
 
 
+async def reach_area(user, area_id: str, go: bool = False) -> None:
+    """Test helper for ``@pytest.mark.world`` tests: the player's ship has reached this area, so its gates open. The ship stays where it is
+    (the starting area) unless ``go``, so the skill pages keep working at level 1."""
+    from cococap.services import community
+
+    reg = get_registry()
+    index = next(i for i, a in enumerate(reg.areas.areas) if a.id == area_id)
+    await community.update(f"ship:{user.id}", {"tier": 0, "current": 0, "highest": 0}, lambda d: d.update(highest=max(d.get("highest", 0), index), **({"current": index} if go else {})))
+
+
 async def set_columns(user, **columns):
     """Test helper: write columns straight into a user's row and refresh the handle."""
     async with get_database().session() as session:

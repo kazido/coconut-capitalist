@@ -394,8 +394,8 @@ class Registry:
             pots = self.fishing.pots
             problems += [f"fishing.toml pots: unknown item '{i}'" for i in (*pots.craft_items, *(m for lv in pots.levels for m in lv.upgrade_items))
                          if i not in self.items]
-            if pots.slot_levels != sorted(pots.slot_levels) or pots.slot_levels[0] < pots.min_level:
-                problems.append("fishing.toml pots: slot_levels must be ascending and start at min_level")
+            if pots.slot_levels != sorted(pots.slot_levels) or pots.slot_levels[0] < 1:
+                problems.append("fishing.toml pots: slot_levels must be ascending and start at 1 or more")
             intervals = [lv.interval_minutes for lv in pots.levels]
             capacities = [lv.capacity for lv in pots.levels]
             if intervals != sorted(intervals, reverse=True) or capacities != sorted(capacities):

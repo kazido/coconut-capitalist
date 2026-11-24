@@ -780,7 +780,7 @@ async def start_run(user: User, rng: random.Random, registry: Registry | None = 
         raise MiningError("You need a pickaxe. Buy a Rookie Pickaxe in the shop (it's equipped for you).")
     mining, level = await _mining_state(user)
     drain = rules.magnet.drain_per_row * (1 - min(0.9, tool.stats.get("magnet_save", 0.0)))
-    magnet = mining.magnet_on and level >= rules.magnet.level and mining.magnet_meter >= max(1.0, drain)  # (the magnet is a fuel meter: it keeps what it did not use)
+    magnet = mining.magnet_on and await areas.is_open(user, "magnet", reg) and mining.magnet_meter >= max(1.0, drain)  # (the magnet is a fuel meter: it keeps what it did not use)
     pet = await pets.bonuses(user, reg)
     power = tool.power
     reduction = (d.reactor_reduction + tool.stats.get("reactor_cool", 0.0)) * (mining.reactor.level - 1) + tool.stats.get("danger_reduction", 0) + pet.get("danger_reduction", 0)
@@ -999,7 +999,8 @@ async def reactor_status(user: User, now: float | None = None, registry: Registr
         "pending_lodes": pending_lodes(mining, rules, now or time.time(), *await _auto_bonus(user, registry)),
         "prestige_unlocked": prestige_unlocked(mining, rules),
         "columns_dug": columns_dug(mining.reactor.level, rules),
-        "gem_slots_open": level >= rules.reactor.gem_slot_level,
+        "gem_slots_open": await areas.is_open(user, "reactor", registry),
+        "magnet_open": await areas.is_open(user, "magnet", registry),
     }
 
 
@@ -1010,8 +1011,7 @@ async def place_gem(user: User, gem_id: str, registry: Registry | None = None) -
         raise MiningError("That isn't a reactor gem.")
     slot = rules.reactor.core_gems.index(gem_id) + 1  # each gem has its own slot
     mining, level = await _mining_state(user)
-    if level < rules.reactor.gem_slot_level:
-        raise MiningError(f"Gem slots unlock at mining level {rules.reactor.gem_slot_level}.")
+    await areas.require(user, "reactor", registry, MiningError)
     if getattr(mining.reactor, f"core_{slot}").gem_id:
         raise MiningError("That gem is already in the reactor.")
 
@@ -1035,6 +1035,7 @@ async def prestige(user: User, registry: Registry | None = None) -> int:
     """Spend an implosion gem to raise the reactor one level. Returns the new level."""
     rules = (registry or get_registry()).mining
     mining, _ = await _mining_state(user)
+    await areas.require(user, "reactor", registry, MiningError)
     if not prestige_unlocked(mining, rules):
         raise MiningError("Fill all four slots with their gems first.")
     if mining.reactor.level >= rules.reactor.max_prestige:
@@ -1101,7 +1102,7 @@ async def _feed_from_loot(user: User, loot: Counter[str], reg: Registry) -> Coun
     so common ore goes in before gems and the meter fills with the most material. Returns the material used."""
     magnet = reg.mining.magnet
     mining, level = await _mining_state(user)
-    if not mining.magnet_auto_feed or level < magnet.level or in_a_mine(user.id):
+    if not mining.magnet_auto_feed or not await areas.is_open(user, "magnet", reg) or in_a_mine(user.id):
         return Counter()
     fed: Counter[str] = Counter()
     room = magnet.capacity - mining.magnet_meter
@@ -1136,8 +1137,7 @@ async def deposit_ore(
     if quantity < 1:
         raise MiningError("Deposit at least one.")
     mining, level = await _mining_state(user)
-    if level < rules.magnet.level:
-        raise MiningError(f"The magnet unlocks at mining level {rules.magnet.level}.")
+    await areas.require(user, "magnet", registry, MiningError)
     if in_a_mine(user.id):
         raise MiningError("You can't feed the magnet while you are in a mine.")
     remaining = rules.magnet.capacity - mining.magnet_meter

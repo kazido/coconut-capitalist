@@ -5,7 +5,7 @@ import discord
 
 from cococap import emojis
 from cococap.registry import get_registry
-from cococap.services import farming
+from cococap.services import areas, farming
 from cococap.ui import Page, Screen
 from cococap.ui.components import bits, button, row, sep, text
 
@@ -23,11 +23,8 @@ class MarketScreen(Screen):
         skill = await self.user.skill("farming")
         level, now = farming.level_of(skill), time.time()
         is_open, changes = farming.market_window(now, reg)
-        if level < rules.market.min_level:
-            return Page("Farmer's Market", [
-                *self.note_block(),
-                text(f"{emojis.icon('lock', '🔒')} The market opens to farmers of **level {rules.market.min_level}** (you are level {level})."),
-            ], accent=0xE6B34A)
+        if (problem := await areas.gate_problem(self.user, "farmers_market", reg)) is not None:
+            return Page("Farmer's Market", [*self.note_block(), text(f"{emojis.icon('lock', '🔒')} {problem}")], accent=0xE6B34A)
 
         crops = {i: q for i, q in (await self.user.items()).items() if (it := reg.find_item(i)) and it.category == "crop" and it.sellable}
         total = sum(farming.market_price(i, q, reg) for i, q in crops.items())

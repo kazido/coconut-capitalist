@@ -48,15 +48,10 @@ def level_bits(level: int, area_index: int, registry: Registry | None = None) ->
 
 def feature_levels(skill: str, registry: Registry | None = None) -> list[tuple[int, str, str | None]]:
     """(level, what opens, the gate's area or None) for the features of a skill that open at a skill level: gates that wait on this
-    skill (they also need their area), mastery's first point, shipments, and fishing's quests, collection book, crab pots and radar."""
+    skill (they also need their area), mastery's first point (the skill mechanics and shipments open by area now, not level)."""
     reg = registry or get_registry()
     out = [(g.level, f"**{g.feature.replace('_', ' ').title()}** (on the Map)", g.area) for g in reg.areas.gates if g.skill == skill]
     out.append((reg.mastery.points_every_levels, "**Mastery** (spend points on the skill's tree)", None))
-    out += [(t.unlock_level, f"**{name.title()} shipments**", None) for name, t in reg.shipments.personal.tiers.items()]
-    if skill == "fishing":
-        f = reg.fishing
-        out += [(f.quests.min_level, "**Fishing quests**", None), (f.book.min_level, "**The collection book**", None),
-                (f.pots.min_level, "**Crab pots**", None), (f.radar.unlock_level, "**The fish radar**", None)]
     return out
 
 

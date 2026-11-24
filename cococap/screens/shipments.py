@@ -31,8 +31,7 @@ class ShipmentsScreen(Screen):
         crates = await shipments.mine(self.user, reg)
         locked = await shipments.locked(self.user, reg)
         if not crates and not community_on:
-            first = min(shipments.unlock_level(t, reg) for _, t in shipments.slot_ids(reg))
-            body.append(text(f"### {emojis.icon('crate', '📦')} Shipments\nEach skill unlocks its first shipment at level **{first}**. Keep gathering!"))
+            body.append(text(f"### {emojis.icon('crate', '📦')} Shipments\nEach skill's first shipment opens with the skill, and the harder ones when you travel on. Keep exploring!"))
             return Page("Shipments", body, accent=0xB8860B)
         view = await shipments.community_now(self.user) if community_on else None
         names = {c.id: (self._name(c), emojis.skill(c.theme, emojis.icon('crate', '📦'))) for c in crates}
@@ -68,8 +67,7 @@ class ShipmentsScreen(Screen):
                              + f"\n-# Sized for **{view.players}** active player(s): **{emojis.bits(view.value)}**' worth in all. You have given **{emojis.bits(view.yours)}**' worth. Finishing pays everyone who gave at least {c.min_share:.0%} {c.bits_factor:.1f}x what they gave, and {c.xp:,} xp."))
             body.append(row(button("Give what it needs", emoji=emojis.icon('gift', '🎁'), style=discord.ButtonStyle.primary, disabled=view.done, on_click=self._donate)))
         if locked:
-            soonest = sorted(locked, key=lambda e: e[2])[:3]
-            body.append(text("-# Locked: " + ", ".join(f"{s.title()} {t} (level {n})" for s, t, n in soonest) + (" …" if len(locked) > 3 else "")))
+            body.append(text("-# Locked: " + ", ".join(f"{s.title()} {t}" for s, t, _ in locked[:3]) + (" …" if len(locked) > 3 else "")))
         return Page("Shipments", body, accent=0xB8860B)
 
     @staticmethod

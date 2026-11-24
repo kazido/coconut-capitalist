@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from cococap.errors import GameRuleError
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import ForagingRules
-from cococap.services import community, foraging, releaf
+from cococap.services import areas, community, foraging, releaf
 from cococap.services.party import Party, xp_multiplier
 from cococap.user import User
 
@@ -134,6 +134,7 @@ async def start(user: User, zone: int, now: float | None = None, registry: Regis
     reg = registry or get_registry()
     rules = reg.foraging
     now = time.time() if now is None else now
+    await areas.require(user, "party_tree", reg, PartyTreeError)
     party = await _party_of(user)
     await foraging.axe_stats(user, reg)  # (you need an axe to start a tree)
     best = await unlocked_zone(party, reg)

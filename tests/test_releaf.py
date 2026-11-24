@@ -14,6 +14,7 @@ from cococap.services import foraging as f
 from cococap.services import party_tree, releaf
 from cococap.services.party import xp_multiplier
 from cococap.user import User
+from tests.conftest import reach_area
 from tests.test_hub import all_text, buttons, choose, click, find_button, freeze_time, hub, select_named, with_axe
 
 REG = get_registry()
@@ -28,7 +29,7 @@ MID_POINTS = releaf.points_of(MID, REG)
 
 async def forager(user_id=1, level=None, items=None):
     user = await User.get(user_id)
-    await user.add_xp("foraging", User.level_to_xp(level or R.min_level) + 1)
+    await user.add_xp("foraging", User.level_to_xp(level or 1) + 1)
     for item_id, quantity in (items or {}).items():
         await user.add_item(item_id, quantity)
     return user
@@ -90,13 +91,12 @@ async def test_a_tiny_server_still_needs_the_minimum_foragers(db):
     assert found.foragers == 1 and found.goal == R.share_points * R.min_foragers
 
 
-async def test_inactive_and_low_level_players_do_not_count(db):
+async def test_inactive_players_and_non_foragers_do_not_count(db):
     now = time.time()
     for uid in range(1, R.min_foragers + 2):
         await forager(uid)
     await forager(50)
     await set_active(50, now - (R.active_days + 1) * 86400)  # not active
-    await forager(51, level=R.min_level - 1)  # too low
     await (await User.get(52)).add_xp("mining", 10_000)  # never foraged
     found = await releaf.foundation(now)
     assert found.foragers == R.min_foragers + 1 and found.goal == R.share_points * (R.min_foragers + 1)
@@ -146,11 +146,15 @@ async def test_giving_takes_the_item_for_good_and_fills_the_shared_meter(db):
     assert (await user.skill("foraging")).stats.releaf_donations == 1
 
 
-async def test_you_need_the_level_and_the_items(db):
-    low = await forager(level=R.min_level - 5, items={RARE: 1})
-    with pytest.raises(releaf.ReleafError, match=f"level {R.min_level}"):
+@pytest.mark.world
+async def test_you_need_the_area(db):
+    low = await forager(items={RARE: 1})
+    with pytest.raises(releaf.ReleafError, match="Star Kingdom"):
         await releaf.donate(low, RARE, 1)
     assert await low.item_quantity(RARE) == 1
+
+
+async def test_you_need_the_items(db):
     user = await forager(2)
     with pytest.raises(releaf.ReleafError, match="don't have"):
         await releaf.donate(user, RARE, 1)
@@ -320,12 +324,15 @@ async def test_a_bloom_boosts_drops_on_private_community_and_party_trees(db):
 
 
 # ---- screens ---------------------------------------------------------------------------------------------------------------------
-async def test_the_releaf_screen_is_reachable_from_foraging_from_the_minimum_level(db, monkeypatch):
+@pytest.mark.world
+async def test_the_releaf_screen_is_reachable_from_foraging_in_its_area(db, monkeypatch):
     freeze_time(monkeypatch)
     await with_axe(1)
     low, _ = await hub("forage")
     assert not [b for b in buttons(low) if b.label == "Releaf Foundation"]
     user = await forager(2)
+    await reach_area(user, "star_kingdom")
+    await reach_area(user, "aerial_glades", go=True)  # (stand where foraging opens)
     inst = await user.give_instance("tool_axe_starter")
     from cococap.services.equipment import equip
 

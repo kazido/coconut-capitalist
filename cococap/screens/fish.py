@@ -187,16 +187,17 @@ class FishScreen(Screen):
                 body.append(text(f"{emojis.icon('quest', '📜')} Quests: **{sum(q.done for q in daily)}/{len(daily)}** daily  ·  "
                                  f"**{sum(q.done for q in quests if q.kind == 'weekly')}/1** weekly"))
             else:
-                body.append(text(f"-# {emojis.icon('quest', '📜')} Quests unlock at fishing level {reg.fishing.quests.min_level}."))
+                body.append(text(f"-# {emojis.icon('quest', '📜')} {await areas.gate_problem(self.user, 'fishing_quests', reg) or 'No quests right now.'}"))
+            quests_open, book_open = await areas.is_open(self.user, "fishing_quests", reg), await areas.is_open(self.user, "fishing_book", reg)
             body.append(text(f"{emojis.icon('basket', '🧺')} **{haul.count:,}** fish  ·  worth **{emojis.bits(haul.worth)}**" if haul.count else f"{emojis.icon('haul', '🧺')} No fish yet."))
             body.append(row(
                 button("Cast", emoji=emojis.icon("cast", "🎣"), style=discord.ButtonStyle.primary, disabled=stats is None, on_click=self._cast),
-                button("Collection", emoji=emojis.icon('book', '📖'), disabled=not (fishing.quests_unlocked(level, reg.fishing) or fishing.book_unlocked(level, reg.fishing)),
+                button("Collection", emoji=emojis.icon('book', '📖'), disabled=not (quests_open or book_open),
                        on_click=self._collection),
             ))
-            body.append(row(button("Crab pots", emoji=emojis.icon("crab", "🦀"), disabled=level < reg.fishing.pots.min_level, on_click=self._pots),
+            body.append(row(button("Crab pots", emoji=emojis.icon("crab", "🦀"), disabled=not await areas.is_open(self.user, "fishing_pots", reg), on_click=self._pots),
                             button("Mastery", emoji=emojis.icon("star", "🌟"), on_click=self._mastery)))
-            body.append(row(button("Radar", emoji=emojis.icon('radar', '📡'), disabled=level < reg.fishing.radar.unlock_level, on_click=self._radar)))
+            body.append(row(button("Radar", emoji=emojis.icon('radar', '📡'), disabled=not await areas.is_open(self.user, "fishing_radar", reg), on_click=self._radar)))
             if stats is not None and stats.stats.get("net_cast", 0.0) > 0:  # the Net Cast enchant shows its button
                 left = await fishing.net_ready_in(self.user)
                 label = "Net" if left <= 0 else f"Net ready in {math.ceil(left / 60)}m"
@@ -521,8 +522,7 @@ class FishScreen(Screen):
 
     async def _collection(self, interaction: discord.Interaction) -> None:
         # open on Quests when they are unlocked, else on the Book (the dropdown switches tabs either way)
-        level = User.xp_to_level((await self.user.skill("fishing")).xp)
-        tab = "quests" if fishing.quests_unlocked(level, get_registry().fishing) else "book"
+        tab = "quests" if await areas.is_open(self.user, "fishing_quests") else "book"
         await self.go(interaction, "fishlog", tab=tab)
 
     async def _pots(self, interaction: discord.Interaction) -> None:
@@ -578,9 +578,8 @@ class FishBookScreen(Screen):
     async def build(self) -> Page:
         reg = get_registry()
         rules = reg.fishing.book
-        level = User.xp_to_level((await self.user.skill("fishing")).xp)
-        if not fishing.book_unlocked(level, reg.fishing):
-            return Page("Collection Book", [*self.note_block(), text(f"The book opens at fishing level {rules.min_level}.")], accent=ACCENT)
+        if (problem := await areas.gate_problem(self.user, "fishing_book", reg)) is not None:
+            return Page("Collection Book", [*self.note_block(), text(problem)], accent=ACCENT)
         view = await fishing.book(self.user)
         owned = await self.user.items()
         lines = []
@@ -635,10 +634,8 @@ class FishCommunityScreen(Screen):
     async def build(self) -> Page:
         reg = get_registry()
         rules = reg.fishing
-        level = User.xp_to_level((await self.user.skill("fishing")).xp)
-        if not fishing.quests_unlocked(level, rules):
-            return Page("Fishing Community", [*self.note_block(), text(
-                f"The community opens at fishing level {rules.quests.min_level}.")], accent=ACCENT)
+        if (problem := await areas.gate_problem(self.user, "fishing_community", reg)) is not None:
+            return Page("Fishing Community", [*self.note_block(), text(problem)], accent=ACCENT)
 
         # whatever you are owed from finished goals and finished books is paid when you look
         notes = []
@@ -661,9 +658,7 @@ class FishCommunityScreen(Screen):
                          + f"\n-# You have donated **{view.donated_by_you}** this level. Finishing it pays everyone "
                            f"{emojis.bits(rules.community.book.completion_bits * view.level)}."))
         wanted = [p for p in view.pages if not p.done and owned.get(p.fish.id)]
-        if not fishing.book_unlocked(level, rules):
-            body.append(text(f"-# Donating opens at fishing level {rules.book.min_level}."))
-        elif wanted:
+        if wanted:
             body.append(row(select("Donate a fish...", [
                 discord.SelectOption(label=p.fish.name, value=p.fish.id, emoji=p.fish.emoji or None,
                                      description=f"You have {owned[p.fish.id]:,}, the book needs {p.need - p.given:,} more")
@@ -807,8 +802,8 @@ class FishPotsScreen(Screen):
         rules = reg.fishing
         skill = await self.user.skill("fishing")
         level = User.xp_to_level(skill.xp)
-        if level < rules.pots.min_level:
-            return Page("Crab Pots", [*self.note_block(), text(f"Crab pots open at fishing level {rules.pots.min_level}.")], accent=0xD35400)
+        if (problem := await areas.gate_problem(self.user, "fishing_pots", reg)) is not None:
+            return Page("Crab Pots", [*self.note_block(), text(problem)], accent=0xD35400)
         pet = await pets.bonuses(self.user)
         slots, here = pots.slots_for(level, rules), now()
         self.index = min(self.index, max(0, len(skill.pots) - 1))

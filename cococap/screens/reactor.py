@@ -5,7 +5,7 @@ import discord
 
 from cococap import emojis
 from cococap.registry import get_registry
-from cococap.services import mining
+from cococap.services import areas, mining
 from cococap.ui import Page, Screen
 from cococap.services.equipment import equipped_stats
 from cococap.ui.components import bar, button, duration, row, select, sep, text
@@ -31,12 +31,15 @@ class ReactorScreen(Screen):
         self._owned = await self.user.items()
         skill, level = status["mining"], status["level"]
         reactor = skill.reactor
+        if not status["gem_slots_open"]:  # the reactor is built in Cadrega City; the magnet (Rust Belt) may already be open
+            body = [*self.note_block(), text(f"### {emojis.icon('reactor', '⚙️')} Reactor\n{emojis.icon('lock', '🔒')} {await areas.gate_problem(self.user, 'reactor', reg)}")]
+            if status["magnet_open"]:
+                body += [sep(), *self._magnet_parts(reg, skill, await equipped_stats(self.user, "mining"))]
+            return Page("Reactor", body, accent=0x4FC3F7)
         cores = (reactor.core_1, reactor.core_2, reactor.core_3, reactor.core_4)
 
         # The four gem slots on one line: the gem's emoji, or an empty square.
         slots = " ".join((reg.item(core.gem_id).emoji or "💎") if core.gem_id else emojis.icon("square", "⬜") for core in cores)
-        if not status["gem_slots_open"]:
-            slots += f"\n-# Gem slots unlock at mining level {rules.reactor.gem_slot_level}."
         # What reactor levels unlock: every one reached (ticked), then the next two ahead, so the list stays short.
         unlocks = [(lvl, what) for lvl in range(2, rules.reactor.max_prestige + 1) if (what := mining.reactor_unlocks(lvl, rules))]
         done = [u for u in unlocks if u[0] <= reactor.level]
@@ -73,7 +76,7 @@ class ReactorScreen(Screen):
         if tool and tool.stats.get("lifeline"):
             wait = skill.lifeline_wait
             body.append(text(f"{emojis.icon('lifeline', '🛟')} **Lifeline**: " + ("ready" if wait <= 0 else f"recharging, **{wait}** more mine(s)")))
-        if level >= rules.magnet.level:
+        if status["magnet_open"]:
             body += [sep(), *self._magnet_parts(reg, skill, tool)]
         return Page("Reactor", body, accent=0x4FC3F7)
 

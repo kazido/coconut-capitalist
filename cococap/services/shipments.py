@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 
 from cococap.errors import GameRuleError
 from cococap.registry import Item, Registry, get_registry
-from cococap.services import activity, community, pets
+from cococap.services import activity, areas, community, pets
 from cococap.services.party import xp_multiplier
 from cococap.user import User
 
@@ -69,8 +69,9 @@ def slot_ids(registry: Registry) -> list[tuple[str, str]]:
     return [(skill, tier) for skill in SKILLS for tier in registry.shipments.personal.tiers]
 
 
-def unlock_level(tier: str, registry: Registry) -> int:
-    return registry.shipments.personal.tiers[tier].unlock_level
+def gate_feature(skill: str, tier: str) -> str:
+    """The `[[gate]]` that opens one crate: the skill's own gate for the first tier, `shipments_hard_<skill>` for the harder one."""
+    return skill if tier == "basic" else f"shipments_{tier}_{skill}"
 
 
 def make_shipment(rng: random.Random, theme: str, levels: dict[str, int], registry: Registry | None = None, tier: str = "basic") -> Shipment:
@@ -94,6 +95,8 @@ def make_shipment(rng: random.Random, theme: str, levels: dict[str, int], regist
             options = [i for i in pool(skill, level, reg, round(per_kind * 3)) if i.id not in need]
         if not options:
             options = [i for i in pool(skill, 100, reg, round(per_kind * 3)) if i.id not in need]
+        if not options:  # (a brand-new player in the skill's area: take the cheapest things there are, in small amounts)
+            options = sorted((i for i in pool(skill, 100, reg, 10**9) if i.id not in need), key=lambda i: i.sell_price)[:3]
         item = rng.choice(options)
         need[item.id] = min(most, max(1, round(per_kind / item.sell_price)))  # (a cap, so even the cheapest fallback is never a pile)
 
@@ -134,11 +137,11 @@ def _new_slot(data: dict, user_id: int, skill: str, tier: str, levels: dict[str,
     return {"id": ship.id, "theme": skill, "tier": tier, "need": ship.need, "have": {}}
 
 
-def _fill_slots(data: dict, user_id: int, levels: dict[str, int], reg: Registry) -> None:
-    """Make a crate for every (skill, tier) the player has reached the level for and has none of yet."""
+def _fill_slots(data: dict, user_id: int, levels: dict[str, int], reg: Registry, shut: set[tuple[str, str]]) -> None:
+    """Make a crate for every (skill, tier) that is open to the player (`shut` = the ones still locked) and has none of yet."""
     have = {s["id"] for s in data["slots"]}
     for skill, tier in slot_ids(reg):
-        if f"{skill}:{tier}" not in have and levels[skill] >= unlock_level(tier, reg):
+        if f"{skill}:{tier}" not in have and (skill, tier) not in shut:
             data["slots"].append(_new_slot(data, user_id, skill, tier, levels, reg))
 
 
@@ -169,23 +172,27 @@ async def _migrate(user: User) -> None:
 
 
 async def mine(user: User, registry: Registry | None = None) -> list[Shipment]:
-    """Your shipments: a basic and a harder one per skill, each once the skill is high enough (the first look makes them)."""
+    """Your shipments: a basic and a harder one per skill, each once its area is reached (the first look makes them)."""
     reg = registry or get_registry()
     await _migrate(user)
     levels = await _levels(user)
+    shut = {(s, t) for s, t, _ in await locked(user, reg)}
 
     def look(data: dict) -> list[Shipment]:
-        _fill_slots(data, user.id, levels, reg)
+        _fill_slots(data, user.id, levels, reg, shut)
         return _view(data, reg)
 
     return await community.update(_key(user.id), DEFAULT, look)
 
 
-async def locked(user: User, registry: Registry | None = None) -> list[tuple[str, str, int]]:
-    """(skill, tier, level needed) for the crates you have not unlocked yet."""
+async def locked(user: User, registry: Registry | None = None) -> list[tuple[str, str, str]]:
+    """(skill, tier, what to do first) for the crates you have not unlocked yet."""
     reg = registry or get_registry()
-    levels = await _levels(user)
-    return [(s, t, unlock_level(t, reg)) for s, t in slot_ids(reg) if levels[s] < unlock_level(t, reg)]
+    out = []
+    for skill, tier in slot_ids(reg):
+        if (problem := await areas.gate_problem(user, gate_feature(skill, tier), reg)) is not None:
+            out.append((skill, tier, problem))
+    return out
 
 
 async def fill(user: User, slot_id: str, registry: Registry | None = None) -> dict[str, int]:

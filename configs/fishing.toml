@@ -33,7 +33,7 @@ window = 5                       # you see the next five steps...
 fog_window = 2                   # ...or two, in a fog
 echo_window = 2                  # a second press of the arrow you JUST pressed (e.g. when the panel was slow to update) is ignored, not a slip
 
-# Quests (fishing level `min_level`). Each slot is one quest: "catch N of a fish of this rarity". Which fish, and how many
+# Quests (open at Slime Hill; `min_level` is the water level whose fish they may ask for). Each slot is one quest: "catch N of a fish of this rarity". Which fish, and how many
 # within the slot's range, is picked from the clock and the player, so everyone's list differs and nobody rolls
 # anything. Daily quests renew at UTC midnight, the weekly one on Mondays. Finishing a quest pays at once:
 # bits = the fish's sell price x N x the multiplier, xp = rarity x N x xp_per_rarity.
@@ -73,7 +73,6 @@ max_count = 2
 # a bonus; once every entry is full you can complete the book: it pays out, goes up a level and starts over needing
 # more of each fish.
 [book]
-min_level = 10                   # TODO(balance): the wiki says fishing level 10
 max_rarity = 4
 max_level = 10
 need_base = 1                    # each entry needs this many fish at book level 1...
@@ -489,8 +488,7 @@ chance = 0.10
 # top-level pot and the right pets to make it add up. They are also a way to get fish for your collection books.
 # TODO(balance): all of it
 [pots]
-min_level = 6
-slot_levels = [6, 12, 20]         # you may own 1 pot at fishing level 6, 2 at 12 and 3 at 20
+slot_levels = [1, 12, 20]         # you may own 1 pot at once you can use pots (Twilight Desert), 2 at fishing level 12 and 3 at 20
 min_rarity = 3                    # Rare fish and better only
 xp_factor = 0.5
 craft_bits = 25000
@@ -552,10 +550,9 @@ window_seconds = 4
 cap = 0.25                        # the offer chance never goes above this, however it stacks
 
 # The radar: a gadget (not a rod) that makes the fish you pick likelier. Pick targets on the Radar page, keep it ON, and every cast uses one battery (only when a
-# target lives in the water you are fishing). The multiplier is on that fish's own odds ("1 in 120" becomes "1 in 40" at 3x). Opens at fishing level `unlock_level`;
+# target lives in the water you are fishing). The multiplier is on that fish's own odds ("1 in 120" becomes "1 in 40" at 3x). Opens in Cadrega City (`[[gate]] fishing_radar`);
 # each level costs bits and fish from the waters it helps in.  TODO(balance): all numbers
 [radar]
-unlock_level = 25
 battery = "material_radar_battery"
 
 [[radar.levels]]

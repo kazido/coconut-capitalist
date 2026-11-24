@@ -8,6 +8,7 @@ from cococap.registry import get_registry
 from cococap.services import fishing as f
 from cococap.services import fishing_community as c
 from cococap.user import User
+from tests.conftest import reach_area
 from tests.test_fishing import cast_of
 from tests.test_hub import all_text, choose, click, find_button, hub, select_named
 
@@ -19,7 +20,7 @@ T0 = datetime.datetime(2026, 3, 10, 12, tzinfo=datetime.timezone.utc).timestamp(
 
 async def angler(user_id=1, level=None, fish=None):
     user = await User.get(user_id)
-    await user.add_xp("fishing", User.level_to_xp(level or RULES.book.min_level) + 1)
+    await user.add_xp("fishing", User.level_to_xp(level or 1) + 1)
     for fish_id, quantity in (fish or {}).items():
         await user.add_item(fish_id, quantity)
     return user
@@ -76,9 +77,10 @@ def test_the_community_book_holds_two_legendary_two_premium_and_a_mythical_fish(
     assert [c.book_need(1, i, RULES) for i in c.book_fish(REG)] == [3, 3, 2, 2, 1]
 
 
-async def test_you_must_be_a_good_enough_angler_to_donate(db):
-    user = await angler(level=RULES.book.min_level - 1, fish={"fish_marlin": 1})
-    with pytest.raises(c.CommunityError, match="opens to anglers"):
+@pytest.mark.world
+async def test_you_must_have_reached_cadrega_city_to_donate(db):
+    user = await angler(fish={"fish_marlin": 1})
+    with pytest.raises(c.CommunityError, match="Cadrega City"):
         await c.donate(user, "fish_marlin", REG)
     assert await user.item_quantity("fish_marlin") == 1
 
@@ -124,7 +126,7 @@ async def test_a_stale_second_donation_gets_its_fish_back(db, monkeypatch):
 async def test_finishing_the_book_happens_once_levels_it_up_and_pays_everyone_once(db):
     alice = await angler(1, fish=full_book())
     bob = await angler(2, fish=full_book())
-    carol = await angler(3, level=RULES.book.min_level)  # never donates
+    carol = await angler(3)  # never donates
     results = [await c.donate(alice, i.id, REG) for i in c.book_fish(REG)[:3]]
     results += [await c.donate(bob, i.id, REG) for i in c.book_fish(REG)[3:]]
     assert [r.finished_level for r in results[:-1]] == [None] * 4 and results[-1].finished_level == 1
@@ -154,7 +156,7 @@ async def test_two_players_giving_the_last_fish_at_the_same_moment_finish_it_onc
 
 async def test_a_player_who_was_away_collects_every_level_they_missed(db):
     donors = [await angler(i, fish={**full_book(1), **{k: v + 20 for k, v in full_book(2).items()}}) for i in (1, 2)]
-    away = await angler(3, level=RULES.book.min_level)
+    away = await angler(3)
     for level in (1, 2):
         for fish in c.book_fish(REG):
             await c.donate(donors[level % 2], fish.id, REG)
@@ -162,13 +164,14 @@ async def test_a_player_who_was_away_collects_every_level_they_missed(db):
     assert paid.levels == (1, 2) and paid.bits == CB.completion_bits * (1 + 2)
 
 
-async def test_players_below_the_level_are_not_paid_until_they_reach_it(db):
+@pytest.mark.world
+async def test_players_are_not_paid_until_they_reach_cadrega_city(db):
     donor = await angler(1, fish=full_book())
+    await reach_area(donor, "cadrega_city")
     await fill_book([donor])
-    newbie = await angler(2, level=RULES.quests.min_level)
-    assert RULES.quests.min_level < RULES.book.min_level
+    newbie = await angler(2)
     assert await c.claim_book_rewards(newbie, REG) is None
-    await newbie.add_xp("fishing", User.level_to_xp(RULES.book.min_level) + 1)
+    await reach_area(newbie, "cadrega_city")
     assert (await c.claim_book_rewards(newbie, REG)).levels == (1,)
 
 
@@ -200,10 +203,14 @@ async def test_a_landed_fish_adds_to_every_goal_it_fits(db):
     assert (any_goal.yours, specific.yours) == (3, 1)
 
 
-async def test_catches_before_the_unlock_level_do_not_count(db):
+@pytest.mark.world
+async def test_catches_before_cadrega_city_do_not_count(db):
     user = await User.get(1)
     await land_fish(user, "fish_cod")
     assert (await c.monthly(user, T0, REG))[0].progress == 0
+    await reach_area(user, "cadrega_city")
+    await land_fish(user, "fish_cod")
+    assert (await c.monthly(user, T0, REG))[0].progress == 1
 
 
 async def test_everybody_adds_to_the_same_goal(db):
@@ -284,18 +291,16 @@ async def test_the_community_page_shows_the_book_and_goals_and_you_donate_from_a
 async def test_the_page_pays_what_you_are_owed_when_you_open_it(db):
     donor = await angler(1, fish=full_book())
     await fill_book([donor])
-    watcher = await angler(2, level=RULES.book.min_level)
+    watcher = await angler(2)
     nav, _ = await hub("fishlog", user_id=2, tab="community")
     assert "community finished its book" in all_text(nav)
     assert (await watcher.skill("fishing")).community_claimed == 1
 
 
-async def test_the_fishing_page_links_to_the_community_once_unlocked(db):
+async def test_the_fishing_page_links_to_the_community(db):
     user = await User.get(1)
     nav, inter = await hub("fish")
-    assert find_button(nav, "Collection").disabled
-    await user.add_xp("fishing", User.level_to_xp(RULES.quests.min_level) + 1)
-    nav, inter = await hub("fish")
+    assert not find_button(nav, "Collection").disabled
     await click(nav, inter, "Collection")  # opens on Quests
     nav.screen.tab = "community"
     await nav.refresh(inter)
@@ -304,6 +309,7 @@ async def test_the_fishing_page_links_to_the_community_once_unlocked(db):
     assert nav.screen.id == "fish"
 
 
-async def test_below_the_level_the_community_page_says_when_it_opens(db):
+@pytest.mark.world
+async def test_before_cadrega_city_the_community_page_says_when_it_opens(db):
     nav, _ = await hub("fishlog", tab="community")
-    assert "opens at fishing level" in all_text(nav)
+    assert "Cadrega City" in all_text(nav)

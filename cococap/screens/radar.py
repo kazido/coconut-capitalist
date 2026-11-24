@@ -2,7 +2,7 @@ import discord
 
 from cococap import emojis
 from cococap.registry import get_registry
-from cococap.services import fishing
+from cococap.services import areas, fishing
 from cococap.services.fishing import FishingError
 from cococap.ui import Page, Screen
 from cococap.ui.components import bits, button, needs_text, row, select, sep, text
@@ -22,10 +22,9 @@ class RadarScreen(Screen):
         reg = get_registry()
         rules = reg.fishing.radar
         view = await fishing.radar(self.user, reg)
-        level = User.xp_to_level((await self.user.skill("fishing")).xp)
         body = [*self.note_block()]
         if not view.unlocked:
-            body.append(text(f"### {emojis.icon('radar', '📡')} Radar\n{emojis.icon('lock', '🔒')} The radar opens at **fishing level {rules.unlock_level}** (you are level {level})."))
+            body.append(text(f"### {emojis.icon('radar', '📡')} Radar\n{emojis.icon('lock', '🔒')} {await areas.gate_problem(self.user, 'fishing_radar', reg)}"))
             return Page("Radar", body, accent=0x3A7CA5)
         if not view.level:
             body.append(text(f"### {emojis.icon('radar', '📡')} Radar\nYou have not built one yet. A radar makes the fish you pick **several times likelier**, for a battery a cast. "

@@ -337,7 +337,6 @@ pool = { material_silver_ore = 10, material_amber = 7, material_obsidian = 3, ma
 pool = { material_gold_ore = 7, material_amber = 7, material_silver_ore = 7, material_obsidian = 6 }
 
 [reactor]
-gem_slot_level = 10                # mining level needed to place gems
 max_prestige = 25
 prestige_per_extra_column = 5      # +1 column dug every this many reactor levels
 core_gems = ["key_gemstone_sanity", "key_gemstone_rage", "key_gemstone_peace", "key_gemstone_balance"]
@@ -345,7 +344,6 @@ automine_seconds = 360             # one lode per level every 6 minutes
 automine_cap_hours = 24            # lodes stop piling up after this long
 
 [magnet]
-level = 5                          # mining level needed
 capacity = 1000                    # the meter holds this many points
 drain_per_row = 6                  # while it is on, every row you dig uses this many (a mine is 30 rows, so a full meter is about 5 mines)
 # Any mining material fills the meter, worth its sell price / bits_per_point points (at least 1), so every material costs about the same bits per point.

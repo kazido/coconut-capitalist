@@ -381,11 +381,10 @@ def test_weeks_run_monday_to_sunday():
     assert f.week_of(DAY0 - 1) != f.week_of(DAY0)
 
 
-async def test_quests_are_locked_below_the_level(db):
+@pytest.mark.world
+async def test_quests_open_in_slime_hill_so_a_new_player_has_them(db):
     user = await player()
-    assert await f.quests(user, DAY0, REG) == []
-    await level_up(user, Q.min_level - 1)
-    assert await f.quests(user, DAY0, REG) == []
+    assert len(await f.quests(user, DAY0, REG)) > 0
 
 
 async def test_you_get_a_quest_per_slot_each_asking_for_a_specific_fish_and_they_stay_put_all_period(db):
@@ -452,17 +451,6 @@ async def test_a_new_day_starts_fresh_but_the_week_carries_on_and_a_new_week_res
     assert not any(q.progress or q.done for q in await f.quests(user, DAY0 + 7 * f.DAY, REG))
 
 
-async def test_the_catch_that_unlocks_quests_does_not_count_toward_them(db):
-    user = await player()
-    await level_up(user, Q.min_level - 1)
-    just_under = User.level_to_xp(Q.min_level) - (await user.skill("fishing")).xp - 1
-    await user.add_xp("fishing", just_under)  # one xp short of the level
-    quest_fish = [i for i in f.fish_pool(REG) if i.rarity == 1][0]
-    await catch(user, quest_fish.id, DAY0)  # this catch takes them over the line
-    assert User.xp_to_level((await user.skill("fishing")).xp) == Q.min_level
-    assert all(q.progress == 0 for q in await f.quests(user, DAY0, REG))
-
-
 async def test_quest_xp_is_added_on_top_of_the_catch(db):
     user = await player()
     await level_up(user)
@@ -479,7 +467,7 @@ async def test_the_quests_page_and_the_catch_message(db, clock, monkeypatch):
     monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_pufferfish"))
     clock[0] = DAY0 + 100
     user, nav, inter = await open_fishing()
-    assert find_button(nav, "Collection").disabled and "unlock at fishing level" in all_text(nav)
+    assert not find_button(nav, "Collection").disabled and "Quests:" in all_text(nav)  # (quests are open from the start)
     await level_up(user)
     await click(nav, inter, "Cast")
     clock[0] = nav.screen.cast.bite_at + 1
@@ -573,7 +561,7 @@ B = RULES.book
 
 async def book_player(user_id=1, fish=None):
     user = await player(user_id)
-    await user.add_xp("fishing", User.level_to_xp(B.min_level) + 1)
+    await user.add_xp("fishing", User.level_to_xp(1) + 1)
     for fish_id, quantity in (fish or {}).items():
         await user.add_item(fish_id, quantity)
     return user
@@ -597,9 +585,10 @@ def test_each_book_level_needs_more_but_common_fish_grow_fastest():
     assert need(10, 1) > need(5, 1) > need(2, 1)
 
 
-async def test_the_book_is_locked_until_the_level(db):
+@pytest.mark.world
+async def test_the_book_is_locked_until_the_twilight_desert(db):
     user = await player()
-    with pytest.raises(f.FishingError, match="opens at fishing level"):
+    with pytest.raises(f.FishingError, match="Twilight Desert"):
         await f.turn_in(user, "fish_cod", REG)
 
 
@@ -681,13 +670,17 @@ async def test_the_book_screen_turns_fish_in_and_finishes_the_book(db):
     assert find_button(nav, "Finish the book").disabled
 
 
-async def test_the_fishing_page_shows_the_book_button_once_unlocked(db):
+@pytest.mark.world
+async def test_the_fishing_page_opens_the_collection_page_and_the_book_waits_for_the_twilight_desert(db):
     user = await player()
     nav, _ = await hub("fish")
-    assert find_button(nav, "Collection").disabled
-    await user.add_xp("fishing", User.level_to_xp(B.min_level) + 1)
+    assert not find_button(nav, "Collection").disabled  # (the quests are there from the start)
+    nav, _ = await hub("fishlog", tab="book")
+    assert "Twilight Desert" in all_text(nav)
+    from tests.conftest import reach_area
+
+    await reach_area(user, "twilight_desert")
     nav, inter = await hub("fish")
-    assert not find_button(nav, "Collection").disabled
     await click(nav, inter, "Collection")
     nav.screen.tab = "book"
     await nav.refresh(inter)
@@ -1116,7 +1109,7 @@ async def test_a_catch_says_its_size_and_a_record_and_the_records_page_lists_the
 
 async def test_the_records_page_is_reachable_from_the_book_and_the_community(db):
     user = await User.get(1)
-    await user.add_xp("fishing", User.level_to_xp(RULES.book.min_level) + 1)
+    await user.add_xp("fishing", User.level_to_xp(1) + 1)
     for tab in ("book", "community"):
         nav, inter = await hub("fishlog", tab=tab)
         await click(nav, inter, "Records")

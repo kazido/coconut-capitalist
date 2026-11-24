@@ -76,8 +76,7 @@ async def craft(user: User, now: float | None = None, registry: Registry | None 
     reg = registry or get_registry()
     rules = reg.fishing
     level = await _level(user)
-    if level < rules.pots.min_level:
-        raise PotError(f"Crab pots open to anglers of fishing level {rules.pots.min_level}.")
+    await areas.require(user, "fishing_pots", reg, PotError)
     pots = (await user.skill("fishing")).pots
     if len(pots) >= slots_for(level, rules):
         nxt = next((n for n in rules.pots.slot_levels if n > level), None)

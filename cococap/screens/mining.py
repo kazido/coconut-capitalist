@@ -35,8 +35,8 @@ class MiningScreen(Screen):
             for c in (reactor.core_1, reactor.core_2, reactor.core_3, reactor.core_4)
         )
         lines = [f"{emojis.icon('reactor', '⚙️')} **Reactor Lv {reactor.level}**  ·  cores {cores}  ·  **{status['pending_lodes']:,}** lodes waiting"]
-        if level < rules.reactor.gem_slot_level:
-            lines.append(f"-# Gem slots unlock at mining level {rules.reactor.gem_slot_level}.")
+        if not status["gem_slots_open"]:
+            lines.append(f"-# {await areas.gate_problem(self.user, 'reactor', reg)}")
         tool = await equipped_stats(self.user, "mining")
         open_sites = await mining.open_mines(self.user, reg)
         if not open_sites:  # mining is shut, or this area has no mines (docs/plans/map-world.md)
