@@ -1140,3 +1140,67 @@ enemies = ["unmade_horror", "null_knight"]
 max_foes = 3
 rare = "the_hollow_king"
 rare_chance = 8  # TODO(balance)
+
+# Named weapon skills (configs/named_weapons.toml): a named weapon adds its own skills to its pool from tier 1.
+[skills.sanguine_cut]
+name = "Sanguine Cut"
+description = "A cut that opens a vein: the foe bleeds."
+power = 1.0
+effects = [{ kind = "bleed", turns = 3, value = 0.2 }]
+
+[skills.grip_lash]
+name = "Grip Lash"
+description = "A hard swing with the grip. A chance to stun."
+power = 0.8
+effects = [{ kind = "stun", chance = 20 }]
+
+[skills.curse_wrap]
+name = "Curse Wrap"
+description = "Old bandages wrap the foe: it hits softer and bleeds."
+power = 0.5
+effects = [{ kind = "attack_down", turns = 3, value = 0.3 }, { kind = "bleed", turns = 3, value = 0.2 }]
+
+[skills.venom_jab]
+name = "Venom Jab"
+description = "A fast stab; the wound may keep bleeding."
+power = 0.9
+effects = [{ kind = "bleed", turns = 4, value = 0.2, chance = 50 }]
+
+[skills.scrap_toss]
+name = "Scrap Toss"
+description = "Hurl scrap at the foe's guard."
+power = 1.0
+effects = [{ kind = "defense_down", turns = 2, value = 0.3 }]
+
+[skills.molten_slam]
+name = "Molten Slam"
+description = "Slam the ground: every foe is hit and may be stunned."
+target = "all_enemies"
+power = 1.4
+effects = [{ kind = "stun", turns = 1, chance = 30 }]
+
+[skills.rivet_gun]
+name = "Rivet Gun"
+description = "Five quick rivets."
+power = 0.3
+hits = 5
+
+[skills.rivet_jab]
+name = "Rivet Jab"
+description = "A rivet punch that slows the foe."
+power = 0.8
+effects = [{ kind = "speed_down", turns = 2, value = 0.2 }]
+
+[skills.blood_pact]
+name = "Blood Pact"
+description = "Bind the foe in blood: it bleeds hard for four turns."
+power = 1.2
+cooldown = 3
+effects = [{ kind = "bleed", turns = 4, value = 0.35 }]
+
+[skills.overclock]
+name = "Overclock"
+description = "Crank the rivets: hit harder for three turns."
+target = "self"
+cooldown = 3
+effects = [{ kind = "attack_up", turns = 3, value = 0.3 }]

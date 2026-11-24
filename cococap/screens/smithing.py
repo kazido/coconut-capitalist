@@ -9,7 +9,7 @@ import discord
 
 from cococap import emojis
 from cococap.registry import get_registry
-from cococap.services import equipment, forge, smithing
+from cococap.services import equipment, forge, named_weapons, smithing
 from cococap.services.equipment import TOOL_FOR_SKILL
 from cococap.services.inventory import instance_label
 from cococap.ui import Page, Screen
@@ -141,7 +141,7 @@ class SmithingPane(Screen):
         part = mine_slot[idx]
 
         if self.sub == "trait":
-            body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part), smithing.element_of(part))}\n"
+            body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part), smithing.element_of(part), named=smithing.named_name(part))}\n"
                                     "Choose the trait this part gives the tool:", _thumb(slot, part)))
             keep = smithing.kept_for(rules, self.kind or "", _tier(part))
             chosen = self.picks.get(part.id, [])
@@ -165,7 +165,7 @@ class SmithingPane(Screen):
             return Page(self.title, body, accent=0xB8860B)
 
         # Browse: the dropdown and the arrows move through the same list of parts.
-        body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part), smithing.element_of(part))} "
+        body.append(section_art(f"{smithing.part_label(slot, _tier(part), smithing.is_restricted(part), smithing.element_of(part), named=smithing.named_name(part))} "
                                 f"({idx + 1}/{len(mine_slot)})\n{self._trait_lines(part, rules, fitting)}", _thumb(slot, part)))
         start = idx // 25 * 25
         body.append(row(select(f"{slot.title()} part...", [
@@ -208,8 +208,20 @@ class SmithingPane(Screen):
         for slot in self.slots:
             inst = picked[slot]
             icon = smithing.trait_icons(self.picks.get(inst.id, []), rules)
-            body.append(text(f"{smithing.part_label(slot, _tier(inst), smithing.is_restricted(inst), smithing.element_of(inst))} {icon}"))
+            body.append(text(f"{smithing.part_label(slot, _tier(inst), smithing.is_restricted(inst), smithing.element_of(inst), named=smithing.named_name(inst))} {icon}"))
         kind = self.kind.title() if self.kind else "-"
+        named_ids = [n for i in picked.values() if (n := named_weapons.named_id_of(i))]
+        if self.at_forge and named_ids:  # a named part decides what the Forge makes (its kind, its name)
+            reg = get_registry()
+            if len(named_ids) == 2 and (core := named_weapons.set_core(*named_ids, reg)) is not None:
+                body.append(text(f"Makes the set weapon **{core.set_weapon}** (+1 tier on both parts)."))
+                kind = reg.named_weapons.part(core.id).kind.title()
+            elif len(named_ids) == 1:
+                named = reg.named_weapons.part(named_ids[0])
+                body.append(text(f"Makes the **{named.weapon}**. A named part decides the kind."))
+                kind = named.kind.title()
+            else:
+                body.append(text("-# Two named parts only make a weapon as a matching set."))
         body.append(text(f"Kind **{kind}** · power **{power:g}** before quality"))
         if nit_line := await self._nit_line(picked, rules):
             body.append(text(nit_line))
@@ -346,7 +358,7 @@ class PartsPane(Screen):
         body = [*self.note_block()]
         for slot in smithing.ALL_PART_TYPES:
             ps = [i for i in mine if _slot_of(i) == slot]
-            lines = [f"{smithing.part_label(slot, _tier(i), smithing.is_restricted(i), smithing.element_of(i))} {smithing.trait_names(i.traits, rules)}" for i in ps] or ["none"]
+            lines = [f"{smithing.part_label(slot, _tier(i), smithing.is_restricted(i), smithing.element_of(i), named=smithing.named_name(i))} {smithing.trait_names(i.traits, rules)}" for i in ps] or ["none"]
             kind = "Weapon" if smithing.is_weapon_part(slot) else "Tool"
             body.append(text("\n".join([f"**{kind} {slot}** ({len(ps)})", *lines])))
 

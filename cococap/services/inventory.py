@@ -3,7 +3,7 @@
 from cococap import emojis
 from cococap.models.instance import ItemInstance
 from cococap.registry import get_registry
-from cococap.services import smithing
+from cococap.services import named_weapons, smithing
 
 PER_PAGE = 15
 
@@ -54,7 +54,8 @@ def tier_name(instance: ItemInstance, kind: str) -> str | None:
         return None
     order = [s for s in smithing.slots_for(kind) if s in instance.parts] or list(instance.parts)
     tiers = "/".join(str(int(instance.parts[s].get("tier", 1))) for s in order)
-    return f"{tiers} {kind_name(kind)}"
+    # A named weapon (configs/named_weapons.toml) is named by its weapon: "5/6 Sanguine Sword".
+    return f"{tiers} {named_weapons.weapon_name(instance) or kind_name(kind)}"
 
 
 def instance_label(instance: ItemInstance) -> str:
@@ -98,7 +99,9 @@ def _part_rows(instances: list[ItemInstance]) -> list[tuple]:
             continue
         tier = int(inst.rolled.get("tier", 1))
         traits = smithing.trait_icons(inst.traits, reg.smithing)
-        label = smithing.part_label(inst.template_id.removeprefix("part_"), tier, bool(inst.rolled.get("restricted")), smithing.element_of(inst))
+        label = smithing.part_label(
+            inst.template_id.removeprefix("part_"), tier, bool(inst.rolled.get("restricted")), smithing.element_of(inst), named=smithing.named_name(inst)
+        )
         slot = inst.template_id.removeprefix("part_")
         icon = emojis.for_id("item", f"part_{slot}_t{tier}", reg.item(inst.template_id).emoji) or "🧩"
         rows.append(((inst.template_id, -tier), f"part:{inst.id}", f"{icon} {label} {traits}"))

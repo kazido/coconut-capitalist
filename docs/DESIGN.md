@@ -1257,6 +1257,17 @@ You still break into / slip into one, the mine banks and shows its reward screen
 - **News page:** More -> News (`screens/news.py`, tabs Messages and Changelog): `services/news.pages` packs entries onto ~1800-char pages.
 - **Upkeep rule:** player-visible change = changelog entry; one players may ask about = also a notice (CLAUDE.md, finish-feature skill).
 
+## Named weapon parts and named weapons
+
+Rules: `services/named_weapons.py` (no Discord). Data: `configs/named_weapons.toml` (+ `NamedRules` in `registry/models.py`, validated in `loader.py`).
+A named part is a normal core or binding with `rolled = {"tier": T, "named": id}` and normal traits for T. Drops: `combat.settle` rolls each
+slain enemy's named parts (1 in `drop.odds`). Tier T = the part's area best normal tier (highest tier its `smithing.toml` area weights allow)
++ 1, cap 8, so it beats anything normal from its area and loses to the next area's named part. Forge (`services/forge.py`, Forge only): one
+named part + a normal part of the other slot makes the named weapon (its kind overrides the one picked); a matching set makes the set weapon
+with +1 tier on both parts (cap 8). Two unrelated named parts are refused. The weapon keeps `named` in its parts dict; its name shows in the
+label ("5/6 Sanguine Sword"). Its skills join the loadout pool from tier 1 (`combat.unlocked_skills(..., named)`). The Heat of the forge quest
+gives a named Core. TODO(balance): all odds, tiers and skills. Areas 4 to 7 have no named parts yet.
+
 ## Quests (the story and side quests)
 
 - **Data:** `configs/quests.toml`: `[companion]` (Coco, a placeholder), `[rewards] bits` (default per area) and `[[quest]]` rows: `id, area, chain (story | side), title, text,

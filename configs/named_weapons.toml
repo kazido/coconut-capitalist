@@ -1,0 +1,95 @@
+# Named weapon parts (rare): a named Core or Binding drops from one specific enemy and forges a NAMED weapon of its kind with its own skills.
+# A named part's tier is its AREA's best normal part tier + 1 (cap 8), so it is stronger than anything normal from that area and weaker
+# than the next area's best. A matching named pair (a SET: a core whose `set` is the binding and a binding whose `set` is the core) forges a
+# rarer SET weapon with +1 tier on both parts (cap 8) and the set skill. Plan: docs/plans/chase-weapons.csv (drafted content).
+# Each named part names its `area` (1-based, as in smithing.toml area_weights), the `enemy` that drops it and its 1-in-`odds`.
+# The set core carries `set_weapon` (the set's name) and `set_skill`. Skills are in combat.toml. TODO(balance) all odds and skills.
+# Areas 4-7 have no named parts yet (follow-up).
+
+[[named]]
+id = "rusty_blade"
+name = "Rusty Blade"
+slot = "core"
+kind = "sword"
+weapon = "Sanguine Sword"
+area = 1
+skills = ["sanguine_cut"]
+drop = { enemy = "zombie", odds = 400 }   # TODO(balance)
+set = "rusty_grip"
+set_weapon = "Bloodbound Sword"
+set_skill = "blood_pact"
+
+[[named]]
+id = "rusty_grip"
+name = "Rusty Grip"
+slot = "binding"
+kind = "sword"
+weapon = "Gravebound Sword"
+area = 1
+skills = ["grip_lash"]
+drop = { enemy = "armored_zombie", odds = 600 }   # TODO(balance): the set's binding is rarer
+set = "rusty_blade"
+
+[[named]]
+id = "mummy_wrap"
+name = "Mummy Wrap"
+slot = "core"
+kind = "wand"
+weapon = "Mummy-Wrap Wand"
+area = 2
+skills = ["curse_wrap"]
+drop = { enemy = "sunken_mummy", odds = 500 }   # TODO(balance)
+
+[[named]]
+id = "scorpion_barb"
+name = "Scorpion Barb"
+slot = "binding"
+kind = "daggers"
+weapon = "Scorpion Stinger"
+area = 2
+skills = ["venom_jab"]
+drop = { enemy = "sand_scorpion", odds = 450 }   # TODO(balance)
+
+[[named]]
+id = "scrap_cord"
+name = "Scrap Cord"
+slot = "binding"
+kind = "sling"
+weapon = "Rat-Catcher's Sling"
+area = 3
+skills = ["scrap_toss"]
+drop = { enemy = "scrap_rat", odds = 450 }   # TODO(balance)
+
+[[named]]
+id = "foundry_maul_head"
+name = "Foundry Maul Head"
+slot = "core"
+kind = "mace"
+weapon = "Foundry Maul"
+area = 3
+skills = ["molten_slam"]
+drop = { enemy = "foundry_brute", odds = 900 }   # TODO(balance)
+
+[[named]]
+id = "rivet_plate"
+name = "Rivet Plate"
+slot = "core"
+kind = "gauntlets"
+weapon = "Rust Bot Knuckles"
+area = 3
+skills = ["rivet_gun"]
+drop = { enemy = "rust_bot", odds = 650 }   # TODO(balance)
+set = "rivet_strap"
+set_weapon = "Rivet Titan Gauntlets"
+set_skill = "overclock"
+
+[[named]]
+id = "rivet_strap"
+name = "Rivet Strap"
+slot = "binding"
+kind = "gauntlets"
+weapon = "Riveted Knuckles"
+area = 3
+skills = ["rivet_jab"]
+drop = { enemy = "rust_bot", odds = 1300 }   # TODO(balance): the set's binding is rarer
+set = "rivet_plate"
