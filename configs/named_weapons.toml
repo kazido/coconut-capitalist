@@ -3,7 +3,7 @@
 # Celestial in area 6 does not make every named part there Celestial). Areas 6 and 7 reach the tier cap (8), so their named parts
 # are both T8 and the set bonus does nothing there (a known limit of the cap, TODO(balance)).
 min_share = 0.01
-# A named part's tier is its AREA's best normal part tier + 1 (cap 8), so it is stronger than anything normal from that area and weaker
+# A named part's tier is its AREA's best normal part tier + 1 (cap 8; in areas 6-7 that is T8 on purpose: normal T8 parts are very rare), so it is stronger than anything normal from that area and weaker
 # than the next area's best. A matching named pair (a SET: a core whose `set` is the binding and a binding whose `set` is the core) forges a
 # rarer SET weapon with +1 tier on both parts (cap 8) and the set skill. Plan: docs/plans/chase-weapons.csv (drafted content).
 # Each named part names its `area` (1-based, as in smithing.toml area_weights), the `enemy` that drops it and its 1-in-`odds`.

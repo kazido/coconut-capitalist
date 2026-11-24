@@ -1262,7 +1262,8 @@ You still break into / slip into one, the mine banks and shows its reward screen
 Rules: `services/named_weapons.py` (no Discord). Data: `configs/named_weapons.toml` (+ `NamedRules` in `registry/models.py`, validated in `loader.py`).
 A named part is a normal core or binding with `rolled = {"tier": T, "named": id}` and normal traits for T. Drops: `combat.settle` rolls each
 slain enemy's named parts (1 in `drop.odds`). Tier T = the part's area best normal tier (the highest tier at least `min_share` of that area's drops in `smithing.toml`, 1 percent)
-+ 1, cap 8, so it beats anything normal from its area. Areas 6 and 7 reach the cap, so their named parts tie there. Forge (`services/forge.py`, Forge only): one
++ 1, cap 8, so it beats anything normal from its area. Areas 6 and 7 reach the cap, so their named parts tie there; owner decision 2026-11-23: that is intended, since a
+normal T8 part is meant to be very rare and the named parts are the easier road to T8. Forge (`services/forge.py`, Forge only): one
 named part + a normal part of the other slot makes the named weapon (its kind overrides the one picked); a matching set makes the set weapon
 with +1 tier on both parts (cap 8). Two unrelated named parts are refused. The weapon keeps `named` in its parts dict; its name shows in the
 label ("5/6 Sanguine Sword"). Its skills join the loadout pool from tier 1 (`combat.unlocked_skills(..., named)`). The Heat of the forge quest
