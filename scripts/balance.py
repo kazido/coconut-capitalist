@@ -129,6 +129,24 @@ def rod_per_minute(power: int) -> float:
     return worth / seconds * 60
 
 
+def area_bits_per_minute() -> list[tuple[str, float]]:
+    """Mean bits an active minute pays across mining, foraging and fishing, per area (quests.toml `bits_per_minute`).
+
+    Mining and fishing are the same everywhere (their pay does not depend on the area yet). Foraging is read at the forest
+    the area is in: forests 1..14 split over the 7 areas, so area i (from 0) uses forest 2i+1. Combat is left out here: its
+    drops are not in a per-minute figure yet. TODO(balance): add combat once its per-minute bits are simulated.
+    """
+    mining = mining_per_click() * 60 / CLICK_SECONDS
+    worth, seconds = fishing_per_cast()
+    fishing = worth * 60 / seconds
+    rows = []
+    for index, area in enumerate(REG.areas.areas):
+        forest = min(REG.foraging.zones, 2 * index + 1)
+        foraging = foraging_per_click(forest) * 60 / CLICK_SECONDS
+        rows.append((area.id, (mining + foraging + fishing) / 3))
+    return rows
+
+
 def tool_table() -> None:
     """Income of every tool level relative to the starter (target: x1, 1.5, 2.6, 4, 6, 9, 13, 18)."""
     yield_bonus = REG.mining.descent.power_yield_bonus if hasattr(REG.mining.descent, "power_yield_bonus") else 0.25
@@ -238,6 +256,9 @@ def main() -> None:
         print(f"{'foraging z' + str(zone):10} {per:>10,.0f} bits/click   {per * 60 / CLICK_SECONDS:>12,.0f} bits/active minute")
     worth, seconds = fishing_per_cast()
     print(f"{'fishing':10} {worth:>10,.0f} bits/catch   {worth * 60 / seconds:>12,.0f} bits/active minute ({seconds:.0f}s a catch)")
+    print("\nQuest bits per active minute, by area (mean of mining, foraging at the area's forest, fishing):")
+    for area_id, value in area_bits_per_minute():
+        print(f"  {area_id:20} {value:>10,.0f}")
     tool_table()
     xp_report()
     print("\nPet food (base pet xp an hour of play; x3 for a pet of that skill):")
