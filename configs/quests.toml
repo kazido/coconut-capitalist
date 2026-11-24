@@ -15,9 +15,10 @@ emoji = "🥥"
 portrait = "companion"  # TODO(art): assets/portraits/companion.png (a placeholder is drawn until then)
 
 [rewards]
-# bits_per_minute: from `python -m scripts.balance` (mean bits of an active minute of mining, foraging at the area's forest, fishing).
-bits_per_minute = [17000, 17500, 17900, 18300, 18800, 19200, 19600]
-rate = [0.75, 0.75, 0.6, 0.6, 0.5, 0.5, 0.5]  # TODO(balance): share of a minute's pay a quest gives, per area
+# bits_per_minute: from `python -m scripts.balance` (mean bits of an active minute of mining, foraging at the area's forest, fishing,
+# with the tools you arrive with: starters in area 1, then the previous area's best part tier).
+bits_per_minute = [16500, 40500, 66500, 94500, 137000, 141500, 202000]
+rate = [0.5, 0.5, 0.45, 0.45, 0.4, 0.4, 0.4]  # TODO(balance): share of a minute's pay a quest gives, per area
 
 [[quest]]
 id = "sh_washed_ashore"
