@@ -15,6 +15,7 @@ from cococap.services import fishing as fi
 from cococap.services import loot
 from cococap.services import mining as m
 
+from cococap.services.smithing import PART_TYPES  # noqa: E402
 REG = get_registry()
 CLICK_SECONDS = 5.0
 price = lambda item_id: REG.item(item_id).sell_price
@@ -129,6 +130,32 @@ def rod_per_minute(power: int) -> float:
     return worth / seconds * 60
 
 
+def area_bits_per_minute() -> list[tuple[str, float]]:
+    """Mean bits an active minute pays across mining, foraging and fishing, per area (quests.toml `bits_per_minute`).
+
+    Counted with the tools a player who just arrived would have: starter tools in area 1, then both parts at the PREVIOUS
+    area's best normal part tier (`named_weapons.best_normal_tier`, the bar named parts use), so later areas pay for better gear. Foraging is
+    read at the forest the area is in (forests 1..14 over 7 areas: area i from 0 uses forest 2i+1). Mining and axe gains follow
+    `tool_table`. Combat is left out: TODO(balance) add it once its per-minute bits are simulated.
+    """
+    from cococap.services.named_weapons import best_normal_tier
+
+    yield_bonus = getattr(REG.mining.descent, "power_yield_bonus", 0.25)
+    mine_gain = lambda p: 1 + yield_bonus * max(0, p - REG.mining.descent.power_base)  # noqa: E731
+    starter = {"pickaxe": REG.item("tool_pickaxe_rookie").tool.power, "axe": REG.item("tool_axe_starter").tool.power}
+    mining_base = mining_per_click() * 60 / CLICK_SECONDS
+    rows = []
+    for index, area in enumerate(REG.areas.areas):
+        tier = best_normal_tier(index, REG) if index else 1  # what you bring: the last area's best (starter tools in area 1)
+        power = round(len(PART_TYPES) * REG.smithing.tier_power(tier) * REG.smithing.tool_power_scale)
+        mining = mining_base * mine_gain(power) / mine_gain(starter["pickaxe"])
+        forest = min(REG.foraging.zones, 2 * index + 1)
+        foraging = foraging_per_click(forest) * 60 / CLICK_SECONDS * power / starter["axe"]
+        fishing = rod_per_minute(power)
+        rows.append((area.id, (mining + foraging + fishing) / 3))
+    return rows
+
+
 def tool_table() -> None:
     """Income of every tool level relative to the starter (target: x1, 1.5, 2.6, 4, 6, 9, 13, 18)."""
     yield_bonus = REG.mining.descent.power_yield_bonus if hasattr(REG.mining.descent, "power_yield_bonus") else 0.25
@@ -238,6 +265,9 @@ def main() -> None:
         print(f"{'foraging z' + str(zone):10} {per:>10,.0f} bits/click   {per * 60 / CLICK_SECONDS:>12,.0f} bits/active minute")
     worth, seconds = fishing_per_cast()
     print(f"{'fishing':10} {worth:>10,.0f} bits/catch   {worth * 60 / seconds:>12,.0f} bits/active minute ({seconds:.0f}s a catch)")
+    print("\nQuest bits per active minute, by area (mean of mining, foraging at the area's forest, fishing):")
+    for area_id, value in area_bits_per_minute():
+        print(f"  {area_id:20} {value:>10,.0f}")
     tool_table()
     xp_report()
     print("\nPet food (base pet xp an hour of play; x3 for a pet of that skill):")

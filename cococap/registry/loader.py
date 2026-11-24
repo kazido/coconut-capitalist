@@ -259,8 +259,10 @@ class Registry:
         from cococap.user import SKILL_MODELS  # (here: user imports the registry)
 
         problems = []
-        if self.areas is not None and len(self.quests.bits) != len(self.areas.areas):
-            problems.append(f"quests.toml [rewards] bits: needs one number per area ({len(self.areas.areas)})")
+        if self.areas is not None:
+            for key in ("bits_per_minute", "rate"):
+                if len(getattr(self.quests, key)) != len(self.areas.areas):
+                    problems.append(f"quests.toml [rewards] {key}: needs one number per area ({len(self.areas.areas)})")
         area_ids = {a.id for a in self.areas.areas} if self.areas else set()
         for q in self.quests.quests:
             g, where = q.goal, f"quests.toml {q.id}"
@@ -630,7 +632,8 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     levels = _build(LevelRules, "levels", [("levels", {**{k: v for k, v in raw_levels.items() if k != "milestone"}, "milestones": raw_levels.get("milestone", [])})])[0]
     accessories = _build(AccessoryRules, "accessories", [("accessories", _read(config_dir, "accessories"))])[0]
     raw_quests = _read(config_dir, "quests")
-    quests = _build(QuestRules, "quests", [("quests", {"companion": raw_quests.get("companion", {}), "bits": raw_quests.get("rewards", {}).get("bits", []), "quest": raw_quests.get("quest", [])})])[0]
+    raw_rewards = raw_quests.get("rewards", {})
+    quests = _build(QuestRules, "quests", [("quests", {"companion": raw_quests.get("companion", {}), "bits_per_minute": raw_rewards.get("bits_per_minute", []), "rate": raw_rewards.get("rate", []), "quest": raw_quests.get("quest", [])})])[0]
     raw_named = _read(config_dir, "named_weapons")
     named_weapons = _build(NamedRules, "named_weapons", [("named_weapons", {"named": raw_named.get("named", []), "min_share": raw_named.get("min_share", 0.01)})])[0]
     scrolls = _build(ScrollRules, "scrolls", [("scrolls", _read(config_dir, "scrolls"))])[0]

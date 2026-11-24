@@ -4,7 +4,10 @@
 #
 # goal.kind: stat (key) | skill_stat (skill, field) | kills (enemy) | level (skill) | ship_tier | mastery_nodes | pets_owned | held (item) | best (key).
 # stat, skill_stat and kills are counted from the moment the quest becomes active; the rest compare your current value.
-# reward.bits_mult x [rewards].bits for the area; `part = true` also pays a smithing part (tier weights of area + 1).
+# minutes: how long the goal takes a player who just arrived in the area (first guesses; the Quests tab shows "~N min").
+# Reward bits = minutes x [rewards].bits_per_minute[area] x [rewards].rate[area] (the rate tapers: later areas pay less per minute).
+# reward.items: useful things that fit the quest; an area's story items together cover half of the next ship tier's parts.
+# `part = true` also pays a smithing part (tier weights of area + 1); `named` gives a named weapon part.
 # Side quests are small stories told by a character (`speaker` + intro/outro); `after = "<quest id>"` makes one wait for another (a two-part story).
 # Combat is paused, so side quests do not ask for fights. Dialogue is plain text (no italics).
 # `find`: a QUEST ITEM (category quest_item in items.toml) this quest hands out. The goal must be `held` of that item. While the quest is open and you
@@ -16,7 +19,10 @@ emoji = "🥥"
 portrait = "companion"  # TODO(art): assets/portraits/companion.png (a placeholder is drawn until then)
 
 [rewards]
-bits = [300, 800, 2000, 5000, 12000, 30000, 80000]  # TODO(balance): per area, x the quest's bits_mult
+# bits_per_minute: from `python -m scripts.balance` (mean bits of an active minute of mining, foraging at the area's forest, fishing,
+# with the tools you arrive with: starters in area 1, then the previous area's best part tier).
+bits_per_minute = [16500, 40500, 66500, 94500, 137000, 141500, 202000]
+rate = [0.5, 0.5, 0.45, 0.45, 0.4, 0.4, 0.4]  # TODO(balance): share of a minute's pay a quest gives, per area
 
 [[quest]]
 id = "sh_washed_ashore"
@@ -27,7 +33,8 @@ text = "Catch 5 fish to feed yourself."
 intro = ["Psst. Down here. Yes, the coconut. I washed ashore with you.", "I'm Coco. I'll tag along, I know a bit about this place. Right now I'm starving, so catch 5 fish."]
 outro = ["Not bad for a castaway! Now we can think straight."]
 goal = { kind = "skill_stat", skill = "fishing", field = "fish_caught", target = 5, unit = "fish" }
-reward = {}
+minutes = 10
+reward = { items = { bait_worm = 10 } }
 
 [[quest]]
 id = "sh_find_your_feet"
@@ -38,7 +45,8 @@ text = "Reach fishing level 5."
 intro = ["Keep fishing. The more you catch, the better you get, and the more doors open."]
 outro = ["Look at you, a real angler. Something is moaning up the hill, though..."]
 goal = { kind = "level", skill = "fishing", target = 5, unit = "" }
-reward = {}
+minutes = 20
+reward = { items = { material_plant_fiber = 25 } }
 
 [[quest]]
 id = "sh_graveyard"
@@ -49,7 +57,8 @@ text = "Win 3 fights."
 intro = ["Hear that moaning from the graveyard? Something is awake up there. Go and win 3 fights: explore a combat zone and swing at whatever comes."]
 outro = ["Oof. Nobody told me the dead were this rude. Good fighting."]
 goal = { kind = "stat", key = "fights_won", target = 3, unit = "fights" }
-reward = {}
+minutes = 15
+reward = { items = { material_iron_ore = 50, food_pet_biscuit = 3 } }
 
 [[quest]]
 id = "sh_patch_raft"
@@ -60,7 +69,8 @@ text = "Build your ship (tier 1)."
 intro = ["Our raft is in pieces. Open the Ship on the Map and build it, then we can see what else is out there."]
 outro = ["She floats! Next stop: sand, sun and, hopefully, a shop."]
 goal = { kind = "ship_tier", target = 1, unit = "" }
-reward = { bits_mult = 2.0, items = { material_nit = 20 }, part = true }
+minutes = 5
+reward = { items = { material_hardwood = 3, material_coral_shard = 10, material_nit = 20 }, part = true }
 
 [[quest]]
 id = "sh_marlo_locket"
@@ -72,7 +82,8 @@ speaker = "Old Marlo"
 intro = ["I ferried folk across this bay for forty years. One foggy night I lost my Elsie's locket off the bow.", "It's somewhere in the shallows and I'm too old to wade. If you cast a line around here, you might just hook it."]
 outro = ["That's her. That's my Elsie. Thank you, friend. The sea gives back, if you wait long enough."]
 goal = { kind = "held", item = "quest_old_locket", target = 1, unit = "locket" }
-reward = { bits_mult = 0.75 }
+minutes = 15
+reward = { items = { bait_worm = 15 } }  # TODO(balance)
 find = { item = "quest_old_locket", skill = "fishing", chance = 0.04 }
 
 [[quest]]
@@ -85,7 +96,8 @@ speaker = "Dot the Fishmonger"
 intro = ["The Slime Festival is on Saturday and my stall is bare! The whole village wants fish stew.", "Catch me 15 fish and I'll make sure you get a bowl, and some coin besides."]
 outro = ["Look at that haul! The stew will be legendary. Here's your share."]
 goal = { kind = "skill_stat", skill = "fishing", field = "fish_caught", target = 15, unit = "fish" }
-reward = { bits_mult = 0.5 }
+minutes = 15
+reward = { items = { bait_worm = 20 } }  # TODO(balance)
 
 [[quest]]
 id = "sh_lighthouse"
@@ -97,7 +109,8 @@ speaker = "Wren the Lighthouse Keeper"
 intro = ["The big fish only bite for people who know the water. Practise until you reach fishing level 10 and I'll teach you what this lighthouse has seen."]
 outro = ["Level 10! You read the water like a book. The lighthouse's secrets are yours, mostly 'don't fall asleep'."]
 goal = { kind = "level", skill = "fishing", target = 10, unit = "" }
-reward = { bits_mult = 0.5 }
+minutes = 30
+reward = { items = { food_pet_biscuit = 3 } }  # TODO(balance)
 
 [[quest]]
 id = "td_trader"
@@ -109,7 +122,8 @@ speaker = "The Desert Trader"
 intro = ["Customers! Real customers! Sell me 10 of whatever you've got and I'll show you how the Desert does business."]
 outro = ["Pleasure doing business. Your coins are good here."]
 goal = { kind = "stat", key = "items_sold", target = 10, unit = "items" }
-reward = {}
+minutes = 10
+reward = { items = { material_tin_ore = 20 } }
 
 [[quest]]
 id = "td_first_parts"
@@ -121,7 +135,8 @@ speaker = "The Desert Trader"
 intro = ["Parts are what builds tools. Mine are fresh from the dunes: buy one from the shop and see what traits it carries."]
 outro = ["Nice choice. Tools are only as good as their parts."]
 goal = { kind = "stat", key = "area_parts_bought", target = 1, unit = "parts" }
-reward = {}
+minutes = 15
+reward = { items = { material_hardwood = 8 } }
 
 [[quest]]
 id = "td_dune_wizard"
@@ -133,7 +148,8 @@ speaker = "The Dune Wizard"
 intro = ["There is an old wizard up on the dunes who can put an element into a weapon core. He'll want a spirit and some bits.", "Bring him one and he'll show you."]
 outro = ["Ha! Now that is magic. Your weapon will remember this."]
 goal = { kind = "stat", key = "imbued:core", target = 1, unit = "cores" }
-reward = { items = { material_nit = 30 } }
+minutes = 20
+reward = { items = { material_nit = 30, spirit_of_earth = 1, material_dewdrop = 10 } }
 
 [[quest]]
 id = "td_oasis_seal"
@@ -145,7 +161,8 @@ speaker = "Zahra the Oasis Keeper"
 intro = ["Traveller! The oasis is drying up. The old seal that keeps its spring open fell into the pools, and nobody can swim that deep.", "You fish, don't you? Cast a line in the desert pools and see what bites. The seal is clay, stamped with a palm."]
 outro = ["The seal! Now the spring will flow again. The oasis will remember your name, and so will I."]
 goal = { kind = "held", item = "quest_oasis_seal", target = 1, unit = "seal" }
-reward = { bits_mult = 0.5 }
+minutes = 15
+reward = { items = { bait_squid_chunk = 5 } }  # TODO(balance)
 find = { item = "quest_oasis_seal", skill = "fishing", chance = 0.05 }
 
 [[quest]]
@@ -157,7 +174,8 @@ text = "Upgrade your ship to tier 2."
 intro = ["The Rust Belt lies beyond the dunes. Our ship needs a better hull before we can reach it."]
 outro = ["Rust and iron ahead. Hold on to your hat, I don't have one."]
 goal = { kind = "ship_tier", target = 2, unit = "" }
-reward = { bits_mult = 2.0, part = true }
+minutes = 10
+reward = { items = { material_coral_shard = 30, material_amber = 3 }, part = true }
 
 [[quest]]
 id = "td_compass"
@@ -169,7 +187,8 @@ speaker = "The Desert Trader"
 intro = ["My compass fell into the oasis when a camel sneezed. Don't ask. Without it I get lost walking to my own stall.", "Fish around the pools and you might pull it out."]
 outro = ["My compass! It still points at the sea, bless it. Here's a finder's fee."]
 goal = { kind = "held", item = "quest_brass_compass", target = 1, unit = "compass" }
-reward = { bits_mult = 0.75 }
+minutes = 20
+reward = { items = { material_tin_ore = 20 } }  # TODO(balance)
 find = { item = "quest_brass_compass", skill = "fishing", chance = 0.04 }
 
 [[quest]]
@@ -182,7 +201,8 @@ speaker = "Amara the Nomad"
 intro = ["My people say the deepest pool in the desert holds fish older than the dunes. Reach fishing level 15 and I will show you where it hides."]
 outro = ["Fifteen. The old fish are waiting for you. Treat them kindly."]
 goal = { kind = "level", skill = "fishing", target = 15, unit = "" }
-reward = { bits_mult = 0.5 }
+minutes = 45
+reward = { items = { bait_squid_chunk = 8 } }
 
 [[quest]]
 id = "td_new_friend"
@@ -194,7 +214,8 @@ speaker = "Tamsin"
 intro = ["Everyone in the caravan has an animal friend but me. I asked the desert and it said: ask a stranger.", "So, stranger, could you find a pet in the wild and show me how it's done?"]
 outro = ["It's so soft! I'm going to name mine after the first star. Thank you, stranger."]
 goal = { kind = "pets_owned", target = 1, unit = "pets" }
-reward = { bits_mult = 0.5 }
+minutes = 30
+reward = { items = { food_pet_biscuit = 5 } }  # TODO(balance)
 
 [[quest]]
 id = "rb_under_scrap"
@@ -205,7 +226,8 @@ text = "Leave the mine safely 3 times."
 intro = ["Welcome to the Rust Belt. Everything here is built on what's under it. Go down the mine and walk out again in one piece, 3 times."]
 outro = ["You came back with all your fingers. Impressive."]
 goal = { kind = "stat", key = "mining_safe_exits", target = 3, unit = "safe exits" }
-reward = {}
+minutes = 15
+reward = { items = { material_silver_ore = 20 } }
 
 [[quest]]
 id = "rb_your_tool"
@@ -216,7 +238,8 @@ text = "Smith a tool."
 intro = ["Parts become tools at the Smithing page. Pick a base, a trim and an accent, and make something that is yours."]
 outro = ["Your very own tool. I'm getting emotional."]
 goal = { kind = "stat", key = "smithed_tools", target = 1, unit = "tools" }
-reward = {}
+minutes = 20
+reward = { items = { material_fine_bark = 10 } }
 
 [[quest]]
 id = "rb_forge"
@@ -228,6 +251,7 @@ speaker = "The Forge Smith"
 intro = ["The Forge here makes the weapons nobody else can. It wants two good parts and a pile of nits."]
 outro = ["Hot off the anvil! Be careful with that thing."]
 goal = { kind = "stat", key = "forged", target = 1, unit = "weapons" }
+minutes = 20
 reward = { items = { material_nit = 50 }, named = "foundry_maul_head" }
 
 [[quest]]
@@ -239,7 +263,8 @@ text = "Slay the Scrap Titan."
 intro = ["Something huge keeps stomping through the scrap piles. The locals call it the Scrap Titan. Make it stop."]
 outro = ["It's down! I think the whole belt just sighed with relief."]
 goal = { kind = "kills", enemy = "scrap_titan", target = 1, unit = "Scrap Titan" }
-reward = {}
+minutes = 30
+reward = { items = { material_beeswax = 5, food_stone_biscuit = 2 } }
 
 [[quest]]
 id = "rb_beacon_lens"
@@ -251,7 +276,8 @@ speaker = "Foreman Tilda"
 intro = ["See that dead tower on the ridge? The Beacon guided every ship into the Rust Belt, until its lens fell down a shaft.", "Whoever brings the lens back relights the Beacon. Go mining, and keep your eyes open."]
 outro = ["It still shines! Look at the whole belt light up. You've done a good thing here."]
 goal = { kind = "held", item = "quest_beacon_lens", target = 1, unit = "lens" }
-reward = { bits_mult = 0.5, items = { material_nit = 20 } }
+minutes = 10
+reward = { items = { material_nit = 20 } }  # TODO(balance)
 find = { item = "quest_beacon_lens", skill = "mining", chance = 0.15 }
 
 [[quest]]
@@ -263,7 +289,8 @@ text = "Upgrade your ship to tier 3."
 intro = ["Skylines on the horizon. Cadrega City is next, if the ship can take it."]
 outro = ["Fuel up and let's go see a real city."]
 goal = { kind = "ship_tier", target = 3, unit = "" }
-reward = { bits_mult = 2.0, part = true }
+minutes = 10
+reward = { items = { fish_sardine = 25 }, part = true }
 
 [[quest]]
 id = "rb_brisk_wrench"
@@ -275,7 +302,8 @@ speaker = "Forge-master Brisk"
 intro = ["I dropped my best wrench down a shaft. I've made a hundred tools since, and none of them fit my hand like that one.", "Go digging. It has my name scratched on the handle."]
 outro = ["That's the one! Feel the weight on that. Here, for your trouble."]
 goal = { kind = "held", item = "quest_brisk_wrench", target = 1, unit = "wrench" }
-reward = { bits_mult = 0.75 }
+minutes = 10
+reward = { items = { material_nit = 15 } }  # TODO(balance)
 find = { item = "quest_brisk_wrench", skill = "mining", chance = 0.15 }
 
 [[quest]]
@@ -288,7 +316,8 @@ speaker = "Foreman Tilda"
 intro = ["My crew won't go below row 10. Superstitious, the lot of them. Show them there's nothing down there but rock: reach row 20."]
 outro = ["Row 20 and not a scratch on you. I'll tell the crew. They won't believe me."]
 goal = { kind = "best", key = "mining_deepest_row", target = 20, unit = "rows" }
-reward = { bits_mult = 0.5 }
+minutes = 30
+reward = { items = { material_coal = 10 } }
 
 [[quest]]
 id = "rb_nits"
@@ -300,7 +329,8 @@ speaker = "Scrap-dealer Gus"
 intro = ["Nits, kid! Tiny scrap bits, everybody needs them. Show me a stash of 50 and I'll tell my buyers you're good for it."]
 outro = ["Fifty! Don't spend them all in one place. Okay, spend them wherever. Business is business."]
 goal = { kind = "held", item = "material_nit", target = 50, unit = "nits" }
-reward = { bits_mult = 0.5 }
+minutes = 40
+reward = { items = { material_nit = 20 } }
 
 [[quest]]
 id = "cc_city_soil"
@@ -311,7 +341,8 @@ text = "Plant 5 crops."
 intro = ["A city that grows its own food. I like it. Buy seeds and plant 5 of them."]
 outro = ["Green thumbs! Now we wait."]
 goal = { kind = "stat", key = "planted", target = 5, unit = "crops" }
-reward = {}
+minutes = 10
+reward = { items = { seed_apple = 5 } }
 
 [[quest]]
 id = "cc_harvest"
@@ -322,7 +353,8 @@ text = "Harvest 10 crops."
 intro = ["Crops don't pick themselves. Come back when they're ripe and harvest 10."]
 outro = ["Look at all that food. I may need a moment."]
 goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 10, unit = "crops" }
-reward = {}
+minutes = 30
+reward = { items = { material_fine_bark = 10 } }
 
 [[quest]]
 id = "cc_shipping"
@@ -333,7 +365,8 @@ text = "Ship a shipment."
 intro = ["The city pays well for crates. Fill a shipment and send it off from the Shipments page."]
 outro = ["Off it goes. Someone far away will eat well tonight."]
 goal = { kind = "stat", key = "shipments_shipped", target = 1, unit = "shipments" }
-reward = {}
+minutes = 20
+reward = { items = { material_gold_ore = 20 } }
 
 [[quest]]
 id = "cc_magic"
@@ -344,7 +377,8 @@ text = "Apply an enchant scroll to a tool."
 intro = ["A scroll can make a tool better than it has any right to be. Read one onto a tool you've smithed."]
 outro = ["Sparkly! I felt that from here."]
 goal = { kind = "stat", key = "enchants_applied", target = 1, unit = "enchants" }
-reward = {}
+minutes = 15
+reward = { items = { scroll_echo_strike = 2 } }
 
 [[quest]]
 id = "cc_onward"
@@ -355,7 +389,8 @@ text = "Upgrade your ship to tier 4."
 intro = ["There are islands in the clouds, the Aerial Glades. The ship needs another upgrade to get there."]
 outro = ["Up, up and away!"]
 goal = { kind = "ship_tier", target = 4, unit = "" }
-reward = { bits_mult = 2.0, part = true }
+minutes = 10
+reward = { items = { fish_swordfish = 10, material_sapphire = 10, material_fine_bark = 10 }, part = true }
 
 [[quest]]
 id = "cc_baker_flour"
@@ -367,7 +402,8 @@ speaker = "Baker Pim"
 intro = ["My ovens are cold and my flour sacks are empty. A baker with no flour is just a man in a hat.", "Harvest 15 crops for me and I can bake all week. You'll get the first loaf."]
 outro = ["Wonderful! The dough is rising already. Come back and I'll show you how we bake."]
 goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 15, unit = "crops" }
-reward = { bits_mult = 0.5 }
+minutes = 20
+reward = { items = { seed_apple = 5 } }  # TODO(balance)
 
 [[quest]]
 id = "cc_baker_bread"
@@ -380,7 +416,8 @@ after = "cc_baker_flour"
 intro = ["Now for the secret: bread is made, not found. Go to the Workbench and craft something yourself.", "Anything counts. A baker respects anyone who makes things."]
 outro = ["Made with your own hands! You're a baker at heart. Here's your loaf money."]
 goal = { kind = "stat", key = "crafted", target = 1, unit = "items" }
-reward = { bits_mult = 0.75 }
+minutes = 5
+reward = { items = { material_fine_bark = 10 } }  # TODO(balance)
 
 [[quest]]
 id = "cc_canal_ring"
@@ -392,7 +429,8 @@ speaker = "Madam Ines"
 intro = ["I dropped a ring from the Lantern Bridge years ago. Two names engraved on it, and one is scratched out. I won't tell you which.", "Fish the canals and you might bring it up."]
 outro = ["There it is. Some things are better returned than remembered. Thank you."]
 goal = { kind = "held", item = "quest_canal_ring", target = 1, unit = "ring" }
-reward = { bits_mult = 0.75 }
+minutes = 20
+reward = { items = { material_gold_ore = 15 } }  # TODO(balance)
 find = { item = "quest_canal_ring", skill = "fishing", chance = 0.04 }
 
 [[quest]]
@@ -404,7 +442,8 @@ text = "Fell 5 trees."
 intro = ["The forest up here grows on the clouds themselves. Take an axe and fell 5 trees."]
 outro = ["Wood! Real, floating wood."]
 goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 5, unit = "trees" }
-reward = {}
+minutes = 15
+reward = { items = { material_aged_feather = 3 } }
 
 [[quest]]
 id = "ag_other_brother"
@@ -416,7 +455,8 @@ speaker = "The Glade Wizard"
 intro = ["The Dune Wizard's brother lives up here. He imbues bindings, the other half of a weapon."]
 outro = ["Brothers! Always showing off. Take this key: you will want it for what comes next."]
 goal = { kind = "stat", key = "imbued:binding", target = 1, unit = "bindings" }
-reward = { items = { key_dungeon_t4 = 1 } }
+minutes = 20
+reward = { items = { key_dungeon_t4 = 1, spirit_of_storm = 1 } }
 
 [[quest]]
 id = "ag_depths"
@@ -427,7 +467,8 @@ text = "Clear a dungeon."
 intro = ["There's a dungeon key in your pocket. Open it from combat, find the boss and win."]
 outro = ["You walked out of a dungeon! I'd have fainted."]
 goal = { kind = "stat", key = "dungeons_cleared", target = 1, unit = "dungeons" }
-reward = {}
+minutes = 30
+reward = { items = { material_emerald = 13 } }
 
 [[quest]]
 id = "ag_regent"
@@ -438,7 +479,8 @@ text = "Slay the Clockwork Regent."
 intro = ["The Glades are ruled by a machine, the Clockwork Regent. It keeps ticking and it keeps taking. Stop it."]
 outro = ["Silence. Finally. I hadn't realised how loud ticking was."]
 goal = { kind = "kills", enemy = "clockwork_regent", target = 1, unit = "Clockwork Regent" }
-reward = {}
+minutes = 30
+reward = { items = { key_dungeon_t5 = 1, food_golden_sap = 2 } }
 
 [[quest]]
 id = "ag_onward"
@@ -449,7 +491,8 @@ text = "Upgrade your ship to tier 5."
 intro = ["The Star Kingdom is next. Royalty! I'm going to practise bowing."]
 outro = ["Smooth sailing, if you can call it sailing."]
 goal = { kind = "ship_tier", target = 5, unit = "" }
-reward = { bits_mult = 2.0, part = true }
+minutes = 10
+reward = { items = { crop_starfruit = 5, fish_marlin = 8 }, part = true }
 
 [[quest]]
 id = "ag_timber"
@@ -461,7 +504,8 @@ speaker = "Fenn the Cloud-Carpenter"
 intro = ["The old bridge between the islands is rotting. I can build a new one, but I need timber, and my back is not what it was.", "Fell 15 trees and I'll do the rest."]
 outro = ["Lovely timber. Walk across it when it's done, and don't look down."]
 goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 15, unit = "trees" }
-reward = { bits_mult = 0.5 }
+minutes = 10
+reward = { items = { material_aged_feather = 2 } }  # TODO(balance)
 
 [[quest]]
 id = "ag_heirloom_seed"
@@ -473,7 +517,8 @@ speaker = "Seedkeeper Linnea"
 intro = ["My family's heirloom seed went missing in the last harvest. One plump, stubborn seed, older than the Glades.", "I think it got mixed into somebody's crops. Keep harvesting and watch for it."]
 outro = ["It's whole! My grandmother's garden lives on. Thank you, truly."]
 goal = { kind = "held", item = "quest_heirloom_seed", target = 1, unit = "seed" }
-reward = { bits_mult = 0.75 }
+minutes = 20
+reward = { items = { crop_starfruit = 3 } }  # TODO(balance)
 find = { item = "quest_heirloom_seed", skill = "farming", chance = 0.05 }
 
 [[quest]]
@@ -486,7 +531,8 @@ speaker = "Wick the Post-Bird"
 intro = ["Squawk! I lost a letter in the canopy. A sealed one, wrapped in waxed cloth. The address is a hollow tree.", "Fell some trees and see what falls out. The post must go through!"]
 outro = ["Delivered! Well, nearly. I'll take it from here. The post must go through!"]
 goal = { kind = "held", item = "quest_sealed_letter", target = 1, unit = "letter" }
-reward = { bits_mult = 0.75 }
+minutes = 15
+reward = { items = { material_emerald = 5 } }  # TODO(balance)
 find = { item = "quest_sealed_letter", skill = "foraging", chance = 0.06 }
 
 [[quest]]
@@ -498,7 +544,8 @@ text = "Ship 3 shipments."
 intro = ["The Kingdom has a commission for you. Three shipments for the crown. Don't be late."]
 outro = ["The crown is pleased. That sentence was in a letter, so it must be true."]
 goal = { kind = "stat", key = "shipments_shipped", target = 3, unit = "shipments" }
-reward = {}
+minutes = 30
+reward = { items = { material_gilded_wedge = 3 } }
 
 [[quest]]
 id = "sk_masters_touch"
@@ -509,7 +556,8 @@ text = "Unlock a mastery node."
 intro = ["Real skill comes from mastery. Spend a mastery point on any skill's tree."]
 outro = ["You can feel the difference already, can't you?"]
 goal = { kind = "mastery_nodes", target = 1, unit = "nodes" }
-reward = {}
+minutes = 40
+reward = { items = { crop_ambrosia = 1 } }
 
 [[quest]]
 id = "sk_waters"
@@ -520,7 +568,8 @@ text = "Catch 25 fish."
 intro = ["The royal ponds have never been fished properly. Show them how."]
 outro = ["The king's cook weeps with joy."]
 goal = { kind = "skill_stat", skill = "fishing", field = "fish_caught", target = 25, unit = "fish" }
-reward = {}
+minutes = 40
+reward = { items = { fish_abyssal_angler = 3, bait_golden_roe = 10 } }
 
 [[quest]]
 id = "sk_onward"
@@ -531,7 +580,8 @@ text = "Upgrade your ship to tier 6."
 intro = ["There is one place left to go. The Void. I'd rather not, but I'm a coconut, what do I know."]
 outro = ["Last stop. Deep breath."]
 goal = { kind = "ship_tier", target = 6, unit = "" }
-reward = { bits_mult = 2.0, part = true }
+minutes = 10
+reward = { items = { material_emerald = 30 }, part = true }
 
 [[quest]]
 id = "sk_crown_gem"
@@ -543,7 +593,8 @@ speaker = "Orsolya the Royal Jeweller"
 intro = ["The old crown's centre stone was lost in the rock a hundred years ago. The new crown has a glass copy and everyone can tell.", "Mine the deep rock. A stone like that has a way of being noticed."]
 outro = ["Magnificent. The king will weep, and I will not mention the glass copy ever again."]
 goal = { kind = "held", item = "quest_crown_gem", target = 1, unit = "gem" }
-reward = { bits_mult = 0.75 }
+minutes = 15
+reward = { items = { material_gilded_wedge = 2 } }  # TODO(balance)
 find = { item = "quest_crown_gem", skill = "mining", chance = 0.12 }
 
 [[quest]]
@@ -556,7 +607,8 @@ speaker = "Chef Bastien"
 intro = ["The king demands a legendary fish for the banquet. A normal fish will not do. A normal fish would be an insult.", "Find one of the big ones and beat it, and the menu is saved."]
 outro = ["Magnifique! Oh, you caught it. I'd forgotten you had to bring it back alive. Never mind."]
 goal = { kind = "skill_stat", skill = "fishing", field = "bosses_beaten", target = 1, unit = "bosses" }
-reward = { bits_mult = 0.75 }
+minutes = 40
+reward = { items = { bait_golden_roe = 2 } }
 
 [[quest]]
 id = "sk_old_orchard"
@@ -568,7 +620,8 @@ speaker = "Gardener Plum"
 intro = ["The old orchard has gone wild and I can't plant a thing. It needs clearing: 20 trees should do it.", "Do that and I'll plant it in the king's favourite colour. He won't notice, he's colour blind."]
 outro = ["Room to plant at last. Next spring this will be the finest orchard in the kingdom."]
 goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 20, unit = "trees" }
-reward = { bits_mult = 0.5 }
+minutes = 15
+reward = { items = { material_gilded_wedge = 2 } }  # TODO(balance)
 
 [[quest]]
 id = "tv_what_void_took"
@@ -579,7 +632,8 @@ text = "Win 25 fights."
 intro = ["It's quiet here. Too quiet. Things stir in the dark. Win 25 fights and see what's left."]
 outro = ["Whatever was here, it's less of it now."]
 goal = { kind = "stat", key = "fights_won", target = 25, unit = "fights" }
-reward = {}
+minutes = 40
+reward = { items = { food_geode_feast = 2 } }
 
 [[quest]]
 id = "tv_storm_roc"
@@ -590,6 +644,7 @@ text = "Slay the Storm Roc."
 intro = ["Something with wings circles the dark. The Storm Roc. If we can beat it, nothing here can stop us."]
 outro = ["It's done. Thank you. I mean it."]
 goal = { kind = "kills", enemy = "storm_roc", target = 1, unit = "Storm Roc" }
+minutes = 45
 reward = { items = { key_dungeon_t7 = 1 } }
 
 [[quest]]
@@ -601,7 +656,8 @@ text = "The story so far ends here."
 intro = ["We made it. All seven lands. I wasn't sure we would.", "But the Void isn't empty. Something older sleeps below: the Hollow King, at the bottom of the deepest dungeon.", "That's a story for later. For now, rest. And thanks for carrying me this far."]
 outro = ["Until next time, friend."]
 goal = { kind = "ship_tier", target = 6, unit = "" }
-reward = { bits_mult = 3.0, part = true }
+minutes = 10
+reward = { items = { spirit_of_light = 1 }, part = true }
 
 [[quest]]
 id = "tv_echo"
@@ -613,7 +669,8 @@ speaker = "Sister Vael"
 intro = ["Nothing grows in the Void, they say. I think nobody planted anything with enough stubbornness.", "Help me with my garden: harvest 25 crops. Prove them wrong."]
 outro = ["Look, it's green. In the Void. I will never let anyone forget this."]
 goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 25, unit = "crops" }
-reward = { bits_mult = 0.5 }
+minutes = 30
+reward = { items = { seed_voidbloom = 3 } }
 
 [[quest]]
 id = "tv_ashen"
@@ -625,7 +682,8 @@ speaker = "Cinder the Carver"
 intro = ["Ashen wood is the only wood that keeps its shape out here. I carve little figures from it, one for every traveller who passed.", "Bring me wood: 25 trees' worth, and I will carve you one too."]
 outro = ["Here, a little figure of you. It looks a bit like a coconut, but I'm told that's a compliment."]
 goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 25, unit = "trees" }
-reward = { bits_mult = 0.5 }
+minutes = 30
+reward = { items = { material_living_vine = 5 } }
 
 [[quest]]
 id = "tv_shard"
@@ -637,5 +695,6 @@ speaker = "Nox the Hermit"
 intro = ["I have lived here for a long time. I listen to the dark, and the dark has started to hum.", "Somewhere in the deep rock is a shard of it. Bring it to me and I will tell you what it says."]
 outro = ["It hums my name. Thank you. I wish I hadn't asked."]
 goal = { kind = "held", item = "quest_void_shard", target = 1, unit = "shard" }
-reward = { bits_mult = 1.0 }
+minutes = 15
+reward = { items = { food_geode_feast = 1 } }  # TODO(balance)
 find = { item = "quest_void_shard", skill = "mining", chance = 0.12 }

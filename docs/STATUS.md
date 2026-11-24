@@ -34,4 +34,5 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 - Emoji upload state may lag the art: check with `scripts/upload_emojis.py` (dry run) before assuming; restart the bot after uploading.
 - Map tabs are buttons; places are listed by zone name; side quests are character stories (`after` chains, no fights); quest items (`category = "quest_item"`, one shared `ui_quest_item` emoji TODO art, teal colour, `find` rolls in `services/quests.py::roll_finds`): committed on master, art TODO `ui_quest_item`.
 - Named weapon parts (16 named parts in all areas 1-7, 5 set weapons at the Forge, the Heat of the forge quest gives one): merged, balance TODO (odds and skills). DESIGN.md "Named weapon parts".
+- Quest rewards by play time (`minutes` x `bits_per_minute` x `rate` per area, plus useful items per quest): built, balance TODO (minutes, rate, item counts). DESIGN.md "Quests".
 - Not built yet: fishing minigame rework, party versions of each skill, channel drops (`exts/economy/drops.py` is old Mongo code).

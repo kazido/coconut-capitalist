@@ -1271,13 +1271,16 @@ gives a named Core. TODO(balance): all odds, tiers and skills.
 
 ## Quests (the story and side quests)
 
-- **Data:** `configs/quests.toml`: `[companion]` (Coco, a placeholder), `[rewards] bits` (default per area) and `[[quest]]` rows: `id, area, chain (story | side), title, text,
-  speaker, intro/outro (dialogue lines), goal {kind, target, ...}, reward {bits_mult, items, part}`. The loader (`Registry._validate_quests`) checks every skill, stat field,
+- **Data:** `configs/quests.toml`: `[companion]` (Coco, a placeholder), `[rewards]` (`bits_per_minute` per area from `scripts/balance.py`, `rate` per area: the share of a minute a quest pays, tapering)
+  and `[[quest]]` rows: `id, area, chain (story | side), title, text, minutes (first guess of the play time the goal takes), speaker, intro/outro (dialogue lines), goal {kind, target, ...},
+  reward {items, part, named}`. The loader (`Registry._validate_quests`) checks every skill, stat field,
   enemy and item id. The draft is 51 quests: per area 3-5 story steps (optional, in order) and 3 side quests.
 - **Goals** read counters the game already keeps. `stat` / `skill_stat` / `kills` count from when the quest becomes active (a baseline is stored); `level`, `ship_tier`, `mastery_nodes`,
   `pets_owned`, `held`, `best` compare the current value. New counters: `fights_won`, `dungeons_cleared`, `planted`, `smithed_tools`/`smithed_weapons`, `forged`, `imbued:<core|binding>`,
   `enchants_applied`, `crafted`, `market_bought:<shop>`, `area_parts_bought`.
-- **Service** (`services/quests.py`): `status` (locked / active / ready / claimed + progress), `claim` (once, atomic; bits = area default x `bits_mult`, items, and a smithing part
+- **Rewards:** bits = `minutes` x `bits_per_minute[area]` x `rate[area]` (one-time, so they feel big; the rate tapers per area). Items fit the quest: an area's story items together give at
+  least half of the next ship tier's parts (a test checks it), fishing gives bait, farming seeds, smithing nits and parts, combat dungeon keys and pet food, imbuing a spirit.
+- **Service** (`services/quests.py`): `status` (locked / active / ready / claimed + progress), `claim` (once, atomic; bits = the reward formula above, items, and a smithing part
   rolled with the tier weights of area + 1), `ready_count`. An area's quests open once it is reached; a story step opens when the one before it is claimed. State: community key `quests:<uid>`.
 - **UI:** the Map's Quests tab (`screens/map.py` `QuestsPane`): story and side quests of the area (a dropdown looks at other reached areas), Talk (the intro dialogue, first time highlighted)
   and Claim (pays, then the outro dialogue). Finished quests can be claimed anywhere. Home lights the Map button, and the Map tab shows a "Quest ready" line.

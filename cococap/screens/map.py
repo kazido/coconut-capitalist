@@ -180,7 +180,7 @@ class ShopsPane(_MapPane):
 
 def _progress(s: quests.QuestStatus) -> str:
     unit = f" {s.quest.goal.unit}" if s.quest.goal.unit else ""
-    return f"{s.progress:,}/{s.target:,}{unit}"
+    return f"{s.progress:,}/{s.target:,}{unit} (~{s.quest.minutes} min)"
 
 
 def _reward_text(s: quests.QuestStatus) -> str:

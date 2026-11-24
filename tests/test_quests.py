@@ -40,8 +40,42 @@ def test_every_area_has_a_story_and_three_side_quests():
 
 
 def test_the_story_order_and_default_bits_cover_every_area():
-    assert len(RULES.bits) == len(REG.areas.areas)
+    assert len(RULES.bits_per_minute) == len(RULES.rate) == len(REG.areas.areas)
     assert [q.area for q in RULES.quests] == sorted((q.area for q in RULES.quests), key=AREAS.index)
+
+
+def test_every_quest_has_minutes_bits_and_a_reward_item_or_part():
+    for q in RULES.quests:
+        assert q.minutes > 0 and quests.reward_bits(q, REG) > 0, q.id
+        assert q.reward.items or q.reward.named or q.reward.part, q.id
+
+
+def test_quest_bits_are_minutes_times_the_area_minute_times_its_rate():
+    for q in RULES.quests:
+        index = REG.areas.area_index(q.area)
+        expected = q.minutes * RULES.bits_per_minute[index] * RULES.rate[index]
+        assert quests.reward_bits(q, REG) == round(expected), q.id
+
+
+def test_the_quest_rate_never_rises_with_area():
+    assert all(later <= earlier for earlier, later in zip(RULES.rate, RULES.rate[1:], strict=False))
+
+
+def test_area_one_pays_inside_the_economy_guard_band():
+    # the same 6k-25k bits an active minute that test_economy_guard.py holds a starter skill to
+    assert 6_000 <= RULES.bits_per_minute[0] <= 25_000
+
+
+def test_each_area_story_covers_half_of_the_next_ship_tier():
+    # ship tier N is the one that sails you to area N, so area i's story (the one ending in "onward") is paid for by ship_tiers[i]
+    for index, tier in enumerate(REG.areas.ship_tiers):
+        story = [q for q in RULES.quests if q.area == AREAS[index] and q.chain == "story"]
+        given: dict[str, int] = {}
+        for q in story:
+            for item_id, qty in q.reward.items.items():
+                given[item_id] = given.get(item_id, 0) + qty
+        for part, qty in tier.parts.items():
+            assert given.get(part, 0) >= -(-qty // 2), (AREAS[index], part, qty, given.get(part, 0))
 
 
 def test_a_bad_goal_fails_at_load(monkeypatch):
@@ -149,7 +183,7 @@ async def test_smithing_a_tool_counts_for_quests(db):
     from tests.test_smithing import give_part, smith_with
 
     user = await User.get(1)
-    ids = {slot: (await give_part(user, slot, 1, [])).id for slot in ("base", "trim", "accent")}
+    ids = {slot: (await give_part(user, slot, 1, [])).id for slot in ("base", "trim")}  # tools take 2 parts now
     await smith_with(user, ids)
     assert await user.get_stat("smithed_tools") == 1 and await user.get_stat("smithed_weapons") == 0
 

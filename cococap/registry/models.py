@@ -2321,7 +2321,6 @@ class QuestFind(_Data):
 
 
 class QuestReward(_Data):
-    bits_mult: float = Field(default=1.0, ge=0)  # x the area's default bits (`[rewards] bits`)
     items: dict[str, int] = Field(default_factory=dict)
     part: bool = False  # a smithing part, rolled like a level milestone (tier weights of area + 1)
     named: str = ""  # a named weapon part (configs/named_weapons.toml id), given at its own tier
@@ -2333,6 +2332,7 @@ class Quest(_Data):
     chain: Literal["story", "side"]
     title: str
     text: str  # the one line on the Quests page
+    minutes: int = Field(ge=1)  # how long the goal takes a player who just arrived in the area (the Quests tab shows "~N min")
     speaker: str = "companion"  # "companion" or an NPC name
     intro: list[str] = Field(default_factory=list)  # dialogue, one line per Continue, the first time you open the quest
     outro: list[str] = Field(default_factory=list)  # dialogue on Claim
@@ -2357,7 +2357,8 @@ class Companion(_Data):
 
 class QuestRules(_Data):
     companion: Companion
-    bits: list[int] = Field(min_length=1)  # default reward bits per area (index = area index); a quest pays this x bits_mult
+    bits_per_minute: list[int] = Field(min_length=1)  # bits an active minute of that area's skills pays (index = area index)
+    rate: list[float] = Field(min_length=1)  # share of that minute a quest pays, per area (tapers: later areas pay less)
     quests: list[Quest] = Field(default_factory=list, alias="quest")
 
     model_config = ConfigDict(frozen=True, extra="forbid", populate_by_name=True)

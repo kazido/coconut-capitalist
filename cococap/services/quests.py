@@ -76,7 +76,9 @@ async def current_value(user: User, goal: QuestGoal, registry: Registry | None =
 def reward_bits(quest: Quest, registry: Registry | None = None) -> int:
     reg = registry or get_registry()
     index = reg.areas.area_index(quest.area)
-    return round(rules(reg).bits[index] * quest.reward.bits_mult)
+    area_rules = rules(reg)
+    # minutes of play the goal takes x what an active minute pays in that area x the share a quest pays there
+    return round(quest.minutes * area_rules.bits_per_minute[index] * area_rules.rate[index])
 
 
 def _available(quest: Quest, data: dict, highest: int, reg: Registry) -> tuple[bool, str | None]:

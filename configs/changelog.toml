@@ -22,6 +22,15 @@ Some quests ask for a **Quest Item**: a one-time find that turns up while you fi
 
 [[entry]]
 date = "2026-11-23"
+title = "Quests pay for your time and give useful items"
+major = false
+body = """
+- Quests now pay about what an active minute of that area earns, for the time the goal takes (each quest shows "~N min").
+- Every quest gives useful items: bait, seeds, pet food, dungeon keys, spirits, and materials for your next ship.
+"""
+
+[[entry]]
+date = "2026-11-23"
 title = "Named weapons: rare named parts from specific monsters"
 major = true
 body = """
