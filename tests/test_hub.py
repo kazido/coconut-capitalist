@@ -2023,7 +2023,7 @@ async def test_back_goes_up_one_level_instead_of_undoing_the_last_click(db):
 
 def test_only_tools_cannot_be_sold():
     reg = get_registry()
-    assert [i.id for i in reg.items.values() if not i.is_instance and not i.sellable] == []
+    assert [i.id for i in reg.items.values() if not i.is_instance and not i.is_quest and not i.sellable] == []
     assert all(not i.sellable for i in reg.items.values() if i.is_instance)
 
 

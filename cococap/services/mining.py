@@ -25,7 +25,7 @@ from cococap.registry.loader import BOMB_ITEM
 from cococap.registry.models import MiningRules, MineSite, MineType, Milestone, RiskLabel
 from cococap.services.equipment import equipped_stats
 from cococap.services.loot import roll_table, skewed_roll
-from cococap.services import accessories, areas, pets, scrolls, smithing, stars
+from cococap.services import accessories, areas, pets, quests, scrolls, smithing, stars
 from cococap.services.party import xp_multiplier
 from cococap.user import User
 
@@ -865,6 +865,7 @@ async def settle_run(user: User, run: MineRun, registry: Registry | None = None)
     for item_id, n in smithing.roll_extras(run.rng, registry).items():  # element spirits (any skill drops any)
         run.haul[item_id] += n
     accessory = await accessories.maybe_drop_accessory(user, "mining", run.rng, registry)  # one accessory roll per run banked
+    run.haul.update(await quests.roll_finds(user, "mining", run.rng, registry))  # a quest item an open quest of this area is waiting for
     if run.mine_type.scroll and run.rng.random() < 1 / run.mine_type.scroll.odds:  # a mine type's own scroll: 1 in `odds` banked runs of it
         run.haul[run.mine_type.scroll.item] += 1
     if run.reached_top and run.outcome != "collapse" and run.rng.random() < 1 / rules.descent.second_wind_odds:  # Second Wind's scroll: runs that got to the top label

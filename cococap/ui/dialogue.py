@@ -85,15 +85,17 @@ class DialogueScreen(Screen):
     id = "dialogue"
 
     def __init__(self, nav, name: str, portrait_id: str, lines: list[str], then: Handler, emoji: str | None = None,
-                 once: str | None = None):
+                 once: str | None = None, italic: bool = True):
         super().__init__(nav)
         self.name, self.portrait_id, self.lines, self.then, self.emoji = name, portrait_id, lines or ["..."], then, emoji
         self.once = once  # play only the first time (see the module doc)
+        self.italic = italic  # shopkeepers speak in italics; quest givers speak plainly
         self.label = name
         self.at = 0
 
     async def build(self) -> Page:
-        said = section(f"### {self.name}\n*\"{self.lines[self.at]}\"*", accessory=thumb("attachment://portrait.png"))
+        line = self.lines[self.at]
+        said = section(f"### {self.name}\n" + (f"*\"{line}\"*" if self.italic else f"\"{line}\""), accessory=thumb("attachment://portrait.png"))
         cont = button("Continue", emoji=emojis.icon("next", "➡️"), style=discord.ButtonStyle.primary, on_click=self._continue)
         body = [said, row(cont)]
         return Page(self.name, body, accent=discord.Colour.gold().value, files=[("portrait.png", portrait(self.portrait_id))])

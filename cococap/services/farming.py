@@ -22,7 +22,7 @@ from cococap.errors import GameRuleError
 from cococap.models.skills.farming import Farming, Plot
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
-from cococap.services import accessories, areas, pets, scrolls, smithing, stars
+from cococap.services import accessories, areas, pets, quests, scrolls, smithing, stars
 from cococap.services.equipment import EffectiveStats, equipped_stats
 from cococap.services.loot import roll_drop, scale_amount
 from cococap.services.party import xp_multiplier
@@ -576,6 +576,7 @@ async def harvest(
     for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits (any skill drops any)
         extras[item_id] = extras.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "farming", rng, reg)  # one accessory roll per harvest
+    extras.update(await quests.roll_finds(user, "farming", rng, reg))  # a quest item an open quest of this area is waiting for
     wild_pet = await pets.maybe_find_wild(user, "farming", taken["zone"], rng, reg)  # one wild pet roll per harvest
     anomaly = rng.randint(1, rules.anomaly_odds) == 1
     if crop_scroll := reg.item(taken["crop"]).crop.scroll:  # a rare scroll only this crop drops: 1 in its odds harvests

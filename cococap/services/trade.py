@@ -108,7 +108,7 @@ def dismiss_receipt(user_id: int) -> None:
 def can_send(item_id: str, registry: Registry | None = None) -> bool:
     """Stackable items only: tools and other one-of-a-kind gear stay with their owner."""
     item = (registry or get_registry()).find_item(item_id)
-    return item is not None and not item.is_instance
+    return item is not None and not item.is_instance and not item.is_quest
 
 
 async def tradable(user: User, registry: Registry | None = None) -> dict[str, int]:

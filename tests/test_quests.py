@@ -212,3 +212,60 @@ async def test_the_map_tab_says_when_a_quest_is_ready_and_home_lights_the_map(db
 
     sections = [c for c in nav.walk_children() if isinstance(c, discord.ui.Section) and "Map" in " ".join(getattr(t, "content", "") for t in c.children)]
     assert sections[0].accessory.style == discord.ButtonStyle.success
+
+
+# ---- quest items, side-quest stories, tabs ----------------------------------------------------------------------------------------------
+FINDS = [q for q in RULES.quests if q.find is not None]
+
+
+def test_quest_items_are_unsellable_and_have_their_own_label():
+    assert FINDS
+    for q in FINDS:
+        item = REG.item(q.find.item)
+        assert item.is_quest and not item.sellable and not item.buyable and item.rarity_name == "Quest Item"
+        assert q.goal.kind == "held" and q.goal.item == item.id and q.find.skill in REG.areas.areas[REG.areas.area_index(q.area)].skills
+
+
+def test_side_quests_are_told_by_a_character_and_not_about_fighting():
+    for q in RULES.quests:
+        if q.chain == "side":
+            assert q.speaker != "companion" and q.intro and q.outro, q.id
+            assert q.goal.kind != "kills", q.id
+
+
+def test_a_two_part_side_quest_waits_for_its_first_part():
+    second = next(q for q in RULES.quests if q.after)
+    assert RULES.quest(second.after).area == second.area
+
+
+class _AlwaysLucky(random.Random):
+    def random(self) -> float:  # every chance roll succeeds
+        return 0.0
+
+
+async def test_a_quest_item_turns_up_only_while_its_quest_is_open_and_is_handed_in(db):
+    quest = next(q for q in FINDS if q.chain == "side")
+    user = await User.get(1)
+    lucky = _AlwaysLucky()
+    await reach(user, quest.area)
+    assert await quests.roll_finds(user, "combat", lucky, REG) == {}  # (not this skill)
+    assert await quests.roll_finds(user, quest.find.skill, lucky, REG) == {}  # (not opened yet)
+    await quests.refresh(user, REG)
+    got = await quests.roll_finds(user, quest.find.skill, lucky, REG)
+    assert got == {quest.find.item: 1}
+    await user.add_item(quest.find.item)
+    assert await quests.roll_finds(user, quest.find.skill, lucky, REG) == {}  # (held: never a second one)
+    assert (await status_of(user, quest.id)).state == quests.READY
+    await quests.claim(user, quest.id, REG)
+    assert await user.item_quantity(quest.find.item) == 0  # (handed in and gone)
+    assert await quests.roll_finds(user, quest.find.skill, lucky, REG) == {}  # (claimed: never again)
+
+
+async def test_the_map_tabs_are_buttons_and_the_map_lists_places_by_name(db):
+    from tests.test_hub import all_text, buttons, hub
+
+    nav, _ = await hub("map")
+    labels = [b.label for b in buttons(nav)]
+    assert {"Map", "Shops", "Quests"} <= set(labels)
+    first = REG.locations["fishing"][0]
+    assert first.name in all_text(nav)

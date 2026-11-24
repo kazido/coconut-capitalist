@@ -34,7 +34,7 @@ def totals_line(bits: int = 0, xp: int = 0) -> str:
 
 
 def rarity_name(item: Item) -> str:
-    return Rarities.from_value(item.rarity).rarity_name
+    return item.rarity_name
 
 
 def drop_rate_line(item: Item, odds: Odds | None) -> str:

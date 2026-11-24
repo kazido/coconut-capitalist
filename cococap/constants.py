@@ -96,6 +96,11 @@ class Rarities(Enum):
         return cls(value)
 
 
+# Quest items have no rarity: their own label and colour (a teal nothing else uses).
+QUEST_ITEM_LABEL = "Quest Item"
+QUEST_ITEM_COLOUR = 0x1ABC9C
+
+
 IMAGES_REPO = "https://raw.githubusercontent.com/kazido/images/main"
 
 

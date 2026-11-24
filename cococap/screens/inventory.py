@@ -3,7 +3,7 @@ import re
 import discord
 
 from cococap import emojis
-from cococap.constants import Rarities
+from cococap.constants import QUEST_ITEM_COLOUR, Rarities
 from cococap.registry import get_registry
 from cococap.services import smithing
 from cococap.services.equipment import TOOL_FOR_SKILL, skill_for_tool
@@ -38,7 +38,9 @@ class InventoryScreen(Screen):
         entries = inventory_entries(items, await self.user.instances(), equipped)
         if self.inspecting:
             if detail := await self._detail(self.inspecting, items):
-                return Page("Inventory", [*self.note_block(), *detail, row(button("Back", on_click=self._back))], accent=0x99B0A2)
+                item = get_registry().find_item(self.inspecting.partition(":")[2]) if self.inspecting.startswith("item:") else None
+                return Page("Inventory", [*self.note_block(), *detail, row(button("Back", on_click=self._back))],
+                            accent=QUEST_ITEM_COLOUR if item is not None and item.is_quest else 0x99B0A2)  # (quest items have their own colour, no rarity)
             self.inspecting = None  # it is gone (sold, smithed away): fall back to the list
         lines = [line for _, line in entries]
         body = [*self.note_block()]
@@ -104,7 +106,7 @@ class InventoryScreen(Screen):
             qty = items.get(ident, 0)
             if item is None or qty <= 0:
                 return None
-            head = f"### {item.display}\n×{qty:,}  ·  {emojis.bits(item.sell_price)} each\n"
+            head = f"### {item.display}\n×{qty:,}  ·  " + (f"**{item.rarity_name}**" if item.is_quest else f"{emojis.bits(item.sell_price)} each") + "\n"
             return [section_art(head + item_attributes(item), emojis.image_url("item", item.id))]
         inst = await self.user.instance(int(ident))
         if inst is None or not inst.template_id.startswith("part_"):

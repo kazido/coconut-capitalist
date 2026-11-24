@@ -8,7 +8,7 @@ under Discord's component limit). Open a tab directly with `open_screen(interact
 
 import discord
 
-from cococap.ui.components import select
+from cococap.ui.components import button, row, select
 from cococap.ui.nav import Page, Screen
 
 
@@ -18,6 +18,7 @@ class TabsScreen(Screen):
     tab_placeholder = "Choose a tab"
     hidden_tabs: tuple[str, ...] = ()  # panes reached only by a direct link (a button elsewhere), never listed in the dropdown
     tab_menu = True  # False: the host switches panes itself (self.tab = ...) and shows no dropdown
+    tab_buttons = False  # True: a row of tab buttons (the open tab lit) instead of a dropdown; for a few tabs that are used all the time
 
     def __init__(self, nav):
         super().__init__(nav)
@@ -83,6 +84,12 @@ class TabsScreen(Screen):
     async def build(self) -> Page:
         page = await self.pane.build()
         if self.tab_menu and len(self.panes) > len(self.hidden_tabs) + 1 and self._tab not in self.hidden_tabs and not self.pane.locked:  # (mid-action the page cannot be left: no point drawing a dead dropdown)
+            if self.tab_buttons:
+                tabs = [button(cls.label, emoji=cls.emoji or None, on_click=self._open(key),
+                               style=discord.ButtonStyle.primary if key == self._tab else discord.ButtonStyle.secondary)
+                        for key, cls in self.panes.items() if key not in self.hidden_tabs]
+                page.body.insert(0, row(*tabs))
+                return page
             options = [
                 discord.SelectOption(label=cls.label, value=key, emoji=cls.emoji or None, default=key == self._tab)
                 for key, cls in self.panes.items() if key not in self.hidden_tabs
@@ -90,6 +97,13 @@ class TabsScreen(Screen):
             menu = select(self.tab_placeholder, options, self._pick)
             page.body.insert(0, discord.ui.ActionRow(menu))
         return page
+
+    def _open(self, key: str):
+        async def go(interaction: discord.Interaction) -> None:
+            self.tab = key
+            await self.nav.refresh(interaction)
+
+        return go
 
     async def _pick(self, interaction: discord.Interaction, values: list[str]) -> None:
         self.tab = values[0]

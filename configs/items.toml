@@ -2578,3 +2578,97 @@ rarity = 5
 category = "key_item"
 price = 0
 sell_price = 250000  # TODO(balance)
+
+
+# ---- Quest items (see configs/quests.toml `find`): found ONCE while their quest is open, cannot be sold or traded, handed in and gone.
+# They have no rarity: they share the Quest Item label, a teal colour and ONE emoji (ui_quest_item, ART TODO; a scroll glyph until then).
+
+[quest_old_locket]
+name = "Marlo's Locket"
+description = "A tarnished silver locket, green with weed. A tiny portrait inside has worn away."
+wiki = "Old Marlo the ferryman lost it in the shallows. Found while fishing at Slime Hill during his quest."
+emoji = "📜"
+rarity = 1
+skill = "fishing"
+category = "quest_item"
+
+[quest_oasis_seal]
+name = "Oasis Seal"
+description = "A heavy clay seal stamped with a palm. Whoever held it once ruled the oasis."
+wiki = "Part of the Twilight Desert story. Found while fishing in the desert pools."
+emoji = "📜"
+rarity = 1
+skill = "fishing"
+category = "quest_item"
+
+[quest_brass_compass]
+name = "Brass Compass"
+description = "The needle spins lazily and never points north. It points at the sea."
+wiki = "The Desert Trader's lost compass. Found while fishing in the Twilight Desert."
+emoji = "📜"
+rarity = 1
+skill = "fishing"
+category = "quest_item"
+
+[quest_beacon_lens]
+name = "Beacon Lens"
+description = "A fist-sized lens of old glass. It still throws a little light."
+wiki = "Part of the Rust Belt story. Found while mining in the Rust Belt."
+emoji = "📜"
+rarity = 1
+skill = "mining"
+category = "quest_item"
+
+[quest_brisk_wrench]
+name = "Brisk's Wrench"
+description = "A massive wrench with a name scratched into the handle: BRISK."
+wiki = "Forge-master Brisk dropped it down a shaft. Found while mining in the Rust Belt."
+emoji = "📜"
+rarity = 1
+skill = "mining"
+category = "quest_item"
+
+[quest_canal_ring]
+name = "Canal Ring"
+description = "A gold ring engraved with two names, one scratched out."
+wiki = "Madam Ines dropped it from a bridge years ago. Found while fishing in Cadrega City."
+emoji = "📜"
+rarity = 1
+skill = "fishing"
+category = "quest_item"
+
+[quest_heirloom_seed]
+name = "Heirloom Seed"
+description = "One plump, patient seed that has outlived three gardens."
+wiki = "Seedkeeper Linnea's family seed. Found while harvesting in the Aerial Glades."
+emoji = "📜"
+rarity = 1
+skill = "farming"
+category = "quest_item"
+
+[quest_sealed_letter]
+name = "Sealed Letter"
+description = "A letter wrapped in wax and waxed cloth. The address is a hollow tree."
+wiki = "The post-bird Wick lost it. Found while felling trees in the Aerial Glades."
+emoji = "📜"
+rarity = 1
+skill = "foraging"
+category = "quest_item"
+
+[quest_crown_gem]
+name = "Crown Gem"
+description = "The centre stone of the old crown, cut a hundred years ago and lost in the rock."
+wiki = "The royal jeweller wants it back. Found while mining in the Star Kingdom."
+emoji = "📜"
+rarity = 1
+skill = "mining"
+category = "quest_item"
+
+[quest_void_shard]
+name = "Void Shard"
+description = "A sliver of nothing in the shape of glass. It is cold, and it hums."
+wiki = "Found while mining in the Void for the hermit Nox."
+emoji = "📜"
+rarity = 1
+skill = "mining"
+category = "quest_item"

@@ -279,6 +279,16 @@ class Registry:
             if g.kind == "held" and g.item not in self.items:
                 problems.append(f"{where}: unknown item '{g.item}'")
             problems += [f"{where}: reward item '{i}' does not exist" for i in q.reward.items if i not in self.items]
+            if q.find is not None:
+                item = self.items.get(q.find.item)
+                if item is None or not item.is_quest:
+                    problems.append(f"{where}: find item '{q.find.item}' must be a quest_item")
+                if g.kind != "held" or g.item != q.find.item:
+                    problems.append(f"{where}: a quest with a find must have the goal held of that same item")
+            if g.kind == "held" and (item := self.items.get(g.item)) is not None and item.is_quest and (q.find is None or q.find.item != g.item):
+                problems.append(f"{where}: a quest item goal needs a `find` that hands out '{g.item}'")
+            if q.after and q.after not in {x.id for x in self.quests.quests}:
+                problems.append(f"{where}: unknown `after` quest '{q.after}'")
         return problems
 
     def _validate_named(self) -> list[str]:

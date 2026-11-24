@@ -24,6 +24,7 @@ from cococap.services import accessories, areas, shop, smithing, stars
 from cococap.services.equipment import EffectiveStats, equipped_stats
 from cococap.services.loot import roll_drop, roll_table
 from cococap.services import pets
+from cococap.services import quests as story_quests  # (fishing has its own `quests` function: the daily/weekly fish quests)
 from cococap.services.party import xp_multiplier
 from cococap.user import InsufficientFunds, User
 
@@ -792,6 +793,7 @@ async def land(user: User, cast: Cast, registry: Registry | None = None, now: fl
     for item_id, n in smithing.roll_extras(rng or random.Random(), reg).items():  # element spirits (any skill drops any)
         extras[item_id] = extras.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "fishing", rng or random.Random(), reg)  # one accessory roll per catch
+    extras.update(await story_quests.roll_finds(user, "fishing", rng, reg))  # a quest item an open quest of this area is waiting for
     water_no = next((i for i, w in enumerate(rules.waters, 1) if cast.water is not None and w.id == cast.water.id), 1)
     wild_pet = await pets.maybe_find_wild(user, "fishing", water_no, rng or random.Random(), reg)  # one wild pet roll per catch
     for item_id, quantity in extras.items():

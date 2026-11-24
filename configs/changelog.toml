@@ -11,6 +11,17 @@
 
 [[entry]]
 date = "2026-11-23"
+title = "Map tabs, places by name, and quest stories"
+major = true
+body = """
+The Map now has **tabs** (Map, Shops, Quests) instead of a dropdown, and every place you can work is listed **by its own name** (Cloudpine Grove, the Salt Pond...) with an Open button that takes you straight there.
+Quest dialogue is plain text now.
+Side quests are small stories told by the people of each area: help the baker, return a lost locket, clear an orchard.
+Some quests ask for a **Quest Item**: a one-time find that turns up while you fish, mine, chop or harvest in that area once the quest is open. It can't be sold or traded, and it is handed in and gone when you claim the quest.
+"""
+
+[[entry]]
+date = "2026-11-23"
 title = "Named weapons: rare named parts from specific monsters"
 major = true
 body = """

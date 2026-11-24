@@ -29,7 +29,7 @@ from cococap.models.skills.foraging import Foraging
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import ForagingRules, Grain, Species, Wedge
-from cococap.services import accessories, releaf, smithing, stars
+from cococap.services import accessories, quests, releaf, smithing, stars
 from cococap.services.equipment import EffectiveStats, equipped_stats
 from cococap.services import pets
 from cococap.services.loot import roll_drop, scale_amount, skewed_roll
@@ -509,6 +509,7 @@ async def fell_private(user: User, tree: Tree, rng: random.Random, registry: Reg
     for item_id, n in smithing.roll_extras(rng, reg).items():  # element spirits (any skill drops any)
         drops[item_id] = drops.get(item_id, 0) + n
     accessory = await accessories.maybe_drop_accessory(user, "foraging", rng, reg)  # one accessory roll per tree felled
+    drops.update(await quests.roll_finds(user, "foraging", rng, reg))  # a quest item an open quest of this area is waiting for
     wild_pet = await pets.maybe_find_wild(user, "foraging", tree.zone, rng, reg)  # one wild pet roll per tree felled
     for scroll in roll_tree_scrolls(tree, rng, reg):  # a rare scroll per source (its species, its grain), one roll each whatever the size
         drops[scroll] += 1

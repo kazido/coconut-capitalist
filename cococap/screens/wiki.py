@@ -67,7 +67,7 @@ class WikiScreen(Screen):
         if shown:
             parts.append(row(select(f"Pick an item ({self.page + 1}/{pages})...", [
                 discord.SelectOption(label=i.name, value=i.id, emoji=i.emoji or None, default=i.id == self.item,
-                                     description=Rarities.from_value(i.rarity).rarity_name) for i in shown], self._pick_item)))
+                                     description=i.rarity_name) for i in shown], self._pick_item)))
         if pages > 1:
             parts.append(row(button(emoji=emojis.icon('prev', '◀️'), disabled=self.page == 0, on_click=self._turn(-1)),
                              button(f"{self.page + 1}/{pages}", disabled=True),

@@ -9,6 +9,7 @@ State is one small JSON document per player in services.community, `quests:<uid>
 """
 
 import random
+from collections import Counter
 from dataclasses import dataclass
 
 from cococap.errors import GameRuleError
@@ -83,6 +84,8 @@ def _available(quest: Quest, data: dict, highest: int, reg: Registry) -> tuple[b
     area = reg.areas.areas[reg.areas.area_index(quest.area)]
     if reg.areas.area_index(quest.area) > highest:
         return False, f"Reach {area.name}"
+    if quest.after and quest.after not in data["claimed"]:
+        return False, f"Finish {rules(reg).quest(quest.after).title}"
     if quest.chain == "story":
         chain = [q for q in rules(reg).quests if q.area == quest.area and q.chain == "story"]
         at = chain.index(quest)
@@ -137,6 +140,25 @@ async def status(user: User, area: str | None = None, registry: Registry | None 
     return out
 
 
+async def roll_finds(user: User, skill: str, rng: random.Random | None = None, registry: Registry | None = None) -> Counter:
+    """The quest items one action of `skill` turns up: for each ACTIVE quest of the area you are in that wants this skill's find and whose item you
+    do not hold yet, one roll at the quest's chance. Each item can be found only while its quest is open, so it is only ever got once."""
+    reg = registry or get_registry()
+    wanted = [q for q in rules(reg).quests if q.find is not None and q.find.skill == skill]
+    found: Counter = Counter()
+    if not wanted:
+        return found
+    data = await community.read(_key(user.id), _DEFAULT)
+    here = reg.areas.areas[(await areas.state(user, reg)).current].id
+    dice = rng or random.Random()
+    for q in wanted:
+        if q.area != here or q.id not in data["active"] or q.id in data["claimed"]:
+            continue
+        if await user.item_quantity(q.find.item) < q.goal.target and dice.random() < q.find.chance:
+            found[q.find.item] += 1
+    return found
+
+
 async def ready_count(user: User, registry: Registry | None = None) -> int:
     return sum(1 for s in await status(user, None, registry) if s.state == READY)
 
@@ -164,6 +186,8 @@ async def claim(user: User, quest_id: str, registry: Registry | None = None, rng
     # (marked claimed first, in one atomic step: two clicks at once pay once)
     if not await community.update(_key(user.id), _DEFAULT, mark):
         raise GameRuleError("You already claimed that quest.")
+    if quest.find is not None:  # the quest item is handed in and gone (a quest item can never be sold or traded away)
+        await user.remove_item(quest.find.item, quest.goal.target)
     bits = reward_bits(quest, reg)
     if bits:
         await user.add_bits(bits)

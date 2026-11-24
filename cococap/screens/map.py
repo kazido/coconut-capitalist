@@ -4,7 +4,7 @@ import discord
 
 from cococap import emojis, map_runtime
 from cococap.registry import get_registry
-from cococap.services import areas, forge, market, quests
+from cococap.services import areas, farming, forge, market, quests
 from cococap.services.stats import SKILL_PAGE_ICONS
 from cococap.screens.shop import BlackMarketPane, MerchantPane
 from cococap.ui import Page, Screen
@@ -14,6 +14,10 @@ from cococap.ui.components import button, gallery, row, section, section_art, se
 
 # skill -> the screen that plays it
 SKILL_SCREENS = {"fishing": "fish", "combat": "combat", "mining": "mining", "farming": "farm", "foraging": "forage"}
+
+
+# what the player is doing when a quest item can turn up (the Quests page tells them)
+FIND_VERBS = {"fishing": "fish", "mining": "mine", "foraging": "fell trees", "farming": "harvest"}
 
 
 class _MapPane(Screen):
@@ -43,8 +47,6 @@ class WorldPane(_MapPane):
         head = f"### {here.emoji} {here.name}\n-# {here.description}"
         body = [*self.note_block(), gallery("attachment://map.png"), section_art(head, ship_art), sep()]  # (the ship's picture sits beside where you are)
         body += await self._skill_rows(st.current)
-        if (bonus := areas.rotating_location(reg)) is not None and bonus.area == here.id:
-            body.append(text(f"-# {emojis.icon('sparkle', '✨')} Today's bonus spot: {bonus.emoji} **{bonus.name}** ({bonus.skill})"))
         if ready := [s for s in await quests.status(self.user, None, reg) if s.state == quests.READY]:
             more = f" (+{len(ready) - 1} more)" if len(ready) > 1 else ""
             body.append(text(f"-# {emojis.icon('quest', '📜')} Quest ready: **{ready[0].quest.title}**{more}, see Quests"))
@@ -55,19 +57,31 @@ class WorldPane(_MapPane):
         return Page("Map", body, accent=0x2E86C1, files=[("map.png", map_runtime.render_map(st.current, st.highest))])
 
     async def _skill_rows(self, area_index: int) -> list:
-        """One row per OPEN skill this area has, with an Open button. A skill that is still shut is hidden (owner): the
+        """One row per place you can work here (the zone's own name and icon, the skill small underneath), with an Open button that
+        goes straight to that place. A skill that is still shut, or a place your level has not reached, is hidden (owner): the
         level-up or arrival that opens it says so."""
         reg = get_registry()
         here = reg.areas.areas[area_index]
-        names = [s for s in SKILL_SCREENS if s in here.skills]
+        bonus = areas.rotating_location(reg)
         out = []
-        for name in names:
-            if not await areas.is_open(self.user, name, reg):
-                continue
+        for name in (s for s in SKILL_SCREENS if s in here.skills):
             icon = emojis.skill(name, SKILL_PAGE_ICONS[name])
-            out.append(section(f"### {icon} {name.title()}", accessory=button("Open", style=discord.ButtonStyle.primary,
-                                                      on_click=self._opener(SKILL_SCREENS[name]))))
+            for loc in await areas.open_location_list(self.user, name, reg):
+                today = f"  ·  {emojis.icon('sparkle', '✨')} today's bonus spot" if bonus is not None and bonus.id == loc.id and bonus.skill == name else ""
+                out.append(section(f"### {loc.emoji} {loc.name}\n-# {icon} {name.title()}{today}",
+                                   accessory=button("Open", style=discord.ButtonStyle.primary, on_click=self._go_to(name, loc))))
         return out
+
+    def _go_to(self, skill: str, loc):
+        """Open the skill's own page with this place already chosen (the same choice its own dropdown would make)."""
+        async def go(interaction: discord.Interaction) -> None:
+            if skill == "farming":
+                await farming.set_zone(self.user, loc.n)
+            else:
+                await self.user.set_zone(skill, str(loc.n) if skill == "foraging" else loc.id)  # (foraging saves the forest's number)
+            await self.go(interaction, SKILL_SCREENS[skill])
+
+        return go
 
     @staticmethod
     def _sail_options(st, reg) -> list[discord.SelectOption]:
@@ -219,7 +233,7 @@ class QuestsPane(_MapPane):
                 elif s.state == quests.LOCKED:
                     body.append(text(f"-# 🔒 {s.quest.title}: {s.unlocked_by}"))
                 else:
-                    body.append(await self._section(s, talk_button=False))
+                    body.append(await self._section(s, talk_button=True))
         if not story and not side:
             body.append(text("No quests here."))
         if options := await self._area_options(st, reg):
@@ -229,6 +243,9 @@ class QuestsPane(_MapPane):
     async def _section(self, s: quests.QuestStatus, talk_button: bool):
         reg = get_registry()
         line = f"### {s.quest.title}\n{s.quest.text}\n-# {_progress(s)}  ·  Reward: {_reward_text(s)}"
+        if find := s.quest.find:
+            item = reg.item(find.item)
+            line += f"\n-# {item.emoji} Quest item: it turns up while you {FIND_VERBS[find.skill]} in {reg.areas.areas[reg.areas.area_index(s.quest.area)].name}"
         if s.state == quests.READY:
             return section(line, accessory=button("Claim", style=discord.ButtonStyle.success, on_click=self._claim(s.quest.id)))
         if talk_button and s.quest.intro:
@@ -275,7 +292,7 @@ class QuestsPane(_MapPane):
             reg = get_registry()
             quest = reg.quests.quest(quest_id)
             name, portrait_id = self._speaker(quest, reg)
-            await talk(self, interaction, DialogueScreen(self.nav, name, portrait_id, list(quest.intro), self._back(), once=f"quest:{quest_id}"))
+            await talk(self, interaction, DialogueScreen(self.nav, name, portrait_id, list(quest.intro), self._back(), once=f"quest:{quest_id}", italic=False))
 
         return go
 
@@ -289,7 +306,7 @@ class QuestsPane(_MapPane):
                 await self.refresh(interaction, note)
                 return
             name, portrait_id = self._speaker(quest, reg)
-            await talk(self, interaction, DialogueScreen(self.nav, name, portrait_id, list(quest.outro), self._back(note)))
+            await talk(self, interaction, DialogueScreen(self.nav, name, portrait_id, list(quest.outro), self._back(note), italic=False))
 
         return go
 
@@ -305,3 +322,4 @@ class MapScreen(TabsScreen):
     links = ("ship", "shop", "forge", "imbue", *SKILL_SCREENS.values())
     panes = {"map": WorldPane, "shops": ShopsPane, "quests": QuestsPane}
     tab_placeholder = "Map, shops or quests"
+    tab_buttons = True  # three tabs you flip between all the time: buttons, not a dropdown

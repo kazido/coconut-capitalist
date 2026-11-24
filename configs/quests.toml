@@ -5,6 +5,10 @@
 # goal.kind: stat (key) | skill_stat (skill, field) | kills (enemy) | level (skill) | ship_tier | mastery_nodes | pets_owned | held (item) | best (key).
 # stat, skill_stat and kills are counted from the moment the quest becomes active; the rest compare your current value.
 # reward.bits_mult x [rewards].bits for the area; `part = true` also pays a smithing part (tier weights of area + 1).
+# Side quests are small stories told by a character (`speaker` + intro/outro); `after = "<quest id>"` makes one wait for another (a two-part story).
+# Combat is paused, so side quests do not ask for fights. Dialogue is plain text (no italics).
+# `find`: a QUEST ITEM (category quest_item in items.toml) this quest hands out. The goal must be `held` of that item. While the quest is open and you
+# do not hold the item, each catch / mine run / tree felled / harvest of `find.skill` in the quest's area rolls `chance` for it; the claim takes it back.
 
 [companion]
 name = "Coco"           # TODO(owner): placeholder: a talking coconut that sailed with you
@@ -59,31 +63,41 @@ goal = { kind = "ship_tier", target = 1, unit = "" }
 reward = { bits_mult = 2.0, items = { material_nit = 20 }, part = true }
 
 [[quest]]
-id = "sh_slime_buster"
+id = "sh_marlo_locket"
 area = "slime_hill"
 chain = "side"
-title = "Slime-buster"
-text = "Slay 10 Jelly Slimes."
-goal = { kind = "kills", enemy = "jelly_slime", target = 10, unit = "Jelly Slimes" }
+title = "Marlo's locket"
+text = "Find Old Marlo's locket in the shallows."
+speaker = "Old Marlo"
+intro = ["I ferried folk across this bay for forty years. One foggy night I lost my Elsie's locket off the bow.", "It's somewhere in the shallows and I'm too old to wade. If you cast a line around here, you might just hook it."]
+outro = ["That's her. That's my Elsie. Thank you, friend. The sea gives back, if you wait long enough."]
+goal = { kind = "held", item = "quest_old_locket", target = 1, unit = "locket" }
+reward = { bits_mult = 0.75 }
+find = { item = "quest_old_locket", skill = "fishing", chance = 0.04 }
+
+[[quest]]
+id = "sh_festival_catch"
+area = "slime_hill"
+chain = "side"
+title = "Stew for the festival"
+text = "Catch 15 fish for the festival stew."
+speaker = "Dot the Fishmonger"
+intro = ["The Slime Festival is on Saturday and my stall is bare! The whole village wants fish stew.", "Catch me 15 fish and I'll make sure you get a bowl, and some coin besides."]
+outro = ["Look at that haul! The stew will be legendary. Here's your share."]
+goal = { kind = "skill_stat", skill = "fishing", field = "fish_caught", target = 15, unit = "fish" }
 reward = { bits_mult = 0.5 }
 
 [[quest]]
-id = "sh_grave_work"
+id = "sh_lighthouse"
 area = "slime_hill"
 chain = "side"
-title = "Grave work"
-text = "Slay 15 Zombies."
-goal = { kind = "kills", enemy = "zombie", target = 15, unit = "Zombies" }
+title = "Lessons at the lighthouse"
+text = "Reach fishing level 10."
+speaker = "Wren the Lighthouse Keeper"
+intro = ["The big fish only bite for people who know the water. Practise until you reach fishing level 10 and I'll teach you what this lighthouse has seen."]
+outro = ["Level 10! You read the water like a book. The lighthouse's secrets are yours, mostly 'don't fall asleep'."]
+goal = { kind = "level", skill = "fishing", target = 10, unit = "" }
 reward = { bits_mult = 0.5 }
-
-[[quest]]
-id = "sh_king_of_the_hill"
-area = "slime_hill"
-chain = "side"
-title = "King of the hill"
-text = "Slay the King Slime."
-goal = { kind = "kills", enemy = "king_slime", target = 1, unit = "King Slime" }
-reward = {}
 
 [[quest]]
 id = "td_trader"
@@ -122,6 +136,19 @@ goal = { kind = "stat", key = "imbued:core", target = 1, unit = "cores" }
 reward = { items = { material_nit = 30 } }
 
 [[quest]]
+id = "td_oasis_seal"
+area = "twilight_desert"
+chain = "story"
+title = "The Oasis Seal"
+text = "Find the Oasis Seal in the desert pools."
+speaker = "Zahra the Oasis Keeper"
+intro = ["Traveller! The oasis is drying up. The old seal that keeps its spring open fell into the pools, and nobody can swim that deep.", "You fish, don't you? Cast a line in the desert pools and see what bites. The seal is clay, stamped with a palm."]
+outro = ["The seal! Now the spring will flow again. The oasis will remember your name, and so will I."]
+goal = { kind = "held", item = "quest_oasis_seal", target = 1, unit = "seal" }
+reward = { bits_mult = 0.5 }
+find = { item = "quest_oasis_seal", skill = "fishing", chance = 0.05 }
+
+[[quest]]
 id = "td_onward"
 area = "twilight_desert"
 chain = "story"
@@ -133,22 +160,17 @@ goal = { kind = "ship_tier", target = 2, unit = "" }
 reward = { bits_mult = 2.0, part = true }
 
 [[quest]]
-id = "td_scorpion"
+id = "td_compass"
 area = "twilight_desert"
 chain = "side"
-title = "Scorpion season"
-text = "Slay 10 Sand Scorpions."
-goal = { kind = "kills", enemy = "sand_scorpion", target = 10, unit = "Sand Scorpions" }
-reward = { bits_mult = 0.5 }
-
-[[quest]]
-id = "td_pharaoh"
-area = "twilight_desert"
-chain = "side"
-title = "The pharaoh's curse"
-text = "Slay the Dune Pharaoh."
-goal = { kind = "kills", enemy = "dune_pharaoh", target = 1, unit = "Dune Pharaoh" }
-reward = {}
+title = "The Trader's compass"
+text = "Find the Desert Trader's brass compass."
+speaker = "The Desert Trader"
+intro = ["My compass fell into the oasis when a camel sneezed. Don't ask. Without it I get lost walking to my own stall.", "Fish around the pools and you might pull it out."]
+outro = ["My compass! It still points at the sea, bless it. Here's a finder's fee."]
+goal = { kind = "held", item = "quest_brass_compass", target = 1, unit = "compass" }
+reward = { bits_mult = 0.75 }
+find = { item = "quest_brass_compass", skill = "fishing", chance = 0.04 }
 
 [[quest]]
 id = "td_deep_water"
@@ -156,7 +178,22 @@ area = "twilight_desert"
 chain = "side"
 title = "Deep water"
 text = "Reach fishing level 15."
+speaker = "Amara the Nomad"
+intro = ["My people say the deepest pool in the desert holds fish older than the dunes. Reach fishing level 15 and I will show you where it hides."]
+outro = ["Fifteen. The old fish are waiting for you. Treat them kindly."]
 goal = { kind = "level", skill = "fishing", target = 15, unit = "" }
+reward = { bits_mult = 0.5 }
+
+[[quest]]
+id = "td_new_friend"
+area = "twilight_desert"
+chain = "side"
+title = "A friend for Tamsin"
+text = "Own a pet."
+speaker = "Tamsin"
+intro = ["Everyone in the caravan has an animal friend but me. I asked the desert and it said: ask a stranger.", "So, stranger, could you find a pet in the wild and show me how it's done?"]
+outro = ["It's so soft! I'm going to name mine after the first star. Thank you, stranger."]
+goal = { kind = "pets_owned", target = 1, unit = "pets" }
 reward = { bits_mult = 0.5 }
 
 [[quest]]
@@ -205,6 +242,19 @@ goal = { kind = "kills", enemy = "scrap_titan", target = 1, unit = "Scrap Titan"
 reward = {}
 
 [[quest]]
+id = "rb_beacon_lens"
+area = "rust_belt"
+chain = "story"
+title = "The dark beacon"
+text = "Find the Beacon Lens in the mines."
+speaker = "Foreman Tilda"
+intro = ["See that dead tower on the ridge? The Beacon guided every ship into the Rust Belt, until its lens fell down a shaft.", "Whoever brings the lens back relights the Beacon. Go mining, and keep your eyes open."]
+outro = ["It still shines! Look at the whole belt light up. You've done a good thing here."]
+goal = { kind = "held", item = "quest_beacon_lens", target = 1, unit = "lens" }
+reward = { bits_mult = 0.5, items = { material_nit = 20 } }
+find = { item = "quest_beacon_lens", skill = "mining", chance = 0.15 }
+
+[[quest]]
 id = "rb_onward"
 area = "rust_belt"
 chain = "story"
@@ -216,13 +266,17 @@ goal = { kind = "ship_tier", target = 3, unit = "" }
 reward = { bits_mult = 2.0, part = true }
 
 [[quest]]
-id = "rb_deals"
+id = "rb_brisk_wrench"
 area = "rust_belt"
 chain = "side"
-title = "Travelling deals"
-text = "Buy from the Travelling Merchant."
-goal = { kind = "stat", key = "market_bought:merchant", target = 1, unit = "offers" }
-reward = { bits_mult = 0.5 }
+title = "Brisk's wrench"
+text = "Find Forge-master Brisk's wrench in the mines."
+speaker = "Forge-master Brisk"
+intro = ["I dropped my best wrench down a shaft. I've made a hundred tools since, and none of them fit my hand like that one.", "Go digging. It has my name scratched on the handle."]
+outro = ["That's the one! Feel the weight on that. Here, for your trouble."]
+goal = { kind = "held", item = "quest_brisk_wrench", target = 1, unit = "wrench" }
+reward = { bits_mult = 0.75 }
+find = { item = "quest_brisk_wrench", skill = "mining", chance = 0.15 }
 
 [[quest]]
 id = "rb_deep_digger"
@@ -230,6 +284,9 @@ area = "rust_belt"
 chain = "side"
 title = "Deep digger"
 text = "Reach mine row 20."
+speaker = "Foreman Tilda"
+intro = ["My crew won't go below row 10. Superstitious, the lot of them. Show them there's nothing down there but rock: reach row 20."]
+outro = ["Row 20 and not a scratch on you. I'll tell the crew. They won't believe me."]
 goal = { kind = "best", key = "mining_deepest_row", target = 20, unit = "rows" }
 reward = { bits_mult = 0.5 }
 
@@ -239,6 +296,9 @@ area = "rust_belt"
 chain = "side"
 title = "Nit collector"
 text = "Hold 50 nits."
+speaker = "Scrap-dealer Gus"
+intro = ["Nits, kid! Tiny scrap bits, everybody needs them. Show me a stash of 50 and I'll tell my buyers you're good for it."]
+outro = ["Fifty! Don't spend them all in one place. Okay, spend them wherever. Business is business."]
 goal = { kind = "held", item = "material_nit", target = 50, unit = "nits" }
 reward = { bits_mult = 0.5 }
 
@@ -298,31 +358,42 @@ goal = { kind = "ship_tier", target = 4, unit = "" }
 reward = { bits_mult = 2.0, part = true }
 
 [[quest]]
-id = "cc_trade"
+id = "cc_baker_flour"
 area = "cadrega_city"
 chain = "side"
-title = "A fair trade"
-text = "Complete a trade with another player."
-goal = { kind = "stat", key = "trades_done", target = 1, unit = "trades" }
+title = "Flour for Pim"
+text = "Harvest 15 crops for Pim's bakery."
+speaker = "Baker Pim"
+intro = ["My ovens are cold and my flour sacks are empty. A baker with no flour is just a man in a hat.", "Harvest 15 crops for me and I can bake all week. You'll get the first loaf."]
+outro = ["Wonderful! The dough is rising already. Come back and I'll show you how we bake."]
+goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 15, unit = "crops" }
 reward = { bits_mult = 0.5 }
 
 [[quest]]
-id = "cc_workbench"
+id = "cc_baker_bread"
 area = "cadrega_city"
 chain = "side"
-title = "At the workbench"
-text = "Craft something."
+title = "Baking with Pim"
+text = "Craft something at the Workbench."
+speaker = "Baker Pim"
+after = "cc_baker_flour"
+intro = ["Now for the secret: bread is made, not found. Go to the Workbench and craft something yourself.", "Anything counts. A baker respects anyone who makes things."]
+outro = ["Made with your own hands! You're a baker at heart. Here's your loaf money."]
 goal = { kind = "stat", key = "crafted", target = 1, unit = "items" }
-reward = { bits_mult = 0.5 }
+reward = { bits_mult = 0.75 }
 
 [[quest]]
-id = "cc_friend"
+id = "cc_canal_ring"
 area = "cadrega_city"
 chain = "side"
-title = "A new friend"
-text = "Own a pet."
-goal = { kind = "pets_owned", target = 1, unit = "pets" }
-reward = { bits_mult = 0.5 }
+title = "The ring in the canal"
+text = "Find Madam Ines's ring in the canal."
+speaker = "Madam Ines"
+intro = ["I dropped a ring from the Lantern Bridge years ago. Two names engraved on it, and one is scratched out. I won't tell you which.", "Fish the canals and you might bring it up."]
+outro = ["There it is. Some things are better returned than remembered. Thank you."]
+goal = { kind = "held", item = "quest_canal_ring", target = 1, unit = "ring" }
+reward = { bits_mult = 0.75 }
+find = { item = "quest_canal_ring", skill = "fishing", chance = 0.04 }
 
 [[quest]]
 id = "ag_above_clouds"
@@ -381,31 +452,42 @@ goal = { kind = "ship_tier", target = 5, unit = "" }
 reward = { bits_mult = 2.0, part = true }
 
 [[quest]]
-id = "ag_black_market"
+id = "ag_timber"
 area = "aerial_glades"
 chain = "side"
-title = "No questions asked"
-text = "Buy from the Black Market."
-goal = { kind = "stat", key = "market_bought:black_market", target = 1, unit = "offers" }
+title = "A bridge in the clouds"
+text = "Fell 15 trees for the new bridge."
+speaker = "Fenn the Cloud-Carpenter"
+intro = ["The old bridge between the islands is rotting. I can build a new one, but I need timber, and my back is not what it was.", "Fell 15 trees and I'll do the rest."]
+outro = ["Lovely timber. Walk across it when it's done, and don't look down."]
+goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 15, unit = "trees" }
 reward = { bits_mult = 0.5 }
 
 [[quest]]
-id = "ag_lumberjack"
+id = "ag_heirloom_seed"
 area = "aerial_glades"
 chain = "side"
-title = "Lumberjack"
-text = "Reach foraging level 15."
-goal = { kind = "level", skill = "foraging", target = 15, unit = "" }
-reward = { bits_mult = 0.5 }
-
-[[quest]]
-id = "ag_gator"
-area = "aerial_glades"
-chain = "side"
-title = "Gator hunt"
-text = "Slay 20 Canal Gators."
-goal = { kind = "kills", enemy = "canal_gator", target = 20, unit = "Canal Gators" }
+title = "The heirloom seed"
+text = "Find Linnea's heirloom seed."
+speaker = "Seedkeeper Linnea"
+intro = ["My family's heirloom seed went missing in the last harvest. One plump, stubborn seed, older than the Glades.", "I think it got mixed into somebody's crops. Keep harvesting and watch for it."]
+outro = ["It's whole! My grandmother's garden lives on. Thank you, truly."]
+goal = { kind = "held", item = "quest_heirloom_seed", target = 1, unit = "seed" }
 reward = { bits_mult = 0.75 }
+find = { item = "quest_heirloom_seed", skill = "farming", chance = 0.05 }
+
+[[quest]]
+id = "ag_sealed_letter"
+area = "aerial_glades"
+chain = "side"
+title = "Lost mail"
+text = "Find Wick's lost letter in the trees."
+speaker = "Wick the Post-Bird"
+intro = ["Squawk! I lost a letter in the canopy. A sealed one, wrapped in waxed cloth. The address is a hollow tree.", "Fell some trees and see what falls out. The post must go through!"]
+outro = ["Delivered! Well, nearly. I'll take it from here. The post must go through!"]
+goal = { kind = "held", item = "quest_sealed_letter", target = 1, unit = "letter" }
+reward = { bits_mult = 0.75 }
+find = { item = "quest_sealed_letter", skill = "foraging", chance = 0.06 }
 
 [[quest]]
 id = "sk_commission"
@@ -452,30 +534,40 @@ goal = { kind = "ship_tier", target = 6, unit = "" }
 reward = { bits_mult = 2.0, part = true }
 
 [[quest]]
-id = "sk_pet_pride"
+id = "sk_crown_gem"
 area = "star_kingdom"
 chain = "side"
-title = "Pet pride"
-text = "Own 3 pets."
-goal = { kind = "pets_owned", target = 3, unit = "pets" }
-reward = { bits_mult = 0.5 }
+title = "The crown gem"
+text = "Find the lost crown gem in the mines."
+speaker = "Orsolya the Royal Jeweller"
+intro = ["The old crown's centre stone was lost in the rock a hundred years ago. The new crown has a glass copy and everyone can tell.", "Mine the deep rock. A stone like that has a way of being noticed."]
+outro = ["Magnificent. The king will weep, and I will not mention the glass copy ever again."]
+goal = { kind = "held", item = "quest_crown_gem", target = 1, unit = "gem" }
+reward = { bits_mult = 0.75 }
+find = { item = "quest_crown_gem", skill = "mining", chance = 0.12 }
 
 [[quest]]
 id = "sk_big_catch"
 area = "star_kingdom"
 chain = "side"
-title = "Big catch"
+title = "The banquet fish"
 text = "Beat a fishing boss."
+speaker = "Chef Bastien"
+intro = ["The king demands a legendary fish for the banquet. A normal fish will not do. A normal fish would be an insult.", "Find one of the big ones and beat it, and the menu is saved."]
+outro = ["Magnifique! Oh, you caught it. I'd forgotten you had to bring it back alive. Never mind."]
 goal = { kind = "skill_stat", skill = "fishing", field = "bosses_beaten", target = 1, unit = "bosses" }
-reward = {}
+reward = { bits_mult = 0.75 }
 
 [[quest]]
-id = "sk_crown_digger"
+id = "sk_old_orchard"
 area = "star_kingdom"
 chain = "side"
-title = "Crown digger"
-text = "Reach mine row 30."
-goal = { kind = "best", key = "mining_deepest_row", target = 30, unit = "rows" }
+title = "The old orchard"
+text = "Fell 20 trees to clear the old orchard."
+speaker = "Gardener Plum"
+intro = ["The old orchard has gone wild and I can't plant a thing. It needs clearing: 20 trees should do it.", "Do that and I'll plant it in the king's favourite colour. He won't notice, he's colour blind."]
+outro = ["Room to plant at last. Next spring this will be the finest orchard in the kingdom."]
+goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 20, unit = "trees" }
 reward = { bits_mult = 0.5 }
 
 [[quest]]
@@ -515,8 +607,11 @@ reward = { bits_mult = 3.0, part = true }
 id = "tv_echo"
 area = "the_void"
 chain = "side"
-title = "Echo harvest"
+title = "The last garden"
 text = "Harvest 25 crops."
+speaker = "Sister Vael"
+intro = ["Nothing grows in the Void, they say. I think nobody planted anything with enough stubbornness.", "Help me with my garden: harvest 25 crops. Prove them wrong."]
+outro = ["Look, it's green. In the Void. I will never let anyone forget this."]
 goal = { kind = "skill_stat", skill = "farming", field = "crops_grown", target = 25, unit = "crops" }
 reward = { bits_mult = 0.5 }
 
@@ -524,16 +619,23 @@ reward = { bits_mult = 0.5 }
 id = "tv_ashen"
 area = "the_void"
 chain = "side"
-title = "Ashen wood"
+title = "Cinder's carvings"
 text = "Fell 25 trees."
+speaker = "Cinder the Carver"
+intro = ["Ashen wood is the only wood that keeps its shape out here. I carve little figures from it, one for every traveller who passed.", "Bring me wood: 25 trees' worth, and I will carve you one too."]
+outro = ["Here, a little figure of you. It looks a bit like a coconut, but I'm told that's a compliment."]
 goal = { kind = "skill_stat", skill = "foraging", field = "trees_chopped", target = 25, unit = "trees" }
 reward = { bits_mult = 0.5 }
 
 [[quest]]
-id = "tv_dark"
+id = "tv_shard"
 area = "the_void"
 chain = "side"
-title = "Into the dark"
-text = "Reach mine row 40."
-goal = { kind = "best", key = "mining_deepest_row", target = 40, unit = "rows" }
-reward = { bits_mult = 0.75 }
+title = "Nox and the shard"
+text = "Find a Void Shard in the mines."
+speaker = "Nox the Hermit"
+intro = ["I have lived here for a long time. I listen to the dark, and the dark has started to hum.", "Somewhere in the deep rock is a shard of it. Bring it to me and I will tell you what it says."]
+outro = ["It hums my name. Thank you. I wish I hadn't asked."]
+goal = { kind = "held", item = "quest_void_shard", target = 1, unit = "shard" }
+reward = { bits_mult = 1.0 }
+find = { item = "quest_void_shard", skill = "mining", chance = 0.12 }

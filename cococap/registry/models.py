@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from cococap import emojis
 
 Skill = Literal["farming", "foraging", "fishing", "mining", "combat", "shepherding"]
-Category = Literal["material", "tool", "key_item", "pet_item", "pet_food", "crop", "seed", "fish", "scroll", "bait", "part", "accessory"]
+Category = Literal["material", "tool", "key_item", "pet_item", "pet_food", "crop", "seed", "fish", "scroll", "bait", "part", "accessory", "quest_item"]
 ToolKind = Literal["pickaxe", "axe", "sword", "battleaxe", "daggers", "bow", "crossbow", "sling", "staff", "wand", "orb",
                    "shield", "mace", "gauntlets", "rod", "can"]
 
@@ -175,15 +175,30 @@ class Item(_Data):
             raise ValueError("pet food with no skill must be sold in the shop or drop from something")
         if self.tool is not None and self.category != "tool":
             raise ValueError("'tool' section requires category 'tool'")
+        if self.category == "quest_item" and (self.price or self.sell_price or self.drop):
+            raise ValueError("a quest item is never sold, bought or dropped by the normal tables (price, sell_price, drop must be empty)")
         return self
 
     @property
     def emoji(self) -> str | None:
         """The bot's emoji named `<item id>` if uploaded, else the data file's (tokens resolve by name; see `cococap.emojis`)."""
         base = emojis.resolve(self.emoji_raw)
+        if self.is_quest:  # ONE shared icon for every quest item (ui_quest_item), unless a quest item gets art of its own
+            base = emojis.ui("quest_item", base or "📜")
         if self.star_of:  # a starred variant shows its own art if it has any, else the plain material's
             base = emojis.for_id("item", self.star_of, base)
         return emojis.for_id("item", self.id, base)
+
+    @property
+    def is_quest(self) -> bool:
+        """A quest item: found once for one quest, cannot be sold or traded, handed in and gone. It has no rarity (its own colour and label)."""
+        return self.category == "quest_item"
+
+    @property
+    def rarity_name(self) -> str:
+        from cococap.constants import QUEST_ITEM_LABEL, Rarities
+
+        return QUEST_ITEM_LABEL if self.is_quest else Rarities.from_value(self.rarity).rarity_name
 
     @property
     def is_instance(self) -> bool:
@@ -2296,6 +2311,15 @@ class QuestGoal(_Data):
     unit: str = ""  # shown after the numbers: "fish", "trees"
 
 
+class QuestFind(_Data):
+    """Where a quest's item is found: while the quest is active and you do not hold it, each action of `skill` done in the quest's area
+    has `chance` to also give the item (rolled once per catch, mine run, tree felled or harvest)."""
+
+    item: str
+    skill: Literal["fishing", "mining", "foraging", "farming"]
+    chance: float = Field(gt=0, le=1)
+
+
 class QuestReward(_Data):
     bits_mult: float = Field(default=1.0, ge=0)  # x the area's default bits (`[rewards] bits`)
     items: dict[str, int] = Field(default_factory=dict)
@@ -2314,6 +2338,8 @@ class Quest(_Data):
     outro: list[str] = Field(default_factory=list)  # dialogue on Claim
     goal: QuestGoal
     reward: QuestReward = Field(default_factory=QuestReward)
+    find: QuestFind | None = None  # the quest item this quest hands out (its goal is then `held` of that item; the claim takes it back)
+    after: str = ""  # a quest that must be claimed first (side quests; story quests already go in file order)
 
     @field_validator("id")
     @classmethod
