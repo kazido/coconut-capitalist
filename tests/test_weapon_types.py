@@ -58,7 +58,7 @@ async def test_a_weapon_cannot_be_smithed_from_tool_parts_and_a_tool_not_from_we
     user = await User.get(1)
     from cococap.errors import GameRuleError
 
-    parts = [await user.give_instance(f"part_{s}", rolled={"tier": 1}) for s in ("base", "trim", "accent")]
+    parts = [await user.give_instance(f"part_{s}", rolled={"tier": 1}) for s in ("base", "trim")]
     with pytest.raises(GameRuleError):
         await user.add_item(REG.smithing.extras.nit, 100_000)  # weapons cost nits
         await smithing.smith_weapon(user, "crossbow", parts[0].id, parts[1].id, {}, random.Random(1), registry=REG)

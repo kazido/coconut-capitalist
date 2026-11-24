@@ -1497,7 +1497,7 @@ OPEN_HOUR = 490_000 * 3600 + 60  # a minute into an hour: the community tree is 
 
 
 # a smithed axe: the starter template with three high-tier parts (the old upgrade chain is gone)
-SMITHED_PARTS = {"base": {"tier": 4, "trait": None}, "trim": {"tier": 4, "trait": None}, "accent": {"tier": 4, "trait": None}}
+SMITHED_PARTS = {"base": {"tier": 4, "trait": None}, "trim": {"tier": 4, "trait": None}}
 
 
 async def axe_power(user):

@@ -25,19 +25,17 @@ async def _give_part(user: User, slot: str, tier: int = 1, traits: list[str] | N
     return await user.give_instance(f"part_{slot}", rolled={"tier": tier}, traits=traits or [])
 
 
-async def test_smithing_tab_builds_a_tool_from_three_parts(db):
+async def test_smithing_tab_builds_a_tool_from_two_parts(db):
     user_1 = await User.get(1)
     kind = RULES.traits_for("pickaxe")[0].id
     base = await _give_part(user_1, "base", 1, [kind])
     trim = await _give_part(user_1, "trim", 1)
-    accent = await _give_part(user_1, "accent", 1)
 
     nav, inter = await hub("smithing", tab="smithing")
     assert nav.screen.tab == "smithing"
     await choose(nav, inter, select_named(nav, "Pick a tool or a weapon"), "pickaxe")
     await click(nav, inter, "Pick")
     await choose(nav, inter, select_named(nav, "Base trait"), kind)
-    await click(nav, inter, "Pick")
     await click(nav, inter, "Pick")
     assert "Preview" in all_text(nav) and "power" in all_text(nav)
     await click(nav, inter, "Smith")
@@ -103,7 +101,6 @@ async def test_no_smithing_step_shows_more_than_two_dropdowns(db):
     kind = RULES.traits_for("pickaxe")[0].id
     base = await _give_part(user_1, "base", 1, [kind])
     await _give_part(user_1, "trim", 1)
-    await _give_part(user_1, "accent", 1)
 
     nav, inter = await hub("smithing", tab="smithing")
     assert len(_pane_selects(nav)) <= 2
@@ -122,7 +119,6 @@ async def test_smithing_back_returns_to_previous_step_and_keeps_picks(db):
     kind = RULES.traits_for("pickaxe")[0].id
     base = await _give_part(user_1, "base", 1, [kind])
     trim = await _give_part(user_1, "trim", 1)
-    await _give_part(user_1, "accent", 1)
 
     nav, inter = await hub("smithing", tab="smithing")
     await choose(nav, inter, select_named(nav, "Pick a tool or a weapon"), "pickaxe")
@@ -131,7 +127,7 @@ async def test_smithing_back_returns_to_previous_step_and_keeps_picks(db):
     await click(nav, inter, "Back")
 
     assert nav.screen.step == 1
-    assert "Step 1/3" in all_text(nav)
+    assert "Step 1/2" in all_text(nav)
     assert nav.screen.chosen["base"] == base.id and nav.screen.picks[base.id] == [kind]
     await click(nav, inter, "Back")
     assert nav.screen.step == 0 and nav.screen.kind == "pickaxe"
@@ -165,7 +161,7 @@ async def test_parts_tab_salvages_a_tool_smithed_by_someone_else(db):
 
     assert await user_1.instance(tool.id) is None
     got = [i.template_id for i in await user_1.instances() if i.template_id.startswith("part_")]
-    assert sorted(got) == ["part_accent", "part_base", "part_trim"]
+    assert sorted(got) == ["part_base", "part_trim"]
 
 
 async def test_tools_list_shows_quality_and_trait_of_smithed_tool(db):
@@ -173,8 +169,7 @@ async def test_tools_list_shows_quality_and_trait_of_smithed_tool(db):
     trait = RULES.traits_for("pickaxe")[0].id
     await user_1.give_instance(
         _kind_tool("pickaxe"), smith_id=user_1.id,
-        parts={"base": {"tier": 1, "trait": trait}, "trim": {"tier": 1, "trait": None},
-               "accent": {"tier": 1, "trait": None}},
+        parts={"base": {"tier": 1, "trait": trait}, "trim": {"tier": 1, "trait": None}},
         quality=RULES.grades[0].name,
     )
     nav, _ = await hub("tools")

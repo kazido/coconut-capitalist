@@ -1,4 +1,4 @@
-"""Smithing: a tool is built from three PARTS (base, trim, accent) and up to three TRAITS picked from those parts.
+"""Smithing: a tool is built from two PARTS (base, trim) and up to three TRAITS picked from those parts.
 A WEAPON (one of the 12 types: sword, battleaxe, bow, staff, ...) is built from two weapon parts instead: core and binding (plan: weapon-parts.md).
 
 Rules only (no Discord). All randomness comes from the `random.Random` the caller passes in, so tests can seed it.
@@ -21,7 +21,7 @@ class RestrictedPartError(GameRuleError):
     """A tool would end up with two restricted parts."""
 
 
-PART_TYPES = ("base", "trim", "accent")  # tool parts
+PART_TYPES = ("base", "trim")  # tool parts
 WEAPON_PART_TYPES = ("core", "binding")  # weapon parts
 ALL_PART_TYPES = (*PART_TYPES, *WEAPON_PART_TYPES)
 TOOL_KINDS = ("pickaxe", "rod", "axe", "can")
@@ -37,7 +37,7 @@ def _rules(registry: Registry | None) -> SmithingRules:
 
 
 def slots_for(kind: str) -> tuple[str, ...]:
-    """The part types a tool kind is smithed from: core + binding for weapons, base + trim + accent for tools."""
+    """The part types a tool kind is smithed from: core + binding for weapons, base + trim for tools."""
     return WEAPON_PART_TYPES if kind in WEAPON_KINDS else PART_TYPES
 
 
@@ -295,8 +295,12 @@ async def maybe_drop_weapon_part(user: User, rng: random.Random, registry: Regis
 
 
 def tool_power(parts: dict, quality: str, rules: SmithingRules) -> float:
-    """Sum of the parts' tier power (three for a tool, two for a weapon), times the quality grade's multiplier."""
-    return sum(rules.tier_power(p["tier"]) for p in parts.values()) * rules.quality(quality).mult
+    """Sum of the parts' tier power times the quality grade's multiplier. A tool has two parts and its sum is scaled by
+    tool_power_scale (it used to have three); a weapon (core + binding) is not scaled."""
+    total = sum(rules.tier_power(p["tier"]) for p in parts.values())
+    if not any(slot in WEAPON_PART_TYPES for slot in parts):
+        total *= rules.tool_power_scale
+    return total * rules.quality(quality).mult
 
 
 def _roll_quality(rules: SmithingRules, level: int, rng: random.Random) -> str:
@@ -318,16 +322,15 @@ async def smith(
     kind: str,
     base_id: int,
     trim_id: int,
-    accent_id: int,
     picks: dict[int, str | list[str] | None],
     rng: random.Random,
     registry: Registry | None = None,
 ) -> ItemInstance:
-    """Build a TOOL of `kind` from three owned parts. `picks` maps a part id to the trait taken from it
-    (at most one per part, at most max_traits in total). The three parts are used up."""
+    """Build a TOOL of `kind` from two owned parts. `picks` maps a part id to the trait taken from it
+    (at most one per part, at most max_traits in total). The two parts are used up."""
     if kind in WEAPON_KINDS:
         raise GameRuleError("Weapons are smithed from a core part and a binding part.")
-    return await _build(user, kind, {"base": base_id, "trim": trim_id, "accent": accent_id}, picks, rng, registry)
+    return await _build(user, kind, {"base": base_id, "trim": trim_id}, picks, rng, registry)
 
 
 async def smith_weapon(
@@ -342,7 +345,7 @@ async def smith_weapon(
     """Build a BASIC weapon (the Smithing page's one per class) from a core part and a binding part. The specialty types are made
     only at the Forge (services/forge.py), which calls `build_weapon`."""
     if kind not in WEAPON_KINDS:
-        raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
+        raise GameRuleError("Tools are smithed from a base part and a trim part.")
     if kind in forge_kinds(registry):
         raise GameRuleError(f"A {kind} can only be made at the Forge.")
     return await build_weapon(user, kind, core_id, binding_id, picks, rng, registry)
@@ -371,7 +374,7 @@ async def build_weapon(
 ) -> ItemInstance:
     """Build a weapon of any type with no location check (use `smith_weapon` or `forge.forge_weapon`). Costs nits."""
     if kind not in WEAPON_KINDS:
-        raise GameRuleError("Tools are smithed from a base, a trim and an accent part.")
+        raise GameRuleError("Tools are smithed from a base part and a trim part.")
     return await _build(user, kind, {"core": core_id, "binding": binding_id}, picks, rng, registry)
 
 
@@ -447,8 +450,8 @@ async def _build(
 async def grant_tool(
     user: User, kind: str, tier: int, traits: list[str] | None = None, quality: str = "Crude", registry: Registry | None = None
 ) -> ItemInstance:
-    """ADMIN/testing: a finished tool of `kind` with three parts of `tier`, no parts used up. `traits` (distinct, each must
-    fit the kind, at most max_traits) go on the base, trim and accent parts in that order."""
+    """ADMIN/testing: a finished tool of `kind` with one part of `tier` per part type, no parts used up. `traits` (distinct, each must
+    fit the kind, at most max_traits) go on the base and trim parts in that order."""
     rules = _rules(registry)
     reg = registry or get_registry()
     if kind not in KINDS:
@@ -493,7 +496,7 @@ async def _smithed_tool(user: User, tool_id: int, registry: Registry | None) -> 
 
 
 async def salvage(user: User, tool_id: int, registry: Registry | None = None) -> list[ItemInstance]:
-    """Break a tool you did NOT smith down into its parts (three, or two for a weapon). Each part keeps its tier and only the trait
+    """Break a tool you did NOT smith down into its parts (two). Each part keeps its tier and only the trait
     the smith picked from it. The tool is deleted."""
     rules = _rules(registry)
     tool, _kind = await _smithed_tool(user, tool_id, registry)

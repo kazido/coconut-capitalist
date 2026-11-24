@@ -9,7 +9,7 @@ owner wants a player shop later where cool tools are worth selling. Goal: every 
 built through a new light Smithing skill, and old tools are tradeable/salvageable so used tools have value. The player shop itself is a later plan.
 
 Owner's decisions (interview, 2026-11-19):
-- **Parts are generic and drop from all skills.** Three part types, all required: a tool = **1 Base + 1 Trim + 1 Accent**
+- **Parts are generic and drop from all skills.** (UPDATE: the Accent was cut; a tool = 1 Base + 1 Trim, power = sum x tool_power_scale.) Three part types, all required: a tool = **1 Base + 1 Trim + 1 Accent**
   (changed 2026-11-19, was primary + 2 secondaries). You pick the tool kind (pickaxe/rod/axe/can) when smithing. Base = the working end
   (pick head, axe blade, rod reel, can body), Trim = what you hold (handle, pole), Accent = a wrap, line or spout.
 - **No tool tiers. Power = sum of the parts' power.** Each part has a tier; a higher tier part grants more power. **All three part

@@ -5,7 +5,8 @@ sits in the rarity frame (art/rarity_style.py) of its rarity, and a part's tier 
 (light -> dark) = TIERS[n], so a tier-3 part has exactly the colour a tier-3 head or handle has on a tool.
   base    an ingot block: the working end a tool is forged from
   trim    a wrapped grip: what you hold
-  accent  a cut gem: the small finishing piece
+  accent  a cut gem: the small finishing piece (RETIRED 2026-11-23: tools are Base + Trim now; the drawing and
+          art/sprites/parts.toml entries are kept on purpose in case the owner brings it back. No item uses it.)
   core    a bare blade blank: the working end of a weapon (blade / limbs / crystal / face)
   binding a bladeless hilt: what holds a weapon together (grip / string / strap)
 Run: python art/gen/part_icons.py art/sprites/parts.toml

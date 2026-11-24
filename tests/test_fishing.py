@@ -26,7 +26,7 @@ def rod(power=3):
 
 
 # a smithed rod: the starter template with three high-tier parts (the old upgrade chain is gone)
-SMITHED = {"base": {"tier": 4, "trait": None}, "trim": {"tier": 4, "trait": None}, "accent": {"tier": 4, "trait": None}}
+SMITHED = {"base": {"tier": 4, "trait": None}, "trim": {"tier": 4, "trait": None}}
 
 
 async def give_rod(user, rod_name):

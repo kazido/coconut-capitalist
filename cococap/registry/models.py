@@ -1984,7 +1984,7 @@ class ExtraDrops(_Data):
 
 
 class SmithingRules(_Data):
-    part_types: list[str] = Field(min_length=3, max_length=3)
+    part_types: list[str] = Field(min_length=2, max_length=2)
     weapon_part_types: list[str] = Field(min_length=2, max_length=2)  # core, binding
     combat_part_drop_chance: float = Field(0.0, ge=0, le=1)  # a won fight drops a weapon part
     weapon_trickle: float = Field(0.0, ge=0, le=1)  # gathering drops weapon parts at this share of part_drop_chance
@@ -1997,6 +1997,7 @@ class SmithingRules(_Data):
     bonus_trait_chance: float = Field(ge=0, le=1)
     cosmetic_chance: float = Field(ge=0, le=1)
     part_drop_chance: float = Field(ge=0, le=1)
+    tool_power_scale: float = Field(gt=0)  # a tool (2 parts) pays the sum of its parts times this, so it keeps about its old 3-part power
     tiers: dict[str, list[int]]  # {"power": [...]}: power per part tier, index 0 = tier 1
     area_weights: list[AreaWeights] = Field(min_length=1)
     trait_pool: list[SmithTrait] = Field(alias="trait", min_length=1)
@@ -2016,8 +2017,8 @@ class SmithingRules(_Data):
             raise ValueError("extras nit_max must be at least nit_min")
         if sorted(g.step for g in self.legacy_grants) != ["fork", "fork_up", "plain"]:
             raise ValueError("legacy_grant needs one row each for plain, fork and fork_up")
-        if self.part_types != ["base", "trim", "accent"]:
-            raise ValueError("part_types must be exactly base, trim, accent")
+        if self.part_types != ["base", "trim"]:
+            raise ValueError("part_types must be exactly base, trim")
         if self.weapon_part_types != ["core", "binding"]:
             raise ValueError("weapon_part_types must be exactly core, binding")
         if any(lo < 0 or hi < lo for lo, hi in self.part_rolled):

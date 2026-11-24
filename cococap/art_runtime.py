@@ -1,7 +1,7 @@
 """Runtime renderer for smithed tool images (pure Python + Pillow; no discord, no art/ imports).
 
 Reads cococap/assets/tool_layers.json, written by `python art/gen/tool_layers.py --export`.
-Each tool is 3 recolourable parts (base, trim, accent), each with its own tier 1..7.
+Each tool art has 3 recolourable layers (base, trim, accent), each with its own tier 1..7. A tool has only 2 parts (base, trim): callers pass the Trim tier for the accent layer.
 """
 import io
 import json
