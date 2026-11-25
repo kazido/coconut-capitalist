@@ -24,6 +24,7 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 - Combat follow-ups: icons for the 6 zone emoji (🪦🏛️🏭🌥️⛈️☄️) and the dungeon map glyphs (art, fixes `test_glyphs`); party-size boss scaling and dungeon run xp; refresh the combat rows in `scripts/balance.py`.
 - `notes-2026-11-18.md`: bigger ideas (fuels, recipe rebalance, tutorial/lore, screen streamlining).
 - `standalone-app.md`: APPROVED. Playable slice BUILT: `cococap/api/` (FastAPI in the bot's process when `API_ENABLED=1`, or `python -m cococap.api` alone), accounts + `/applink`, mining with a strike bar, inventory, live chat/drop feed; client in `../coconut-capitalist-app`. Next: packaging + hosting, fishing, Map/ship in the app.
+- `app-first.md`: PROPOSED (2026-11-25). The app becomes the main game (Mac first, every skill rebuilt as a real-time scene, world/discovery/story); the bot becomes a companion (progress + AFK). Recommends an `app` branch in `../coconut-capitalist-next`. Waiting on the owner's 5 decisions.
 
 - `area-mechanics.md`: BUILT: skill mechanics (radar, reactor, magnet, pots, quests, books, market, Releaf, party tree, pet house, hard shipments) open by area, plus the Pet Dealer in Star Kingdom. Open: dealer prices, balance, art.
 
