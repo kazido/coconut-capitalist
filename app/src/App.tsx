@@ -70,12 +70,16 @@ export function App() {
     closeTimer.current = window.setTimeout(() => { setOver(null); setClosing(false); }, 180);
   }, [route.page, route.arg]);
 
+  // The menu's open page lives in the URL hash, so a new session must start back on the island: otherwise
+  // the last account's page (e.g. Dev) stays open and the next account can't reach its inventory.
+  const startFresh = () => go("world", null, true);
   const logOut = async () => {
     await post("/auth/logout").catch(() => {});
     saveToken(null);
+    startFresh();
     setToken(null);
   };
-  const loggedOut = () => setToken(null);
+  const loggedOut = () => { startFresh(); setToken(null); };
   const openChat = () => { setChatOpen(true); setUnread(0); };
   // the menu: its tabs, the one it opens on (the last you used), and Tab / Q / E
   const tabs = MENU.filter((t) => t.page !== "dev" || me?.dev);
@@ -102,7 +106,7 @@ export function App() {
     return (
       <div class="shell center">
         {problem && <div class="banner error">{problem} <a href="#/settings" onClick={() => setToken(null)}>Server settings</a></div>}
-        <Login dev={devServer} onLoggedIn={(t) => { saveToken(t); setToken(t); }} />
+        <Login dev={devServer} onLoggedIn={(t) => { startFresh(); saveToken(t); setToken(t); }} />
         <LoginServer />
       </div>
     );
