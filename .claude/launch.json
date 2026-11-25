@@ -2,25 +2,15 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "api-play",
+      "name": "api-dev",
       "runtimeExecutable": "env",
-      "runtimeArgs": [
-        "DATABASE_PATH=data/app-play.db",
-        ".venv/bin/python",
-        "-m",
-        "cococap.api"
-      ],
+      "runtimeArgs": ["DATABASE_PATH=data/dev.db", "/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python", "-m", "cococap.api"],
       "port": 8765
     },
     {
       "name": "app",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "../coconut-capitalist-app",
-        "run",
-        "dev"
-      ],
+      "runtimeArgs": ["--prefix", "app", "run", "dev"],
       "port": 5173
     }
   ]

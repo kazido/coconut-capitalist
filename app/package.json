@@ -1,0 +1,21 @@
+{
+  "name": "coconut-capitalist-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The Coconut Capitalist game client (talks to the bot's API: coconut-capitalist/cococap/api).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}
