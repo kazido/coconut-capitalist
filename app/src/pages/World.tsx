@@ -10,6 +10,7 @@ import { go } from "../router";
 import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
 import { KeyButton, useKeys } from "../ui/keys";
+import { StationPanel } from "../world/Stations";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
 import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind, tileUrl } from "../world/tiles";
@@ -312,7 +313,6 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     { keys: ["space", "e"], label: "Use / chop / pull up", repeat: true, run: (e) => { if (g.current.line) { if (!e.repeat) reel(); } else act(faced()); } },
   ], { active: !talk && !soon });
 
-  useKeys("Station", [{ keys: ["space", "enter", "escape", "e"], label: "Close", run: () => setSoon(null) }], { modal: true, active: !!soon });
 
   // ---- the frame loop: move, then draw ----
   useEffect(() => {
@@ -609,19 +609,13 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           onNext={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))} onClose={() => setTalk(null)} />
       )}
       {soonShown && (
-        <div class={`world-dialogue ${soonLeaving ? "fade-out" : "fade-in"}`}>
-          <div class="world-dialogue-text">
-            <div class="world-dialogue-name display">{SOON[soonShown] ?? soonShown}</div>
-            <p>This opens here soon (the world is being built a piece at a time).</p>
-            <div class="world-dialogue-next"><KeyButton k="space" class="small" onClick={() => setSoon(null)}>Close</KeyButton></div>
-          </div>
-        </div>
+        <StationPanel kind={soonShown} leaving={soonLeaving} onClose={() => setSoon(null)} onLoggedOut={onLoggedOut}
+          onChanged={() => { onBanked(); get<{ tools: ToolSlot[] }>("/world/tools").then((r) => setTools(r.tools)).catch(() => {}); }} />
       )}
     </SceneFrame>
   );
 }
 
-const SOON: Record<string, string> = { farm: "Your farm", anvil: "The anvil", bench: "The workbench" };
 const FADE_MS = 180;
 
 /** Keep a value on screen a moment after it goes, so it can fade out: [what to show, whether it is leaving]. */

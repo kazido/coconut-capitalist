@@ -398,3 +398,23 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-tool.none { opacity: 0.5; }
 .world-tool-skill { font-size: 0.62rem; text-transform: capitalize; color: var(--muted); }
 .world-tool-power { position: absolute; top: 2px; right: 4px; font-size: 0.7rem; color: var(--accent); }
+
+/* station panels over the world (world/Stations.tsx) */
+.world-panel-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 8, 12, 0.45); }
+.world-panel { width: min(880px, 92%); max-height: 82%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s2);
+  border: 2px solid #5a3e52; box-shadow: 0 12px 40px rgba(0,0,0,0.55); }
+.world-panel-note { background: var(--panel-2); padding: 6px 10px; border-radius: var(--r-sm); }
+.farm-plots { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s2); }
+.farm-plot { flex-direction: column; min-height: 104px; background: #4a3424; border-color: #6b4a2a; }
+.farm-plot.ready { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.farm-plot.golden { box-shadow: 0 0 12px rgba(242, 211, 107, 0.6); }
+.farm-plot.locked { opacity: 0.45; }
+.farm-bar { width: 80%; height: 5px; background: rgba(0,0,0,0.4); border-radius: 3px; overflow: hidden; }
+.farm-bar > div { height: 100%; background: #7cc65e; }
+.bench-list { display: flex; flex-direction: column; gap: 6px; }
+.bench-row { display: flex; align-items: center; gap: var(--s2); padding: 6px 8px; background: var(--panel-2); border-radius: var(--r-sm); }
+.bench-row.cant { opacity: 0.6; }
+.bench-info { flex: 1; min-width: 0; }
+.anvil-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
+.anvil-part { padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); margin-bottom: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.anvil-part.on { border-color: var(--accent); background: var(--panel-2); }
