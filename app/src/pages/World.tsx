@@ -111,7 +111,8 @@ const k = (x: number, y: number) => `${x},${y}`;
 /** Where you stood, so coming back from another page (the fishing fight) puts you back on the same tile. */
 let lastSpot: { map: string; pos: [number, number] } | null = null;
 
-export function World({ active = true, onBanked, onLoggedOut }: { active?: boolean; onBanked: () => void; onLoggedOut: () => void }) {
+export function World({ active = true, mouse = false, onBanked, onLoggedOut }: { active?: boolean; mouse?: boolean; onBanked: () => void; onLoggedOut: () => void }) {
+  // `mouse`: a menu drawer is open beside the island: it keeps drawing and answers clicks (walk, talk, chop), but its keys rest
   const { lowEffects } = useSettings();
   const [legend, setLegend] = useState<Legend | null>(null);
   const [title, setTitle] = useState("Exploring");
@@ -131,7 +132,7 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const on = useRef(active); // (the frame loop reads it: a page open over the island stops walking and drawing)
-  on.current = active;
+  on.current = active || mouse;
   const mounted = useRef(false);
   useEffect(() => {
     if (!mounted.current) { mounted.current = true; return; } // (the first load is the legend effect's)

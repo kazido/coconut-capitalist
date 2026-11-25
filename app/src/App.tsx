@@ -22,7 +22,7 @@ import { applyFonts } from "./theme/fonts";
 import type { Me } from "./types";
 import { TopBar } from "./TopBar";
 import { Icon } from "./ui/Icon";
-import { Key, KeyButton, KeySheet, useKeys } from "./ui/keys";
+import { KeySheet, useKeys } from "./ui/keys";
 
 export function App() {
   const s = useSettings();
@@ -113,7 +113,7 @@ export function App() {
       {problem && <div class="banner error">{problem}</div>}
       <main class="body world-home">
         <div class="world-home-scene">
-          <World active={route.page === "world"} onBanked={refreshMe} onLoggedOut={loggedOut} />
+          <World active={route.page === "world"} mouse={route.page !== "map" && tabs.some((t) => t.page === route.page)} onBanked={refreshMe} onLoggedOut={loggedOut} />
         </div>
         <Feed me={me?.username ?? ""} docked={!SCENES.includes(route.page)} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
           onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
@@ -124,14 +124,12 @@ export function App() {
             <div class="page-over-body">
               {tabs.some((t) => t.page === over.page) && (
                 <nav class="menu-tabs" style={{ "--n": tabs.length }}>
-                  <Key k="q" />
                   {tabs.map((t) => (
                     <button class={`menu-tab ${over.page === t.page ? "on" : ""}`} onClick={() => go(t.page, null, true)}>
                       <Icon art={t.art} icon={{ url: null, text: t.glyph }} size={22} /> {t.label}
                     </button>
                   ))}
-                  <Key k="e" />
-                  <KeyButton k="tab" class="small" onClick={() => go("world")}>Close</KeyButton>
+                  <button class="small" onClick={() => go("world")} title="Close the menu" aria-label="Close the menu">✕</button>
                 </nav>
               )}
               <div class="page-content" key={over.page}>

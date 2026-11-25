@@ -582,9 +582,8 @@ select { padding-right: 30px; background-position: right 8px center; }
 .page-over.menu-drawer.fade-out { animation-name: drawer-out; }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @keyframes drawer-out { to { transform: translateX(-100%); } }
-.menu-tabs { display: grid; grid-template-columns: auto repeat(var(--n, 5), minmax(0, 1fr)) auto auto; gap: var(--s1); align-items: center; border-radius: 0; }
+.menu-tabs { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)) 48px; gap: var(--s1); align-items: center; border-radius: 0; }
 .menu-tab { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--t-xs); height: 56px; }
-.menu-tabs .key:first-child { margin-right: 2px; }
 .menu-tab { border: 4px solid transparent; }
 .menu-tab.on { background: var(--panel-3); }
 

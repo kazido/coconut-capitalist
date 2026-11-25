@@ -70,7 +70,6 @@ export function Feed({ me, docked, open, onOpen, onClose, onUnread, onLoggedOut 
     if (socket.current?.readyState !== WebSocket.OPEN) return;
     socket.current.send(JSON.stringify({ type: "chat", text }));
     setText("");
-    leave(); // (back to the game: its keys work again)
   };
 
   return (
