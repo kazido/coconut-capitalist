@@ -50,8 +50,11 @@ export function shake(el: Element | null, strength = 6): void {
 export function glowPulse(el: Element | null, color = "var(--tier, var(--accent))"): () => void {
   if (!el || calm()) return () => {};
   const a = el.animate(
-    [{ boxShadow: `0 0 6px 0 ${color}` }, { boxShadow: `0 0 22px 4px ${color}` }, { boxShadow: `0 0 6px 0 ${color}` }],
-    { duration: 1800, iterations: Infinity, easing: "ease-in-out" },
+    // a soft breathe, not a flare: the tier colour at partial strength, a small spread
+    [{ boxShadow: `0 0 3px 0 color-mix(in srgb, ${color} 35%, transparent)` },
+      { boxShadow: `0 0 10px 1px color-mix(in srgb, ${color} 45%, transparent)` },
+      { boxShadow: `0 0 3px 0 color-mix(in srgb, ${color} 35%, transparent)` }],
+    { duration: 2600, iterations: Infinity, easing: "ease-in-out" },
   );
   return () => a.cancel();
 }

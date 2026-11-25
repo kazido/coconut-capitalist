@@ -1,19 +1,24 @@
 /* The design tokens: EVERY colour, space, radius, shadow and speed the app uses lives here. Change one and every page follows.
    Pages never write a raw colour; they use these variables. */
 :root {
-  /* surfaces (warm cave-wood browns) */
-  --bg: #17120d;
-  --bg-deep: #0f0b08;
-  --panel: #231b14;
-  --panel-2: #2d231a;
-  --panel-3: #3a2d21;
-  --line: #3d3024;
-  --line-strong: #5a4632;
+  /* surfaces (slate: cool blue-grey neutrals, so the art and the rarity colours carry the warmth) */
+  --bg: #111418;
+  --bg-deep: #0b0d10;
+  --panel: #191d23;
+  --panel-2: #20262d;
+  --panel-3: #29303a;
+  --line: #2c333c;
+  --line-strong: #3d4651;
 
   /* text */
-  --text: #f3e9da;
-  --muted: #a8977f;
-  --faint: #6f604e;
+  --text: #e8ecf1;
+  --muted: #8c96a3;
+  --faint: #5c6672;
+
+  /* the overlay dims (a panel over the island) and glass (a box over a scene) */
+  --scrim: rgba(8, 10, 13, 0.55);
+  --glass: rgba(17, 20, 24, 0.9);
+  --glass-line: #3d4651;
 
   /* meaning */
   --accent: #f2b705; /* gold: the main action, the player's own things */
@@ -70,7 +75,7 @@
   --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.35);
   --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-3: 0 18px 48px rgba(0, 0, 0, 0.55);
-  --glow-gold: 0 0 18px rgba(242, 183, 5, 0.45);
+  --glow-gold: 0 0 10px rgba(242, 183, 5, 0.3);
 
   /* type scale */
   --t-xs: 0.75rem;

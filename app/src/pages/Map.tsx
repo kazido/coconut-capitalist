@@ -13,8 +13,11 @@ interface Island {
 }
 interface Sea { islands: Island[]; ship: { tier: number; max_tier: number } }
 
+let lastSea: Sea | null = null; // shown at once next time (then refreshed), so the tab never flashes "loading"
+
 export function SeaMap({ onSailed, onLoggedOut }: { onSailed: () => void; onLoggedOut: () => void }) {
-  const [sea, setSea] = useState<Sea | null>(null);
+  const [sea, setSeaState] = useState<Sea | null>(lastSea);
+  const setSea = (s: Sea) => { lastSea = s; setSeaState(s); };
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   useEffect(() => {
     get<Sea>("/sea").then(setSea).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setNote({ text: e.message, bad: true })));

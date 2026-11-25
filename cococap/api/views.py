@@ -32,7 +32,10 @@ def art_names(item: Item) -> list[str]:
 
 
 def item_view(item: Item, quantity: int | None = None) -> dict:
-    view = {"id": item.id, "name": item.name, "rarity": item.rarity, "category": item.category, "icon": icon(item.emoji),
+    """An item for the app. A starred variant's name is its base item's (the app draws the `stars` on the item's art instead of
+    "Copper Ore ★★"); server text (logs, the bot's messages) keeps the marks in the name."""
+    name = get_registry().item(item.star_of).name if item.star_of else item.name
+    view = {"id": item.id, "name": name, "rarity": item.rarity, "category": item.category, "icon": icon(item.emoji),
             "art": art_names(item), "rare": flair.level(item), "stars": item.stars, "skill": item.skill,
             "value": item.sell_price}
     if quantity is not None:

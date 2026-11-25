@@ -28,7 +28,7 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
   useEffect(() => (detail && detail.item.rarity >= 5 ? glowPulse(art.current) : undefined), [detail]);
 
   if (error) return <aside class="item-card card error-text">{error}</aside>;
-  if (!detail) return <aside class="item-card card muted">…</aside>;
+  if (!detail) return <aside class="item-card card" />; // (the first time only: after that the last item shows until the next loads)
   const { item } = detail;
 
   return (

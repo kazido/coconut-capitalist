@@ -118,7 +118,8 @@ export function App() {
         <Feed me={me?.username ?? ""} docked={route.page === "world"} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
           onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
         {over && (
-          <div class={`page-over ${SCENES.includes(over.page) ? "scene" : ""} ${closing ? "fade-out" : "fade-in"}`} key={over.page}
+          <div class={`page-over ${SCENES.includes(over.page) ? "scene" : ""} ${closing ? "fade-out" : "fade-in"}`}
+            key={tabs.some((t) => t.page === over.page) ? "menu" : over.page /* (the menu's frame stays put while its tabs change) */}
             onClick={(e) => e.target === e.currentTarget && go("world")}>
             <div class="page-over-body">
               {tabs.some((t) => t.page === over.page) && (
@@ -133,6 +134,7 @@ export function App() {
                   <span class="menu-tabs-end"><KeyButton k="tab" class="small ghost" onClick={() => go("world")}>Close</KeyButton></span>
                 </nav>
               )}
+              <div class="page-content" key={over.page}>
               {over.page === "map" && <SeaMap onSailed={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "grid" && (me?.dev ? <div class="grid-test"><World onBanked={refreshMe} onLoggedOut={loggedOut} /></div>
@@ -143,6 +145,7 @@ export function App() {
               {over.page === "settings" && <SettingsPage tab={over.arg} />}
               {over.page === "dev" && <DevPage me={me} onChanged={refreshMe} />}
               {over.page === "editor" && (me?.dev ? <MapEditor /> : <div class="page-pad"><div class="card muted">The Map Editor is a dev tool.</div></div>)}
+              </div>
             </div>
           </div>
         )}

@@ -36,9 +36,17 @@ export function Icon({ art, icon, size = SIZE.list, title, class: cls = "" }: {
   );
 }
 
-export const ItemIcon = ({ item, size, class: cls }: { item: Item; size?: number; class?: string }) => (
-  <Icon art={item.art} icon={item.icon} size={size} title={item.name} class={cls} />
-);
+/** An item's art, with its quality stars (1-3, yellow) in the corner of the art itself, never in its name. */
+export const ItemIcon = ({ item, size, class: cls }: { item: Item; size?: number; class?: string }) => {
+  const title = item.stars ? `${item.name} (${item.stars}★)` : item.name;
+  if (!item.stars) return <Icon art={item.art} icon={item.icon} size={size} title={title} class={cls} />;
+  return (
+    <span class="item-icon" style={{ "--size": `${size ?? SIZE.list}px` }}>
+      <Icon art={item.art} icon={item.icon} size={size} title={title} class={cls} />
+      <span class="item-stars" aria-label={`${item.stars} stars`}>{"★".repeat(item.stars)}</span>
+    </span>
+  );
+};
 
 /** A small rounded "3 × Iron Ore" chip for hauls and drop lists. */
 export function ItemChip({ item, size = SIZE.chip }: { item: Item; size?: number }) {
