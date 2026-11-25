@@ -1,5 +1,4 @@
-"""Area menus: the Map lists every area (where you are, what is open, why a locked one is locked); each area has a menu of its
-activities (configs/scenes.toml). Travel rules live in services/areas.py."""
+"""Area menus: the Map lists every area (where you are, what is open, why a locked one is locked); each area page lists its skills' locations. Travel rules live in services/areas.py."""
 
 from fastapi import APIRouter, Depends
 
@@ -9,7 +8,7 @@ from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.services import areas
 
-router = APIRouter(tags=["scenes"])
+router = APIRouter(tags=["areas"])
 
 
 def _lock_reason(index: int, st: areas.ShipState, reg) -> str | None:
@@ -28,7 +27,7 @@ def _lock_reason(index: int, st: areas.ShipState, reg) -> str | None:
     return "Needs " + " + ".join(need) if need else None
 
 
-@router.get("/scenes")
+@router.get("/areas")
 async def scene_list(player: Player = Depends(current_user)) -> list[dict]:
     """Every area, in sailing order, for the Map page."""
     reg = get_registry()
@@ -39,24 +38,36 @@ async def scene_list(player: Player = Depends(current_user)) -> list[dict]:
             for i, a in enumerate(reg.areas.areas)]
 
 
-@router.get("/scenes/{scene_id}")
-async def scene(scene_id: str, player: Player = Depends(current_user)) -> dict:
-    """An area's menu. The client compares `unlock_level` with the player's skill levels; the server still checks every real action."""
+@router.get("/areas/{area_id}")
+async def area_page(area_id: str, player: Player = Depends(current_user)) -> dict:
+    """One area for its page: per skill it hosts (areas.toml `skills`), that skill's named locations here with their level and why
+    each is shut. Which locations belong here comes from areas.spots_at; whether you may use one, from the same gates the actions use."""
     reg = get_registry()
-    area = next((a for a in reg.areas.areas if a.id == scene_id), None)
-    if area is None:
+    idx = next((i for i, a in enumerate(reg.areas.areas) if a.id == area_id), None)
+    if idx is None:
         raise GameRuleError("There is no such place.")
-    sc = reg.scenes.get(scene_id)
-    spots = [s.model_dump(by_alias=False) for s in sc.spots] if sc else []
-    for spot in spots:
-        if spot["action"].startswith("npc:"):
-            npc = reg.world.npcs[spot["action"][4:]]
-            spot["npc"] = {"id": npc.id, "name": npc.name, "lines": npc.lines}
+    area = reg.areas.areas[idx]
+    st = await areas.state(player.user, reg)
+    here = idx == st.current
+    sections = []
+    for skill in dict.fromkeys(area.skills):  # (in areas.toml order, once each)
+        if skill == "combat":
+            sections.append({"skill": skill, "paused": True, "gate": None, "locations": []})
+            continue
+        gate = await areas.gate_problem(player.user, skill, reg)
+        level = await areas.skill_level(player.user, skill)
+        locs = []
+        for loc in areas.spots_at(idx, skill, reg):
+            lock = gate or (f"{skill.capitalize()} level {loc.min_level}" if level < loc.min_level else None) \
+                or (None if here else f"Travel to {area.name} first")
+            locs.append({"id": loc.id, "name": loc.name, "icon": icon(loc.emoji), "art": [f"location_{loc.id}"],
+                         "min_level": loc.min_level, "lock": lock})
+        sections.append({"skill": skill, "paused": False, "gate": gate, "locations": locs})
     return {"id": area.id, "name": area.name, "icon": icon(area.emoji), "art": [f"area_{area.id}"],
-            "description": plain_text(area.description), "spots": spots}
+            "description": plain_text(area.description), "here": here, "sections": sections}
 
 
-@router.post("/scenes/{scene_id}/travel")
+@router.post("/areas/{scene_id}/travel")
 async def travel(scene_id: str, player: Player = Depends(current_user)) -> dict:
     """Sail to an area (free if reached; the next new one burns its fuel and needs the ship tier)."""
     area = await areas.travel(player.user, scene_id)

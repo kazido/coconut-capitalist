@@ -238,3 +238,17 @@ def test_nothing_drops_only_at_rotating_spots():
         for loc, items in zip(REG.locations[skill], per_spot, strict=True):
             (fixed if loc.fixed else rotating).update(items)
     assert not rotating - fixed, sorted(rotating - fixed)
+
+
+async def test_area_page_lists_only_the_skills_the_area_hosts_with_its_locations(db):
+    from cococap.registry import get_registry
+    from tests.test_api_mining import client, logged_in
+    reg = get_registry()
+    async with client() as c:
+        auth = await logged_in(c)
+        for area in reg.areas.areas:
+            page = (await c.get(f"/areas/{area.id}", headers=auth)).json()
+            assert [s["skill"] for s in page["sections"]] == list(dict.fromkeys(area.skills))
+            assert all(s["paused"] == (s["skill"] == "combat") for s in page["sections"])
+        first = (await c.get(f"/areas/{reg.areas.areas[0].id}", headers=auth)).json()
+        assert "mining" not in {s["skill"] for s in first["sections"]} or "mining" in reg.areas.areas[0].skills

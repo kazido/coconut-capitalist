@@ -147,7 +147,7 @@ export function App() {
               {over.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "scene" && (me?.dev ? <div class="grid-test"><Island onBanked={refreshMe} onLoggedOut={loggedOut} /></div>
                 : <div class="page-pad"><div class="card muted">The painted island scene is a dev test.</div></div>)}
-              {over.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
+              {over.page === "fishing" && <Fishing want={over.arg} onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "inventory" && <Inventory selected={over.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "tools" && <Tools onLoggedOut={loggedOut} />}
               {over.page === "skills" && <SkillsPage me={me} />}

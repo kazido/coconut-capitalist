@@ -1,90 +1,81 @@
-// An area as a menu (configs/scenes.toml, GET /scenes/{id}): one row per activity. Mine starts in-place mining over the panel
-// (SceneMining.tsx); Fish opens the Fishing page; Forage and Farm say "soon" until their pages exist. Esc goes to the Map.
-// The id "here" means the area the player is in.
+// An area page (GET /areas/{id}, built from configs/areas.toml + locations.toml): the area's art and name, then one section per
+// skill the area hosts, each listing its named locations with their level and why one is shut. Picking an open one starts that skill
+// THERE: mining runs in place over the panel (SceneMining), fishing opens the Fishing page on that water, foraging and farming say
+// "soon". Esc / M go to the Map. The id "here" means the area the player is in.
 import { useEffect, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
 import { go } from "../router";
-import type { Icon as IconData, Me } from "../types";
+import type { Icon as IconData } from "../types";
 import { Icon } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
-import { Dialogue } from "../world/Dialogue";
 import { SceneMining } from "./SceneMining";
 import "../location.css";
 
-interface Spot {
-  id: string; label: string; art: string; key: string; action: string; unlock_skill: string; unlock_level: number;
-  npc?: { id: string; name: string; lines: string[] };
-}
-interface Area { id: string; name: string; icon: IconData; art: string[]; description: string; spots: Spot[] }
+interface Loc { id: string; name: string; icon: IconData; art: string[]; min_level: number; lock: string | null }
+interface Section { skill: string; paused: boolean; gate: string | null; locations: Loc[] }
+interface Area { id: string; name: string; icon: IconData; art: string[]; description: string; here: boolean; sections: Section[] }
 
-const SOON = new Set(["forage", "farm"]);
+const SOON = new Set(["foraging", "farming"]);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function Location({ id, me, onBanked, onLoggedOut }: { id: string; me: Me | null; onBanked: () => void; onLoggedOut: () => void }) {
+export function Location({ id, onBanked, onLoggedOut, me }: { id: string; me?: unknown; onBanked: () => void; onLoggedOut: () => void }) {
   const [area, setArea] = useState<Area | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [mining, setMining] = useState(false);
-  const [talk, setTalk] = useState<{ spot: Spot; line: number; leaving: boolean } | null>(null);
+  const [mining, setMining] = useState<string | null>(null); // the mine being worked
   const [note, setNote] = useState<string | null>(null);
-  useEffect(() => {
+  const load = () => {
     const fail = (e: Error) => (e instanceof LoggedOut ? onLoggedOut() : setError(e.message));
-    const find = id === "here" ? get<{ id: string; here: boolean }[]>("/scenes").then((l) => l.find((a) => a.here)?.id ?? "slime_hill") : Promise.resolve(id);
-    find.then((real) => get<Area>(`/scenes/${encodeURIComponent(real)}`)).then(setArea).catch(fail);
-  }, [id, me?.area?.id]);
+    const find = id === "here" ? get<{ id: string; here: boolean }[]>("/areas").then((l) => l.find((a) => a.here)?.id ?? "slime_hill") : Promise.resolve(id);
+    find.then((real) => get<Area>(`/areas/${encodeURIComponent(real)}`)).then(setArea).catch(fail);
+  };
+  useEffect(load, [id, (me as { area?: { id: string } } | null)?.area?.id]);
 
-  const level = (skill: string) => me?.skills.find((s) => s.skill === skill)?.level ?? 1;
-  const isLocked = (s: Spot) => s.action === "locked" || (s.unlock_level > 0 && level(s.unlock_skill) < s.unlock_level);
-  const status = (s: Spot) => isLocked(s) ? `${cap(s.unlock_skill)} ${s.unlock_level}` : SOON.has(s.action) ? "Soon" : "";
-  const open = (s: Spot) => {
+  const rows = (area?.sections ?? []).flatMap((s) => s.locations.map((l) => ({ skill: s.skill, loc: l })));
+  const open = (skill: string, l: Loc) => {
     if (mining) return;
     setNote(null);
-    if (isLocked(s)) return setNote(`${s.label} opens at ${cap(s.unlock_skill)} ${s.unlock_level}.`);
-    if (SOON.has(s.action)) return setNote(`${s.label} is coming soon.`);
-    if (s.action === "mine") setMining(true);
-    else if (s.action === "fish") go("fishing");
-    else if (s.action === "sell") go("inventory"); // the Bag sells (S on an item)
-    else if (s.action.startsWith("npc:") && s.npc) setTalk({ spot: s, line: 0, leaving: false });
+    if (l.lock) return setNote(`${l.name}: ${l.lock}.`);
+    if (skill === "mining") setMining(l.id);
+    else if (skill === "fishing") go("fishing", l.id);
+    else setNote(`${cap(skill)} is coming soon.`);
   };
-  const closeTalk = () => setTalk((t) => t && { ...t, leaving: true });
-  useEffect(() => {
-    if (!talk?.leaving) return;
-    const t = setTimeout(() => setTalk(null), 180);
-    return () => clearTimeout(t);
-  }, [talk?.leaving]);
-
   useKeys("Area", [
-    ...(area?.spots ?? []).map((s) => ({ keys: [s.key], label: s.label, run: () => open(s) })),
+    ...rows.slice(0, 9).map((r, i) => ({ keys: [String(i + 1)], label: r.loc.name, run: () => open(r.skill, r.loc) })),
     { keys: ["m", "escape"], label: "Map", run: () => go("map") },
-  ], { active: !mining && !talk });
+  ], { active: !mining });
 
   if (!area) return <div class="page-pad"><div class="card muted">{error ?? "Looking around…"}</div></div>;
+  let n = 0;
   return (
     <div class="menu-page">
-      <h1 class="display">{area.name}</h1>
-      <p class="menu-note muted">{note ?? area.description}</p>
+      <div class="area-head">
+        <Icon art={area.art} icon={area.icon} size={64} />
+        <div><h1 class="display">{area.name}</h1><p class="muted">{area.description}</p></div>
+      </div>
+      <p class="menu-note muted">{note ?? error ?? (area.here ? "Pick a place to work." : "You are not here: travel from the Map.")}</p>
       <div class="menu-list">
-        {area.spots.map((s) => (
-          <button class={`menu-row ${isLocked(s) || SOON.has(s.action) ? "locked" : ""}`} key={s.id} onClick={() => open(s)}>
-            <Icon art={[s.art]} size={40} />
-            <span class="menu-label">{s.label}</span>
-            <span class="menu-state">{status(s)}</span>
-            <Key k={s.key} />
-          </button>
+        {area.sections.map((s) => (
+          <section class="area-skill" key={s.skill}>
+            <h2 class="area-skill-name">{cap(s.skill)}{s.paused ? " (paused)" : ""}</h2>
+            {s.locations.map((l) => {
+              const key = ++n;
+              const soon = SOON.has(s.skill);
+              return (
+                <button class={`menu-row ${l.lock || soon ? "locked" : ""}`} key={l.id} onClick={() => open(s.skill, l)}>
+                  <Icon art={l.art} icon={l.icon} size={40} />
+                  <span class="menu-label">{l.name}<small>{cap(s.skill)} {l.min_level}</small></span>
+                  <span class="menu-state">{l.lock ?? (soon ? "Soon" : "")}</span>
+                  {key <= 9 ? <Key k={String(key)} /> : <span />}
+                </button>
+              );
+            })}
+          </section>
         ))}
-        <button class="menu-row" onClick={() => go("map")}>
-          <Icon art={["area_" + area.id]} icon={area.icon} size={40} />
-          <span class="menu-label">Travel</span><span class="menu-state">Map</span><Key k="m" />
-        </button>
       </div>
       {mining && (
         <div class="menu-over">
-          <SceneMining onBanked={onBanked} onLoggedOut={onLoggedOut} onExit={() => setMining(false)} rockEl={() => document.querySelector(".menu-over")} />
+          <SceneMining location={mining} onBanked={onBanked} onLoggedOut={onLoggedOut} onExit={() => setMining(null)} rockEl={() => document.querySelector(".menu-over")} />
         </div>
-      )}
-      {talk?.spot.npc && (
-        <Dialogue name={talk.spot.npc.name} portrait="npc" line={talk.spot.npc.lines[talk.line]} last={talk.line >= talk.spot.npc.lines.length - 1}
-          typing leaving={talk.leaving} onClose={closeTalk}
-          onNext={() => (talk.line + 1 >= talk.spot.npc!.lines.length ? closeTalk() : setTalk({ ...talk, line: talk.line + 1 }))} />
       )}
     </div>
   );

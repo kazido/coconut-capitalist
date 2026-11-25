@@ -13,8 +13,8 @@ import { floatUp, shake } from "../ui/motion";
 import { StrikeBar } from "./StrikeBar";
 import { type MineLook, useMining } from "./useMining";
 
-export function SceneMining({ rockEl, onExit, onBanked, onLoggedOut }: {
-  rockEl: () => Element | null; onExit: () => void; onBanked: () => void; onLoggedOut: () => void;
+export function SceneMining({ location, rockEl, onExit, onBanked, onLoggedOut }: {
+  location?: string; rockEl: () => Element | null; onExit: () => void; onBanked: () => void; onLoggedOut: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { lowEffects } = useSettings();
@@ -39,7 +39,7 @@ export function SceneMining({ rockEl, onExit, onBanked, onLoggedOut }: {
       if (event.collapsed && !lowEffects) shake(rockEl(), 12);
     },
   };
-  const m = useMining(onBanked, onLoggedOut, look);
+  const m = useMining(onBanked, onLoggedOut, look, location);
   const { run, running, state } = m;
 
   // Step into the rock: resume the run in progress, or start a fresh one the first time the state is known.

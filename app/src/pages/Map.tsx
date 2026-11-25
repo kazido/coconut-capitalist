@@ -12,14 +12,14 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function SeaMap({ onLoggedOut, onSailed }: { onSailed?: () => void; onLoggedOut: () => void }) {
   const [places, setPlaces] = useState<Place[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const load = () => get<Place[]>("/scenes").then(setPlaces).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setNote(e.message)));
+  const load = () => get<Place[]>("/areas").then(setPlaces).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setNote(e.message)));
   useEffect(() => { void load(); }, []);
 
   const pick = async (p: Place) => {
     if (p.here) return go("location", p.id);
     if (!p.can_travel) return setNote(`${p.name}: ${p.lock ?? "not yet"}.`);
     try {
-      await post(`/scenes/${p.id}/travel`);
+      await post(`/areas/${p.id}/travel`);
       onSailed?.();
       go("location", p.id);
     } catch (e) {
@@ -40,7 +40,7 @@ export function SeaMap({ onLoggedOut, onSailed }: { onSailed?: () => void; onLog
         {places.map((p, i) => (
           <button class={`menu-row ${p.here ? "here" : ""} ${p.can_travel || p.here ? "" : "locked"}`} onClick={() => void pick(p)}>
             <Icon art={p.art} icon={p.icon} size={40} />
-            <span class="menu-label">{p.name}<small>{[...new Set(p.skills.filter((s) => s !== "combat"))].map(cap).join(", ")}</small></span>
+            <span class="menu-label">{p.name}<small>{[...new Set(p.skills)].map((s) => cap(s) + (s === "combat" ? " (paused)" : "")).join(", ")}</small></span>
             <span class="menu-state">{p.here ? "You are here" : p.lock ?? (p.reached ? "Free trip" : "Ready")}</span>
             <Key k={String(i + 1)} />
           </button>

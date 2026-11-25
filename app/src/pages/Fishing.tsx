@@ -41,7 +41,7 @@ const LOST: Record<string, string> = {
   late: "Too slow: it got away.",
 };
 
-export function Fishing({ onBanked, onLoggedOut }: { onBanked: () => void; onLoggedOut: () => void }) {
+export function Fishing({ want, onBanked, onLoggedOut }: { want?: string | null; onBanked: () => void; onLoggedOut: () => void }) {
   const [info, setInfo] = useState<FishingWaters | null>(null);
   const [waterId, setWaterId] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +64,7 @@ export function Fishing({ onBanked, onLoggedOut }: { onBanked: () => void; onLog
 
   const loadWaters = () => get<FishingWaters>("/fishing/waters").then((r) => {
     setInfo(r);
-    setWaterId((w) => (r.waters.some((x) => x.id === w) ? w : r.waters[r.waters.length - 1]?.id ?? ""));
+    setWaterId((w) => (r.waters.some((x) => x.id === w) ? w : (want && r.waters.some((x) => x.id === want) ? want : r.waters[r.waters.length - 1]?.id) ?? ""));
   }).catch(fail);
   useEffect(() => { loadWaters(); }, []);
 

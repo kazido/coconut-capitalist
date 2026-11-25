@@ -36,7 +36,7 @@ export function describe(e: MineEvent): string[] {
   return lines;
 }
 
-export function useMining(onBanked: () => void, onLoggedOut: () => void, look: MutableRef<MineLook>) {
+export function useMining(onBanked: () => void, onLoggedOut: () => void, look: MutableRef<MineLook>, want?: string) {
   const [state, setState] = useState<MineState | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
   const [site, setSite] = useState<string>("");
@@ -56,7 +56,7 @@ export function useMining(onBanked: () => void, onLoggedOut: () => void, look: M
     get<{ sites: Site[]; hint: string | null }>("/mining/sites").then((r) => {
       setSites(r.sites);
       setHint(r.hint);
-      setSite((s) => s || r.sites[r.sites.length - 1]?.id || "");
+      setSite((s) => s || (want && r.sites.some((x) => x.id === want) ? want : r.sites[r.sites.length - 1]?.id) || "");
     }).catch(fail);
     get<MineState>("/mining/run").then((s) => { setState(s); setReady(true); }).catch(fail);
     return () => clearTimeout(chainTimer.current);
