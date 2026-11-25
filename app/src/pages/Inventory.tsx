@@ -2,7 +2,7 @@
 // and the selected item's card on the right. Quality stars are drawn on the art (never in names); T5 and up get a
 // calm ring. Keys: arrows move, 1-9 pick a tab, / searches, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { get, LoggedOut, post } from "../api";
+import { get, LoggedOut } from "../api";
 import { go } from "../router";
 import type { Item } from "../types";
 import { Icon, ItemIcon, Stars } from "../ui/Icon";
@@ -39,8 +39,6 @@ const SORTS: { id: string; label: string; cmp: (a: Item, b: Item) => number }[] 
   { id: "name", label: "A–Z", cmp: (a, b) => a.name.localeCompare(b.name) || b.stars - a.stars },
 ];
 
-interface OwnedTool extends Item { instance_id: number; tier: number; quality: string; skill: string | null; power: number; equipped: boolean }
-
 let lastItems: Item[] | null = null; // shown at once when the tab opens again (then refreshed), so it never flashes "loading"
 
 export function Inventory({ selected, onWallet, onLoggedOut }: { selected: string | null; onWallet: () => void; onLoggedOut: () => void }) {
@@ -50,15 +48,13 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   const [cat, setCat] = useState("");
   const sort = "rarity"; // (the sort picker is off for now)
   const [error, setError] = useState<string | null>(null);
-  const [tools, setTools] = useState<OwnedTool[]>([]);
-  const equip = (id: number) => post<{ tools: OwnedTool[] }>("/tools/equip", { instance_id: id }).then((r) => setTools(r.tools)).catch((e) => setError(e.message));
   const [selling, setSelling] = useState(false);
   const searchBox = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    get<{ items: Item[]; tools: OwnedTool[] }>("/inventory")
-      .then((r) => { setItems(() => r.items); setTools(r.tools); })
+    get<{ items: Item[] }>("/inventory")
+      .then((r) => setItems(() => r.items))
       .catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setError(e.message)));
   }, []);
 
@@ -139,20 +135,6 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
                   <span class="inv-item-qty num">{(item.quantity ?? 0).toLocaleString()}</span>
                 </span>
               </button>
-            ))}
-          </div>
-        )}
-        {active?.id === "tools" && tools.length > 0 && (
-          // each tool you own (the grid groups them by kind): its tier and power, and which one each skill holds
-          <div class="inv-tools">
-            {tools.map((t) => (
-              <div class={`inv-tool ${t.equipped ? "on" : ""}`}>
-                <ItemIcon item={t} size={28} bare />
-                <span class="inv-tool-name">{t.name} (T{t.tier})</span>
-                <span class="muted small">{t.quality} · power {t.power}{t.skill ? ` · ${t.skill}` : ""}</span>
-                {t.equipped ? <span class="small">Equipped</span>
-                  : t.skill ? <button class="ghost small" onClick={() => equip(t.instance_id)}>Equip</button> : null}
-              </div>
             ))}
           </div>
         )}

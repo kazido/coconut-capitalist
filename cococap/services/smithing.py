@@ -488,7 +488,8 @@ async def _build(
 
 
 async def grant_tool(
-    user: User, kind: str, tier: int, traits: list[str] | None = None, quality: str = "Crude", registry: Registry | None = None
+    user: User, kind: str, tier: int, traits: list[str] | None = None, quality: str = "Crude", registry: Registry | None = None,
+    second_tier: int | None = None,
 ) -> ItemInstance:
     """ADMIN/testing: a finished tool of `kind` with one part of `tier` per part type, no parts used up. `traits` (distinct, each must
     fit the kind, at most max_traits) go on the base and trim parts in that order."""
@@ -513,7 +514,10 @@ async def grant_tool(
     if quality not in {q.name for q in rules.grades}:
         raise GameRuleError("Unknown quality grade.")
     keep = kept_for(rules, kind, tier)  # traits go on the parts in order, each part up to its limit
-    parts = {slot: _part_info(tier, traits[i * keep:(i + 1) * keep], {}) for i, slot in enumerate(slots)}
+    if second_tier is not None and not 1 <= second_tier <= PART_TIERS:
+        raise GameRuleError(f"Tier must be 1 to {PART_TIERS}.")
+    tiers = (tier, second_tier or tier)  # the second part (trim / binding) may differ: a 5/6 tool
+    parts = {slot: _part_info(tiers[min(i, 1)], traits[i * keep:(i + 1) * keep], {}) for i, slot in enumerate(slots)}
     template = next(i for i in (*STARTER_TOOLS, *WEAPON_TEMPLATES) if reg.item(i).tool.kind == kind)
     return await user.give_instance(template, smith_id=user.id, parts=parts, quality=quality, cosmetic={})
 

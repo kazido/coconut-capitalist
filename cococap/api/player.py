@@ -1,8 +1,9 @@
 """The logged-in player: profile, wallet, skill levels and inventory."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
+from cococap import art_runtime
 from cococap.api import dev
 from cococap.api.auth import Player, current_user
 from cococap.api.views import icon, item_view, plain_text, stack_views
@@ -64,24 +65,40 @@ async def inventory(player: Player = Depends(current_user)) -> dict:
     return {"items": views, "tools": await tool_list(player.user)}
 
 
+WORLD_SLOTS = ("foraging", "mining", "fishing", "farming")  # the four tool slots, in the order the menu shows them
+
+
 async def tool_list(user: User) -> list[dict]:
-    """Every tool you own, one row each: its tier (its best part), power, the skill it is for and whether it is equipped there."""
+    """Every tool you own, one row each. A smithed tool has no single tier: it is two parts (base = the working end, trim = the
+    handle), each with its own tier, shown as "base/trim" (5/6) and drawn in those two tiers' colours (art_url)."""
     reg = get_registry()
-    held = {}
+    held = {s: getattr(await user.equipped_instance(s), "id", None) for s in WORLD_SLOTS}
     out = []
     for inst in await user.instances():
         item = reg.find_item(inst.template_id)
         if item is None or item.tool is None:
             continue
-        skill = equipment.skill_for_tool(item.tool.kind)
-        if skill and skill not in held:
-            held[skill] = getattr(await user.equipped_instance(skill), "id", None)
-        tier = max((int(p.get("tier", 1)) for p in (inst.parts or {}).values()), default=item.rarity)
-        out.append({**item_view(item), "instance_id": inst.id, "tier": tier, "quality": inst.quality, "skill": skill,
-                    "power": round(equipment.effective_stats(inst, reg).power, 1),
-                    "equipped": bool(skill) and held.get(skill) == inst.id})
-    out.sort(key=lambda t: (t["skill"] or "", -t["tier"], -t["power"]))
+        kind = item.tool.kind
+        skill = equipment.skill_for_tool(kind)
+        parts = inst.parts or {}
+        base = int(parts.get("base", {}).get("tier", item.rarity))
+        trim = int(parts.get("trim", {}).get("tier", item.rarity))
+        out.append({**item_view(item), "instance_id": inst.id, "kind": kind, "base": base, "trim": trim, "parts": f"{base}/{trim}",
+                    "quality": inst.quality, "skill": skill, "power": round(equipment.effective_stats(inst, reg).power, 1),
+                    "art_url": f"/art/tool/{kind}/{base}/{trim}.png" if art_runtime.has_kind(kind) else None,
+                    "equipped": skill in held and held[skill] == inst.id})
+    out.sort(key=lambda t: (-t["power"], -(t["base"] + t["trim"])))
     return out
+
+
+@router.get("/art/tool/{kind}/{base}/{trim}.png")
+async def tool_art(kind: str, base: int, trim: int) -> Response:
+    """A smithed tool's picture: the working end in the base part's tier colours, the handle (and its wrap) in the trim's."""
+    try:
+        png = art_runtime.render_tool(kind, base, trim, trim)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    return Response(png, media_type="image/png", headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
 class Equip(BaseModel):

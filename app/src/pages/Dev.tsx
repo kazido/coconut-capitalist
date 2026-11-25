@@ -136,15 +136,16 @@ function Items({ cat, run }: { cat: Catalog; run: Run }) {
 function Tools({ cat, run }: { cat: Catalog; run: Run }) {
   const [kind, setKind] = useState(cat.tool_kinds[0]);
   const [tier, setTier] = useState(1);
+  const [trim, setTrim] = useState(1);
+  const opts = Array.from({ length: cat.tool_tiers }, (_, i) => <option value={i + 1}>T{i + 1}</option>);
   return (
-    <div class="dev-form cols-3">
+    <div class="dev-form cols-4">
       <select value={kind} onChange={(e) => setKind(e.currentTarget.value)}>
         {cat.tool_kinds.map((k) => <option value={k}>{k}</option>)}
       </select>
-      <select value={tier} onChange={(e) => setTier(Number(e.currentTarget.value))}>
-        {Array.from({ length: cat.tool_tiers }, (_, i) => <option value={i + 1}>T{i + 1}</option>)}
-      </select>
-      <button class="primary" onClick={() => run("/dev/tool", { kind, tier, equip: true }, `T${tier} ${kind} made and equipped.`)}>Make + equip</button>
+      <select value={tier} title="Head part tier" onChange={(e) => setTier(Number(e.currentTarget.value))}>{opts}</select>
+      <select value={trim} title="Handle part tier" onChange={(e) => setTrim(Number(e.currentTarget.value))}>{opts}</select>
+      <button class="primary" onClick={() => run("/dev/tool", { kind, tier, trim_tier: trim, equip: true }, `${tier}/${trim} ${kind} made and equipped.`)}>Make + equip</button>
     </div>
   );
 }

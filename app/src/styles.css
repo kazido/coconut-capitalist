@@ -599,8 +599,26 @@ select { padding-right: 30px; background-position: right 8px center; }
 .menu-tab.on { background: var(--panel-3); box-shadow: inset 0 0 0 2px var(--accent); }
 .menu-tab:hover:not(:disabled) { background: var(--panel-2); filter: none; }
 
-/* Inventory > Tools: one row per owned tool (tier, power, Equip) */
-.inv-tools { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
-.inv-tool { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid transparent; }
-.inv-tool.on { border-color: currentColor; }
-.inv-tool-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Tools (pages/Tools.tsx): four equal slots across the top, the picked slot's tools as a fixed grid, the picked tool's card */
+.tools { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
+.tool-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s3); }
+.tool-slot { display: grid; grid-template-rows: 20px 72px 20px; justify-items: center; align-items: center; gap: var(--s1); height: 128px; padding: var(--s2); color: var(--muted); }
+.tool-slot.on { color: var(--text); outline: 2px solid var(--accent); outline-offset: 0; }
+.tool-slot-head { display: inline-flex; align-items: center; gap: var(--s1); font-family: var(--font-display); font-size: var(--t-sm); }
+.tool-slot-art { display: grid; place-items: center; width: 72px; height: 72px; }
+.tool-slot-parts { font-family: var(--font-display); font-size: var(--t-sm); }
+.tool-pick { min-height: 0; overflow-y: auto; background: var(--panel); padding: var(--s3); }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, 72px); justify-content: center; gap: var(--s3); }
+.tool-tile { position: relative; display: grid; grid-template-rows: 48px 16px; justify-items: center; align-content: center; width: 72px; height: 72px; padding: 0; border-image: url("/ui/tile_1.png") 12 fill / 12px stretch; }
+.tool-tile.selected { outline: 2px solid var(--accent); outline-offset: 0; }
+.tool-tile.held::after { content: "E"; position: absolute; top: 2px; right: 4px; font-family: var(--font-display); font-size: var(--t-xs); color: var(--accent); }
+.tool-tile-parts { font-family: var(--font-display); font-size: var(--t-xs); color: var(--text); }
+.tool-empty { text-align: center; margin: var(--s5) 0; }
+.tool-card { display: grid; grid-template-columns: 112px 1fr; gap: var(--s4); align-items: center; height: 152px; box-sizing: border-box; }
+.tool-card-art { display: grid; place-items: center; width: 112px; height: 112px; background: var(--panel-2); }
+.tool-card-info { display: grid; gap: var(--s2); }
+.tool-card-name { font-family: var(--font-display); font-size: var(--t-md); margin: 0; }
+.tool-card-stats { display: grid; grid-template-columns: repeat(4, auto 1fr); gap: var(--s1) var(--s2); margin: 0; font-size: var(--t-sm); }
+.tool-card-stats dt { color: var(--muted); } .tool-card-stats dd { margin: 0; }
+.tool-card-held { font-family: var(--font-display); color: var(--accent); height: 36px; display: flex; align-items: center; }
+.tool-card .primary { justify-self: start; }

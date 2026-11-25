@@ -141,14 +141,15 @@ async def give_item(body: Give, player: Player = Depends(dev_player)) -> dict:
 
 class GiveTool(BaseModel):
     kind: str
-    tier: int = Field(ge=1, le=PART_TIERS)
+    tier: int = Field(ge=1, le=PART_TIERS)  # the head (base / core)
+    trim_tier: int | None = Field(default=None, ge=1, le=PART_TIERS)  # the handle (trim / binding); None = same as the head
     equip: bool = True
 
 
 @router.post("/tool")
 async def give_tool(body: GiveTool, player: Player = Depends(dev_player)) -> dict:
     """A finished tool of this kind and tier (smithing's admin grant), equipped on its skill if asked."""
-    tool = await smithing.grant_tool(player.user, body.kind, body.tier)
+    tool = await smithing.grant_tool(player.user, body.kind, body.tier, second_tier=body.trim_tier)
     skill = skill_for_tool(body.kind)
     if body.equip and skill:
         await player.user.equip(skill, tool.id)

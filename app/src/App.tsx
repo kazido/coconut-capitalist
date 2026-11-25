@@ -12,6 +12,7 @@ import { Island } from "./pages/Island";
 import { World } from "./pages/World";
 import { Fishing } from "./pages/Fishing";
 import { Inventory } from "./pages/Inventory";
+import { Tools } from "./pages/Tools";
 import { SeaMap } from "./pages/Map";
 import { Mine } from "./pages/Mine";
 import { SettingsPage } from "./pages/Settings";
@@ -139,6 +140,7 @@ export function App() {
                 : <div class="page-pad"><div class="card muted">The painted island scene is a dev test.</div></div>)}
               {over.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "inventory" && <Inventory selected={over.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
+              {over.page === "tools" && <Tools onLoggedOut={loggedOut} />}
               {over.page === "skills" && <SkillsPage me={me} />}
               {over.page === "settings" && <SettingsPage tab={over.arg} />}
               {over.page === "dev" && <DevPage me={me} onChanged={refreshMe} />}
@@ -156,6 +158,7 @@ export function App() {
 /** The menu's tabs, in order (Q/E step through them). Dev shows for the dev account only. */
 const MENU: { page: Page; label: string; art: string[]; glyph: string }[] = [
   { page: "inventory", label: "Inventory", art: ["ui_bag"], glyph: "🎒" },
+  { page: "tools", label: "Tools", art: ["ui_dig"], glyph: "🛠️" },
   { page: "skills", label: "Skills", art: ["ui_skills"], glyph: "📈" },
   { page: "map", label: "Sea map", art: ["ui_compass"], glyph: "🧭" },
   { page: "settings", label: "Settings", art: [], glyph: "⚙️" },
