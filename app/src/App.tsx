@@ -161,7 +161,7 @@ export function App() {
 
 /** The menu's tabs, in order (Q/E step through them). Dev shows for the dev account only. */
 const MENU: { page: Page; label: string; art: string[]; glyph: string }[] = [
-  { page: "inventory", label: "Inventory", art: ["ui_bag"], glyph: "🎒" },
+  { page: "inventory", label: "Bag", art: ["ui_bag"], glyph: "🎒" },
   { page: "tools", label: "Tools", art: ["ui_dig"], glyph: "🛠️" },
   { page: "skills", label: "Skills", art: ["ui_skills"], glyph: "📈" },
   { page: "map", label: "Sea map", art: ["ui_compass"], glyph: "🧭" },

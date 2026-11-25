@@ -579,14 +579,14 @@ select { padding-right: 30px; background-position: right 8px center; }
 .inv-rail-btn { height: 80px; }
 
 /* ---- the menu is a drawer on the left third of the screen (the island stays visible), like chat on the right ---- */
-.page-over.menu-drawer { inset: 0 auto 0 0; width: clamp(440px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
+.page-over.menu-drawer { inset: 0 auto 0 0; width: clamp(512px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
 .page-over.menu-drawer .page-over-body { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; border: none; border-right: 4px solid var(--c0); border-radius: 0; box-shadow: var(--shadow-3); }
 .page-over.menu-drawer .page-content { flex: 1; min-height: 0; overflow-y: auto; }
 .page-over.menu-drawer.fade-in { animation-name: drawer-in; }
 .page-over.menu-drawer.fade-out { animation-name: drawer-out; }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @keyframes drawer-out { to { transform: translateX(-100%); } }
-.menu-tabs { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)) 48px; gap: var(--s1); align-items: center; border-radius: 0; }
+.menu-tabs { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)) 40px; gap: var(--s1); align-items: center; border-radius: 0; }
 .menu-tab { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--t-xs); height: 56px; }
 .menu-tab { border: 4px solid transparent; }
 .menu-tab.on { background: var(--panel-3); }
@@ -601,8 +601,10 @@ select { padding-right: 30px; background-position: right 8px center; }
 
 /* Tools (pages/Tools.tsx): four equal slots across the top, the picked slot's tools as a fixed grid, the picked tool's card */
 .tools { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
-.tool-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s3); }
-.tool-slot { display: grid; grid-template-rows: 20px 72px 20px; justify-items: center; align-items: center; gap: var(--s1); height: 128px; padding: var(--s2); color: var(--muted); }
+/* minmax(0, 1fr): a long label (Pickaxe) must not widen its column and push the last slot out of the drawer */
+.tool-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.tool-slot { display: grid; grid-template-rows: 20px 72px 20px; justify-items: center; align-items: center; gap: var(--s1); height: 128px; padding: var(--s2); color: var(--muted); position: relative; }
+.tool-slot-head .key { position: absolute; top: 34px; left: 6px; } /* in the art's corner, so the label has the slot's full width */
 .tool-slot.on { color: var(--text); outline: 2px solid var(--accent); outline-offset: 0; }
 .tool-slot-head { display: inline-flex; align-items: center; gap: var(--s1); font-family: var(--font-display); font-size: var(--t-sm); }
 .tool-slot-art { display: grid; place-items: center; width: 72px; height: 72px; }
@@ -618,7 +620,7 @@ select { padding-right: 30px; background-position: right 8px center; }
 .tool-card-art { display: grid; place-items: center; width: 112px; height: 112px; background: var(--panel-2); }
 .tool-card-info { display: grid; gap: var(--s2); }
 .tool-card-name { font-family: var(--font-display); font-size: var(--t-md); margin: 0; }
-.tool-card-stats { display: grid; grid-template-columns: repeat(4, auto 1fr); gap: var(--s1) var(--s2); margin: 0; font-size: var(--t-sm); }
+.tool-card-stats { display: grid; grid-template-columns: repeat(2, auto 1fr); gap: var(--s1) var(--s2); margin: 0; font-size: var(--t-sm); } /* two rows: four pairs do not fit the drawer */
 .tool-card-stats dt { color: var(--muted); } .tool-card-stats dd { margin: 0; }
 .tool-card-held { font-family: var(--font-display); color: var(--accent); height: 36px; display: flex; align-items: center; }
 .tool-card .primary { justify-self: start; }

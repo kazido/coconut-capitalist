@@ -27,7 +27,9 @@ This file loads every turn, so it stays short. More detail loads only when neede
 - Default model is Sonnet; Opus only for hard design. Do small changes (<= ~3 files) inline: no plan mode, no subagents. Delegate
   (`worker`/`tester`/`writer`) only for large self-contained work, with the `delegate` skill.
 - For a new feature, ask the owner ONE design question before building; plan mode (write the plan, get approval) only for big features.
-- **The owner tests the app themself** (`./play`). Do NOT take screenshots or drive the browser to check app work.
+- **The owner tests how the app plays** (`./play`). For UI layout, check it yourself cheaply: start `api-dev-alt` + `app-alt` from
+  `.claude/launch.json` in the browser pane (if 8766 is taken, point the tab's `cococap.settings.apiUrl` at the port you got), log in with
+  Dev account, run `scripts/ui-check.js` at 1280x800 (text report), and take a screenshot only to confirm a fix or for Phaser scenes.
 - Grep to find code; read only the hunks you need, once.
 
 ## Hard rules (the owner set these)
