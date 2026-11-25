@@ -47,15 +47,15 @@ if (typeof window !== "undefined") {
   for (const ev of ["pointerdown", "keydown"] as const) window.addEventListener(ev, () => { start(); void ctx?.resume(); }, { once: false, passive: true });
 }
 
-/** `varyPitch`: play a little higher or lower each time (about a semitone either way), so repeated sounds don't sound copied. */
-export function sfx(name: Sfx, varyPitch = false): void {
+/** `rate`: playback speed (1 = as recorded; 1.06 is about a semitone up). Callers choose the pitch, so a sound can vary or climb. */
+export function sfx(name: Sfx, rate = 1): void {
   if (!settings().sound || !ctx || !master || ctx.state !== "running") return;
   const options = FILES[name];
   const buf = buffers.get(options[Math.floor(Math.random() * options.length)]);
   if (!buf) return;
   const src = ctx.createBufferSource();
   src.buffer = buf;
-  if (varyPitch) src.playbackRate.value = 0.94 + Math.random() * 0.12;
+  src.playbackRate.value = rate;
   src.connect(master);
   src.start();
 }

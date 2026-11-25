@@ -91,6 +91,7 @@ interface Game {
   spot: number; // foraging: where the axe is on the trunk
   spotUntil: number; // the axe is moving to its new spot until then
   queue: number[]; // key hits waiting their turn (their bar quality), under the server's hits-per-second cap
+  perfects: number; // perfect rock strikes in a row (each one raises the next perfect sound a little); any other strike resets it
   lastSent: number;
   bar: { start: number; center: number; hit?: { at: number; center: number; q: number; t: number } }; // mining: the marker's sweep started at, where the window's centre is (0..1)
   combo: Combo | null;
@@ -148,7 +149,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   low.current = lowEffects;
   const g = useRef<Game>({
     visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, rules: { auto_swing: 1.5, min_gap: 0.12, spots: { count: 3, wear_per_hit: 0.18, min_fresh: 0.15, recover: 0.25 }, bar: { good: 0.5, perfect: 0.85 } },
-    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
+    spot: 1, spotUntil: 0, queue: [], perfects: 0, lastSent: 0, bar: { start: 0, center: 0.5 }, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
     facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0,
@@ -364,7 +365,11 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const before = s.nodes.get(k(target[0], target[1]));
     const instant = !!s.work && s.work.kind !== "fish" && !!before && !before.gone && !(before.down_for > 0);
     const rockAt = s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining";
-    if (instant) hitFx(target, false, rockAt, true, rockAt ? barSfx(quality) : undefined);
+    // Each perfect in a row climbs a half semitone (capped at 7 semitones); any other rock strike drops back to the start.
+    const cue = rockAt ? barSfx(quality) : undefined;
+    if (rockAt) s.perfects = cue === "perfect" ? s.perfects + 1 : 0;
+    const rock = rockAt && cue ? { name: cue, rate: cue === "perfect" ? 2 ** (Math.min(s.perfects - 1, 14) / 24) : 1 } : undefined;
+    if (instant) hitFx(target, false, rockAt, true, rock);
     try {
       const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot });
       if (s.work && s.work.kind !== "fish") {
@@ -372,7 +377,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         const n = r.node;
         if (r.reward || r.kind !== "hit" || !n || n.gone || n.down_for > 0 || r.mined?.collapsed) { s.work = null; s.queue = []; } // done: it fell
       }
-      if (r.kind === "hit" && !(instant && !r.crit)) hitFx(target, r.crit, rockAt, !instant, rockAt ? barSfx(quality) : undefined); // (already played on swing, unless it turned out a crit)
+      if (r.kind === "hit" && !(instant && !r.crit)) hitFx(target, r.crit, rockAt, !instant, rock); // (already played on swing, unless it turned out a crit)
       if (r.node) {
         s.nodes.set(k(r.node.x, r.node.y), r.node);
         s.nodesAt = performance.now();
@@ -423,11 +428,11 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     return q >= bar.perfect ? "perfect" : q >= bar.good ? "good" : "missed";
   };
 
-  /** `sound` is false when the swing already played its sound the instant it started (see act). `cue` is the rock's bar sound. */
-  const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true, cue?: Sfx) => {
+  /** `sound` is false when the swing already played its sound the instant it started (see act). `bar` is the rock's bar sound and its pitch. */
+  const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true, bar?: { name: Sfx; rate: number }) => {
     const s = g.current;
     s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
-    if (sound) { if (rock) sfx(cue ?? "hit"); else sfx("chop", true); }
+    if (sound) { if (rock) sfx(bar?.name ?? "hit", bar?.rate ?? 1); else sfx("chop", 0.94 + Math.random() * 0.12); }
     burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
     if (crit) s.shakeAt = performance.now();
   };
