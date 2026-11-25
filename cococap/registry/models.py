@@ -2351,7 +2351,7 @@ class Quest(_Data):
 
 
 class Companion(_Data):
-    """The travelling companion who tells the story. TODO(owner): placeholder name and portrait."""
+    """The travelling companion who tells the story. TODO(owner): placeholder name (the portrait is drawn: art/portraits.toml)."""
 
     name: str
     emoji: str = "🥥"

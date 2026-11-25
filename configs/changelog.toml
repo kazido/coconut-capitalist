@@ -18,6 +18,7 @@ body = """
 - The Orb is now the **Tome**. Your weapons keep working; only the name and picture changed.
 - **Mastery** paths show as a picture, with one upgrade's full text at a time.
 - The **Parts** page shows one part type at a time, and a trait guide dropdown explains any trait.
+- Every character you talk to now has their own **portrait**.
 - **Nits** have their own icon.
 - The Map loads faster when you click around it.
 """

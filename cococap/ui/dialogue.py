@@ -40,13 +40,14 @@ _PORTRAITS = Path(__file__).resolve().parent.parent / "assets" / "portraits"
 
 @lru_cache(maxsize=None)
 def portrait(name: str) -> bytes:
-    """PNG bytes of a character's portrait: assets/portraits/<name>.png when the art exists, else a pixel-art placeholder."""
+    """PNG bytes of a character's portrait: assets/portraits/<name>.png (drawn by art/gen/portraits.py from art/portraits.toml),
+    else a pixel-art placeholder for a character not drawn yet."""
     path = _PORTRAITS / f"{name}.png"
     return path.read_bytes() if path.exists() else _placeholder()
 
 
 def _placeholder() -> bytes:
-    """A 16x16 hooded traveller (ART TODO: a real portrait per character), scaled up nearest-neighbour."""
+    """A 16x16 hooded traveller for a character with no portrait yet, scaled up nearest-neighbour."""
     from PIL import Image
 
     rows = [  # . clear, H hood, h hood shade, S skin, E eye, C cloak, B buckle/beard

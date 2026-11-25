@@ -1,0 +1,438 @@
+# NPC headshots (art/gen/portraits.py draws them; cococap/ui/dialogue.py shows them beside a character's lines).
+# [portrait.<id>]: the id is the portrait id the game asks for: a quest speaker's name in snake case ("Old Marlo" -> old_marlo),
+# a shop id (merchant, black_market), an imbuer id, or the companion's `portrait`. `aliases` writes the same picture under more ids.
+#
+# skin: pale | light | tan | brown | deep      face: round | oval | long | wide | child      build: slim | normal | broad
+# eyes: dot | big | closed | squint | glow     mood: smile | grin | neutral | stern | worried
+# hair: none | bald | short | long | braids | bun | spiky | curly | receding | ponytail      beard: stubble | moustache | curled | full | long
+# hat: wizard | chef | captain | souwester | hood | veil | crown | tiara | turban | headscarf | hardhat | bandana | beanie | straw | flatcap | travel
+# collar: shirt | robe | apron | overalls | coat | cloak | jacket       props: monocle, glasses, goggles, pipe, toothpick, pencil, mask (colours)
+# backdrop: the area's colour (Slime Hill green, Desert sand, Rust Belt rust, Cadrega blue, Glades sky, Star Kingdom violet, Void dark)
+# special: coco | bird  (not a person: drawn by hand in the script)
+
+[portrait.companion]
+name = "Coco"
+special = "coco"
+backdrop = "#4a8a5a"
+
+# ---- Slime Hill ----
+[portrait.old_marlo]
+name = "Old Marlo"
+skin = "light"
+face = "long"
+eyes = "squint"
+mood = "smile"
+hair = "receding"
+hair_colour = "#e8e4dc"
+beard = "full"
+hat = "captain"
+hat_colour = "#2a3a5a"
+hat_accent = "#f0f0f0"
+clothes = "#2a3a5a"
+trim = "#f0c040"
+collar = "coat"
+pipe = true
+backdrop = "#4a8a5a"
+
+[portrait.dot_the_fishmonger]
+name = "Dot the Fishmonger"
+skin = "pale"
+face = "round"
+mood = "grin"
+hair = "curly"
+hair_colour = "#d0603a"
+hat = "bandana"
+hat_colour = "#3ab0a0"
+clothes = "#4a6aa0"
+collar = "apron"
+freckles = true
+blush = true
+backdrop = "#4a8a5a"
+
+[portrait.wren_the_lighthouse_keeper]
+name = "Wren the Lighthouse Keeper"
+skin = "brown"
+face = "oval"
+mood = "neutral"
+hair = "short"
+hair_colour = "#3a2a20"
+hat = "souwester"
+hat_colour = "#f0c030"
+clothes = "#f0c030"
+trim = "#3a3a4a"
+collar = "coat"
+backdrop = "#4a8a5a"
+
+# ---- Twilight Desert ----
+[portrait.the_desert_trader]
+name = "The Desert Trader"
+skin = "tan"
+face = "wide"
+mood = "grin"
+gold_tooth = true
+hair = "short"
+hair_colour = "#2a1a18"
+beard = "curled"
+hat = "turban"
+hat_colour = "#e08a3a"
+hat_accent = "#40c0a0"
+clothes = "#a03a4a"
+trim = "#f0c040"
+collar = "coat"
+earring = "#f0c040"
+backdrop = "#c08a50"
+
+[portrait.the_dune_wizard]
+name = "The Dune Wizard"
+aliases = ["dune_wizard"]
+skin = "tan"
+face = "long"
+eyes = "squint"
+mood = "neutral"
+hair = "long"
+hair_colour = "#ece8e0"
+beard = "long"
+hat = "wizard"
+hat_colour = "#d07a30"
+hat_accent = "#fff0a0"
+clothes = "#d07a30"
+trim = "#fff0a0"
+collar = "robe"
+backdrop = "#c08a50"
+
+[portrait.zahra_the_oasis_keeper]
+name = "Zahra the Oasis Keeper"
+skin = "deep"
+face = "oval"
+mood = "smile"
+hair = "none"
+hat = "headscarf"
+hat_colour = "#2aa0a0"
+hat_accent = "#f0c040"
+clothes = "#f0ece0"
+trim = "#2aa0a0"
+collar = "robe"
+earring = "#f0c040"
+backdrop = "#c08a50"
+
+[portrait.amara_the_nomad]
+name = "Amara the Nomad"
+skin = "brown"
+face = "oval"
+mood = "neutral"
+hair = "braids"
+hair_colour = "#2a1a18"
+trim = "#e0a040"
+hat = "hood"
+hat_colour = "#c89a64"
+clothes = "#8a6040"
+collar = "cloak"
+backdrop = "#c08a50"
+
+[portrait.tamsin]
+name = "Tamsin"
+skin = "light"
+face = "child"
+eyes = "big"
+mood = "worried"
+hair = "spiky"
+hair_colour = "#8a5a30"
+clothes = "#5a9a4a"
+collar = "shirt"
+freckles = true
+build = "slim"
+backdrop = "#c08a50"
+
+# ---- Rust Belt ----
+[portrait.the_forge_smith]
+name = "The Forge Smith"
+skin = "brown"
+face = "wide"
+mood = "stern"
+hair = "bald"
+brow_colour = "#1a1010"
+beard = "full"
+beard_colour = "#1a1414"
+clothes = "#7a4a3a"
+apron = "#5a3a2a"
+collar = "apron"
+build = "broad"
+soot = true
+backdrop = "#9a5a40"
+
+[portrait.foreman_tilda]
+name = "Foreman Tilda"
+skin = "light"
+face = "oval"
+mood = "smile"
+hair = "ponytail"
+hair_colour = "#c04a2a"
+hat = "hardhat"
+hat_colour = "#f0c020"
+clothes = "#e8e0d0"
+apron = "#3a6aa8"
+trim = "#f0c040"
+collar = "overalls"
+freckles = true
+backdrop = "#9a5a40"
+
+[portrait.forge_master_brisk]
+name = "Forge-master Brisk"
+skin = "tan"
+face = "long"
+mood = "stern"
+hair = "short"
+hair_colour = "#8a8a90"
+beard = "moustache"
+beard_colour = "#8a8a90"
+goggles = "#60c0e0"
+hat = "goggles_only"
+clothes = "#6a4a3a"
+apron = "#4a3020"
+collar = "apron"
+soot = true
+backdrop = "#9a5a40"
+
+[portrait.scrap_dealer_gus]
+name = "Scrap-dealer Gus"
+skin = "light"
+face = "wide"
+eyes = "squint"
+mood = "grin"
+hair = "short"
+hair_colour = "#4a3a2a"
+beard = "stubble"
+hat = "flatcap"
+hat_colour = "#6a5a3a"
+clothes = "#4a6a3a"
+trim = "#c0a060"
+collar = "coat"
+toothpick = true
+backdrop = "#9a5a40"
+
+# ---- Cadrega City ----
+[portrait.baker_pim]
+name = "Baker Pim"
+skin = "pale"
+face = "round"
+mood = "smile"
+hair = "short"
+hair_colour = "#7a4a2a"
+beard = "moustache"
+hat = "chef"
+hat_colour = "#f4f0e8"
+clothes = "#f4f0e8"
+apron = "#e8d8b8"
+collar = "apron"
+blush = true
+backdrop = "#4a6a9a"
+
+[portrait.madam_ines]
+name = "Madam Ines"
+skin = "light"
+face = "long"
+eyes = "squint"
+mood = "neutral"
+hair = "bun"
+hair_colour = "#b8b8c0"
+clothes = "#6a3a7a"
+trim = "#e8d8f0"
+collar = "robe"
+necklace = "#f4f0f0"
+earring = "#f4f0f0"
+monocle = "#f0c040"
+backdrop = "#4a6a9a"
+
+# ---- Aerial Glades ----
+[portrait.the_glade_wizard]
+name = "The Glade Wizard"
+aliases = ["glade_wizard"]
+skin = "tan"
+face = "long"
+eyes = "closed"
+mood = "smile"
+hair = "long"
+hair_colour = "#a8a8a0"
+beard = "long"
+hat = "wizard"
+hat_colour = "#2a9a8a"
+hat_accent = "#c0ffe0"
+clothes = "#2a9a8a"
+trim = "#c0ffe0"
+collar = "robe"
+backdrop = "#5aa0c0"
+
+[portrait.fenn_the_cloud_carpenter]
+name = "Fenn the Cloud-Carpenter"
+skin = "light"
+face = "oval"
+mood = "smile"
+hair = "short"
+hair_colour = "#c8a060"
+beard = "stubble"
+hat = "beanie"
+hat_colour = "#8ab8e0"
+hat_accent = "#f4f0e8"
+clothes = "#e8e0d0"
+apron = "#8a6040"
+trim = "#c0a060"
+collar = "overalls"
+pencil = true
+backdrop = "#5aa0c0"
+
+[portrait.seedkeeper_linnea]
+name = "Seedkeeper Linnea"
+skin = "pale"
+face = "oval"
+mood = "smile"
+hair = "braids"
+hair_colour = "#e8c060"
+trim = "#e05a7a"
+hat = "straw"
+hat_colour = "#e8c880"
+hat_accent = "#5a9a4a"
+flower = "#f06a8a"
+clothes = "#5a9a4a"
+collar = "shirt"
+freckles = true
+backdrop = "#5aa0c0"
+
+[portrait.wick_the_post_bird]
+name = "Wick the Post-Bird"
+special = "bird"
+clothes = "#4a8ad8"
+backdrop = "#5aa0c0"
+
+# ---- Star Kingdom ----
+[portrait.orsolya_the_royal_jeweller]
+name = "Orsolya the Royal Jeweller"
+skin = "brown"
+face = "oval"
+mood = "neutral"
+hair = "long"
+hair_colour = "#1a1420"
+hat = "tiara"
+hat_accent = "#f0c040"
+gem = "#60c0f0"
+clothes = "#5a2a7a"
+trim = "#f0c040"
+collar = "robe"
+necklace = "#f0c040"
+monocle = "#f0c040"
+backdrop = "#6a4a9a"
+
+[portrait.chef_bastien]
+name = "Chef Bastien"
+skin = "light"
+face = "long"
+mood = "stern"
+hair = "none"
+brow_colour = "#2a1a18"
+beard = "curled"
+beard_colour = "#2a1a18"
+hat = "chef"
+hat_colour = "#f8f6f0"
+clothes = "#f8f6f0"
+trim = "#c0c0c8"
+collar = "jacket"
+scarf = "#d03a3a"
+backdrop = "#6a4a9a"
+
+[portrait.gardener_plum]
+name = "Gardener Plum"
+skin = "tan"
+face = "round"
+eyes = "squint"
+mood = "grin"
+hair = "curly"
+hair_colour = "#7a3a6a"
+hat = "straw"
+hat_colour = "#d8b070"
+hat_accent = "#7a3a6a"
+clothes = "#7a3a6a"
+apron = "#5a7a3a"
+collar = "overalls"
+blush = true
+backdrop = "#6a4a9a"
+
+# ---- The Void ----
+[portrait.sister_vael]
+name = "Sister Vael"
+skin = "pale"
+face = "oval"
+eyes = "closed"
+mood = "smile"
+hat = "veil"
+hat_colour = "#3a2a5a"
+clothes = "#3a2a5a"
+trim = "#e8e0f0"
+collar = "robe"
+brow_colour = "#5a4a5a"
+backdrop = "#3a2a4a"
+
+[portrait.cinder_the_carver]
+name = "Cinder the Carver"
+skin = "light"
+face = "oval"
+eyes = "dot"
+eye_colour = "#ff9030"
+mood = "smile"
+hair = "short"
+hair_colour = "#3a2a2a"
+hat = "hood"
+hat_colour = "#6a6a70"
+clothes = "#4a4a50"
+trim = "#ff8a30"
+collar = "cloak"
+scarf = "#c05a2a"
+backdrop = "#3a2a4a"
+
+[portrait.nox_the_hermit]
+name = "Nox the Hermit"
+skin = "pale"
+face = "long"
+eyes = "glow"
+eye_colour = "#b0a0ff"
+mood = "neutral"
+beard = "long"
+beard_colour = "#c8c4d0"
+hat = "hood"
+hat_colour = "#2a2238"
+shadow = true
+clothes = "#2a2238"
+trim = "#8a7ac0"
+collar = "cloak"
+backdrop = "#3a2a4a"
+
+# ---- Shopkeepers ----
+[portrait.merchant]
+name = "Travelling Merchant"
+skin = "tan"
+face = "wide"
+mood = "grin"
+hair = "short"
+hair_colour = "#5a3a20"
+beard = "moustache"
+hat = "travel"
+hat_colour = "#7a5a3a"
+hat_accent = "#e05040"
+clothes = "#3a6a5a"
+trim = "#e0b060"
+collar = "coat"
+strap = "#6a4a2a"
+backdrop = "#a08050"
+
+[portrait.black_market]
+name = "Black Market"
+skin = "tan"
+face = "oval"
+eyes = "glow"
+eye_colour = "#80ff80"
+hat = "hood"
+hat_colour = "#24222a"
+shadow = true
+mask = "#24222a"
+clothes = "#24222a"
+trim = "#80ff80"
+collar = "cloak"
+backdrop = "#303038"

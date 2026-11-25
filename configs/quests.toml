@@ -16,7 +16,7 @@
 [companion]
 name = "Coco"           # TODO(owner): placeholder: a talking coconut that sailed with you
 emoji = "🥥"
-portrait = "companion"  # TODO(art): assets/portraits/companion.png (a placeholder is drawn until then)
+portrait = "companion"  # cococap/assets/portraits/companion.png (art/portraits.toml)
 
 [rewards]
 # bits_per_minute: from `python -m scripts.balance` (mean bits of an active minute of mining, foraging at the area's forest, fishing,

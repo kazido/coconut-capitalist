@@ -43,3 +43,17 @@ async def test_a_once_only_dialogue_plays_the_first_time_only(db):
     nav2, inter2 = await hub("map", user_id=2)  # seen is per player
     await talk(nav2.screen, inter2, DialogueScreen(nav2, "Stranger", "stranger", ["Hello."], then, once="stranger:0"))
     assert nav2.screen.id == "dialogue"
+
+
+def test_every_character_who_talks_has_a_portrait():
+    """Every quest speaker, the companion, both rotating shops and the imbuers have a real headshot in cococap/assets/portraits
+    (art/gen/portraits.py draws them from art/portraits.toml); a new character without one would show the placeholder."""
+    from cococap.screens.map import QuestsPane
+    from cococap.services import forge
+    from cococap.ui import dialogue
+
+    reg = get_registry()
+    ids = {QuestsPane._speaker(q, reg)[1] for q in reg.quests.quests if q.speaker}
+    ids |= {reg.quests.companion.portrait, *market.SHOPS, *(who.id for who in forge.config(reg).imbuers)}
+    missing = sorted(i for i in ids if not (dialogue._PORTRAITS / f"{i}.png").exists())
+    assert not missing, f"no portrait for {missing}: add them to art/portraits.toml and run python art/gen/portraits.py"
