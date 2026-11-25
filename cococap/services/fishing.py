@@ -77,15 +77,26 @@ def quest_pool(registry: Registry) -> list[Item]:
     return [i for i in fish_pool(registry) if i.id in ids]
 
 
+def fish_distances(water: WaterRules) -> dict[str, float]:
+    """How far out each fish of a water lives (the app's cast): its place in the water's table, the commonest at 0, the rarest at 1."""
+    commonest_first = sorted(water.fish.items(), key=lambda kv: kv[1])
+    last = max(1, len(commonest_first) - 1)
+    return {fish_id: index / last for index, (fish_id, _) in enumerate(commonest_first)}
+
+
 def roll_fish(rng: random.Random, registry: Registry | None = None, water: WaterRules | None = None,
-              rare_luck: float = 0.0, chase: dict[str, float] | None = None) -> Item:
+              rare_luck: float = 0.0, chase: dict[str, float] | None = None, reach: float | None = None) -> Item:
     """What bites: from one water's fish (rarest first, the commonest as the catch-all), or from every fish.
     ``rare_luck`` (a pet's bonus) makes the rare fish (rarity 4 and up) that much more likely. ``chase`` (the radar) makes the named fish
-    that many times likelier (their odds are divided by the factor)."""
+    that many times likelier (their odds are divided by the factor). ``reach`` (the app's cast distance) leaves out the fish that live
+    farther out than that (`fish_distances`); the commonest is always in reach, and None (the bot) is the whole table."""
     reg = registry or get_registry()
     if water is not None:
         odds = sorted(water.fish.items(), key=lambda kv: -kv[1])
+        far = fish_distances(water) if reach is not None else {}
         for fish_id, rate in odds:
+            if reach is not None and far[fish_id] > reach + 1e-9:
+                continue  # out of reach: this cast can't catch it
             if reg.item(fish_id).rarity >= 4:
                 rate = max(1, round(rate / (1 + rare_luck)))
             if chase and fish_id in chase:
@@ -395,7 +406,7 @@ def roll_size(fish: Item, rng: random.Random) -> float:
 
 def cast_line(stats: EffectiveStats, rng: random.Random, now: float | None = None, registry: Registry | None = None,
               *, armed: bool = False, water: WaterRules | None = None, pet: dict[str, float] | None = None, chase: dict[str, float] | None = None,
-              plain: bool = False) -> Cast:
+              plain: bool = False, reach: float | None = None) -> Cast:
     """Put the line in the water: pick the fish, the bite time and the arrows. While a hallucination lasts
     (``armed``), the catch may turn out to be a treasure chest instead. ``plain`` makes it a fish for certain (no chest, no boss)."""
     reg = registry or get_registry()
@@ -403,9 +414,15 @@ def cast_line(stats: EffectiveStats, rng: random.Random, now: float | None = Non
     now = time.time() if now is None else now
     pet = pet or {}
     luck = pet.get("rare_luck", 0.0) + stats.stats.get("rare_luck", 0.0) + rod_luck(stats.power, rules)
-    fish = roll_fish(rng, reg, water, luck, chase) if chase else roll_fish(rng, reg, water, luck)
+
+    def pick() -> Item:  # (the bot's call is kept as it was: tests stand in for roll_fish with that shape)
+        if reach is not None:
+            return roll_fish(rng, reg, water, luck, chase, reach=reach)
+        return roll_fish(rng, reg, water, luck, chase) if chase else roll_fish(rng, reg, water, luck)
+
+    fish = pick()
     if pet.get("rare_reroll") and fish.rarity < pets.RARE_FROM and rng.random() < pet["rare_reroll"]:  # a Fox: a free second cast of the dice, kept if it is rare
-        again = roll_fish(rng, reg, water, luck, chase) if chase else roll_fish(rng, reg, water, luck)
+        again = pick()
         fish = again if again.rarity >= pets.RARE_FROM else fish
     bite_at = now + wait_seconds(stats.power, rules, rng, stats.stats.get("bite_speed", 0.0) + pet.get("bite_speed", 0.0)) * (
         water.wait_multiplier if water else 1.0)

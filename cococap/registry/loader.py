@@ -380,6 +380,8 @@ class Registry:
                          for i in fish if i.rarity >= self.fishing.reel.mystery_from_rarity and i.reel is None]
             if not any(i.drop.rate == 1 for i in fish):
                 problems.append("fishing: at least one fish needs drop rate 1 so every cast catches something")
+            problems += [f"fishing.toml [fight.fish]: '{f}' is not a fish" for f in self.fishing.fight.fish
+                         if f not in self.items or self.items[f].category != "fish"]
             cb = self.fishing.community.book
             problems += [f"fishing.toml community book: '{f}' is not a fish" for f in cb.fish
                          if f not in self.items or self.items[f].category != "fish"]

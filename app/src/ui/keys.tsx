@@ -12,6 +12,7 @@ export interface Binding {
   hidden?: boolean; // works, but not listed on the key sheet (e.g. arrow-key aliases)
   inInputs?: boolean; // also fires while typing in a text box (Escape, Tab)
   repeat?: boolean; // fire on key auto-repeat too (moving a selection)
+  up?: (e: KeyboardEvent | null) => void; // the key was let go (holding Space to reel); also called (with null) if the window loses focus
 }
 
 interface Layer {
@@ -59,6 +60,7 @@ function onKeyDown(e: KeyboardEvent): void {
     const hit = layer.bindings().find((b) => b.keys.includes(key) && (!inInput || b.inInputs) && (!e.repeat || b.repeat));
     if (hit) {
       e.preventDefault();
+      if (hit.up) held.set(key, hit);
       hit.run(e);
       return;
     }
@@ -66,7 +68,27 @@ function onKeyDown(e: KeyboardEvent): void {
   }
 }
 
-if (typeof window !== "undefined") window.addEventListener("keydown", onKeyDown);
+// A key held down whose binding wants to know when it is let go: the binding that got the press gets the release, even if the layers
+// changed in between (so a scene never misses the end of a hold).
+const held = new Map<string, Binding>();
+function onKeyUp(e: KeyboardEvent): void {
+  const key = normalise(e);
+  const hit = held.get(key);
+  if (!hit) return;
+  held.delete(key);
+  hit.up?.(e);
+}
+function releaseAll(): void {
+  const all = [...held.values()];
+  held.clear();
+  all.forEach((b) => b.up?.(null));
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", releaseAll);
+}
 
 /**
  * Register key bindings while this component is on screen. The bindings are read fresh on every key press, so they can close over

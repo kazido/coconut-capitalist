@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { API_VERSION, get, GameError, LoggedOut, post, savedToken, saveToken } from "./api";
 import { Feed } from "./Feed";
 import { Login } from "./Login";
+import { Fishing } from "./pages/Fishing";
 import { Inventory } from "./pages/Inventory";
 import { MapHub } from "./pages/Map";
 import { Mine } from "./pages/Mine";
@@ -92,6 +93,7 @@ export function App() {
       <main class="body" ref={pageRef} key={route.page}>
         {route.page === "map" && <MapHub me={me} />}
         {route.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
+        {route.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "inventory" && <Inventory selected={route.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "settings" && <SettingsPage tab={route.arg} />}
       </main>

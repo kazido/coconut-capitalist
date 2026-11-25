@@ -1408,6 +1408,36 @@ class NetRules(_Data):
     cooldown_seconds: int = Field(ge=0)  # between two nets
 
 
+class FightKind(_Data):
+    """How one kind of fish fights in the app (tension per second; the bar is 0..1)."""
+
+    rise: float = Field(ge=0)  # while you reel
+    fall: float = Field(ge=0)  # while you let go
+    run_pull: float = Field(ge=0)  # extra, while a run goes unsteered
+    run_back: float = Field(ge=0)  # reel progress (share) a run takes back per second while unsteered
+
+
+class FightRules(_Data):
+    """The app's fishing fight (services/fishing_fight.py): cast range, the short wait, the reel time and each fish's behaviour."""
+
+    reach: float = Field(ge=0, le=1)
+    wait_factor: float = Field(gt=0, le=1)
+    reel_base: float = Field(gt=0)
+    reel_per_rarity: float = Field(ge=0)
+    run_seconds: float = Field(gt=0)
+    min_share: float = Field(gt=0, le=1)
+    default: str
+    kinds: dict[str, FightKind] = Field(min_length=1)
+    fish: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _kinds_exist(self) -> "FightRules":
+        missing = {self.default, *self.fish.values()} - set(self.kinds)
+        if missing:
+            raise ValueError(f"fishing.toml [fight]: unknown fight kinds {sorted(missing)}")
+        return self
+
+
 class FishingRules(_Data):
     xp_per_catch: int = Field(ge=0)  # xp for landing a fish when the water does not set its own: one catch pays the same whatever the fish or the rod
     xp_per_rarity: int = Field(ge=0)
@@ -1425,6 +1455,7 @@ class FishingRules(_Data):
     radar: RadarRules
     double_hook: DoubleHookRules
     net: NetRules
+    fight: FightRules
 
 
 class MinigamePayout(_Data):
