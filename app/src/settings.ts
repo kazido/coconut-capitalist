@@ -8,6 +8,7 @@ export interface Settings {
   lowEffects: boolean; // no shaders, particles or big animations (also follows the OS "reduce motion" setting)
   fonts: string; // a font pairing id (theme/fonts.ts)
   sound: boolean; // sound effects (sfx.ts)
+  devWorld: boolean; // show the old top-down World (the island you walk around). Off: the app opens on the Map page (router.ts)
 }
 
 const KEY = "cococap.settings";
@@ -17,6 +18,7 @@ const DEFAULTS: Settings = {
   lowEffects: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   fonts: DEFAULT_PAIRING,
   sound: true,
+  devWorld: false,
 };
 
 function load(): Settings {

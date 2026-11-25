@@ -120,7 +120,8 @@ export function App() {
       {problem && <div class="banner error">{problem}</div>}
       <main class="body world-home">
         <div class="world-home-scene">
-          <World active={route.page === "world"} mouse={route.page !== "map" && tabs.some((t) => t.page === route.page)} onBanked={refreshMe} onLoggedOut={loggedOut} />
+          {/* the old top-down World is behind the devWorld setting; without it the pages are full panels with no island under them */}
+          {s.devWorld && <World active={route.page === "world"} mouse={route.page !== "map" && tabs.some((t) => t.page === route.page)} onBanked={refreshMe} onLoggedOut={loggedOut} />}
         </div>
         <Feed me={me?.username ?? ""} docked={!SCENES.includes(route.page)} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
           onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
@@ -136,7 +137,7 @@ export function App() {
                       <Icon art={t.art} icon={{ url: null, text: t.glyph }} size={22} /> {t.label}
                     </button>
                   ))}
-                  <button class="small" onClick={() => go("world")} title="Close the menu" aria-label="Close the menu">✕</button>
+                  {s.devWorld && <button class="small" onClick={() => go("world")} title="Close the menu" aria-label="Close the menu">✕</button>}
                 </nav>
               )}
               <div class="page-content" key={over.page}>
