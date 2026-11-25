@@ -1,0 +1,44 @@
+"""Build the FastAPI app: routes, error handling and which client origins may call it."""
+
+import os
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from cococap.errors import GameRuleError
+
+API_VERSION = 1  # bumped when a change would break an older client, so the client can say "please update"
+
+# The Vite dev server; Tauri and a hosted build add theirs through the env var (comma separated).
+DEFAULT_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+
+
+def allowed_origins() -> list[str]:
+    raw = os.getenv("API_CORS_ORIGINS", "")
+    extra = [o.strip() for o in raw.split(",") if o.strip()]
+    return [*DEFAULT_ORIGINS, *extra]
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Coconut Capitalist", version=str(API_VERSION))
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins(),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.exception_handler(GameRuleError)
+    async def game_rule_error(request: Request, exc: GameRuleError) -> JSONResponse:
+        # The message is written for the player (see cococap/errors.py), so the client shows it as-is.
+        # Anything else is a bug and falls through to FastAPI's plain 500.
+        return JSONResponse(status_code=400, content={"error": str(exc)})
+
+    @app.get("/health")
+    async def health() -> dict:
+        """The client calls this first: is the server up, and does it speak the client's API version?"""
+        return {"ok": True, "api_version": API_VERSION}
+
+    return app

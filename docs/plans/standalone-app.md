@@ -1,4 +1,4 @@
-Status: PROPOSED (2026-11-24). Direction agreed in chat; waiting on the owner's OK of this plan and the open questions at the bottom.
+Status: APPROVED (2026-11-24). Step 2 (API skeleton) BUILT on master; next: step 3 (accounts).
 
 # Standalone app (Mac, Windows, later phones)
 
@@ -56,10 +56,10 @@ clamped and capped server-side) and a `[mining.strike]` table in `configs/mining
 
 ## Build order (each step is its own commit, tests with it)
 1. **Plan approved** (this file) and the open questions answered.
-2. **API skeleton** in this repo: `cococap/api/app.py`, health route, error handler, starts with the bot. Test: `tests/test_api_app.py`
-   using httpx's ASGI transport against the real SQLite fixture (`tests/conftest.py`). Adds `fastapi`, `uvicorn`, `argon2-cffi`, `httpx`
-   (dev) to `pyproject.toml`.
-3. **Accounts:** tables + migration (back up `data/cococap.db` first), `/applink` command, sign-up/log-in/log-out routes.
+2. **API skeleton: BUILT.** `cococap/api/` (`app.py`: `/health`, GameRuleError -> 400, CORS for the Vite dev origins plus
+   `API_CORS_ORIGINS`; `server.py`: served on the bot's loop from `setup_hook` when `API_ENABLED=1`, `API_HOST`/`API_PORT`, default
+   127.0.0.1:8765; `python -m cococap.api` runs it alone for client work). Tests: `tests/test_api_app.py`.
+3. **Accounts:** add `argon2-cffi`; tables + migration (back up `data/cococap.db` first), `/applink` command, sign-up/log-in/log-out routes.
    Tests: wrong code, expired code, duplicate username, bad password, token expiry. Mutation-check the password check.
 4. **Client repo:** Vite + TS + Preact + Phaser scaffold, theme tokens, log-in page, a Home page with bits and inventory, an API client
    module. Checked in the browser pane against a local server.
@@ -72,8 +72,8 @@ clamped and capped server-side) and a `[mining.strike]` table in `configs/mining
 After the slice, every other system follows the same pattern (routes over a service, one client page): fishing (a real reel
 minigame), foraging, farming, combat (animated turns first), then the top-down town as a new client scene.
 
-## Open questions for the owner
-1. **Strike minigame:** is "a bonus for skill, never a penalty" the right rule, so Discord players are not worse off?
-2. **Branch:** the API code lives in this repo. CLAUDE.md names a `design` branch and worktree, but this machine only has `master`
-   (plus the old audit worktree). Build on `master` directly, or create `design` first?
-3. **Name** of the client repo/app: `coconut-capitalist-app`, or something else?
+## Open questions for the owner (defaults in use until answered)
+1. **Strike minigame:** "a bonus for skill, never a penalty", so Discord players are not worse off. (Default: yes.)
+2. **Branch:** CLAUDE.md names a `design` branch, but this machine only has `master`. (Default: build on `master`; no new branch
+   without asking.)
+3. **Name** of the client repo/app. (Default: `coconut-capitalist-app`.)

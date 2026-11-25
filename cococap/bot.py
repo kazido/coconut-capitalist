@@ -8,6 +8,7 @@ from discord.ext import commands, tasks
 from pydis_core import BotBase, StartupError
 
 from cococap import emojis, exts, glyphs
+from cococap.api import server as api_server
 from cococap.constants import DATABASE_PATH, DISABLED_EXTENSIONS
 from cococap.db import Database, close_database, init_database
 from cococap.services import activity, fishing
@@ -43,6 +44,12 @@ class Bot(BotBase):
 
         # Load our own extensions using function from discord.py's own bot
         await self.load_extensions(exts)
+
+        # The app's web API shares this process (and so the database and live runs); off unless API_ENABLED=1.
+        self._api = None
+        if api_server.enabled():
+            server = api_server.build_server()
+            self._api = (server, api_server.start(server))
 
     async def _resume_timers(self) -> None:
         """A restart must not use up a live fishing hallucination's window: push it back by the time the bot was down."""
@@ -84,6 +91,8 @@ class Bot(BotBase):
 
     async def close(self) -> None:
         self.idle_sweep.cancel()
+        if getattr(self, "_api", None):
+            await api_server.stop(*self._api)  # before the database closes, so no request is mid-query
         await stop_all_tickers()  # panels refreshing themselves must stop before the database goes away
         try:
             with open(STOPPED_AT_FILE, "w") as f:
