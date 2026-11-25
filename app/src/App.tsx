@@ -8,6 +8,7 @@ import { Feed } from "./Feed";
 import { Login } from "./Login";
 import { DevPage } from "./pages/Dev";
 import { MapEditor } from "./pages/MapEditor";
+import { Island } from "./pages/Island";
 import { World } from "./pages/World";
 import { Fishing } from "./pages/Fishing";
 import { Inventory } from "./pages/Inventory";
@@ -112,7 +113,7 @@ export function App() {
       {problem && <div class="banner error">{problem}</div>}
       <main class="body world-home">
         <div class="world-home-scene">
-          <World active={route.page === "world"} onBanked={refreshMe} onLoggedOut={loggedOut} />
+          <Island active={route.page === "world"} onBanked={refreshMe} onLoggedOut={loggedOut} />
         </div>
         <Feed me={me?.username ?? ""} docked={route.page === "world"} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
           onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
@@ -134,6 +135,8 @@ export function App() {
               )}
               {over.page === "map" && <SeaMap onSailed={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
+              {over.page === "grid" && (me?.dev ? <div class="grid-test"><World onBanked={refreshMe} onLoggedOut={loggedOut} /></div>
+                : <div class="page-pad"><div class="card muted">The grid is a dev test (dungeons later).</div></div>)}
               {over.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "inventory" && <Inventory selected={over.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "skills" && <SkillsPage me={me} />}
@@ -159,7 +162,7 @@ const MENU: { page: Page; label: string; art: string[]; glyph: string }[] = [
 ];
 
 /** Pages that are full scenes of their own: they cover the island entirely (the rest are panels you can see the island behind). */
-const SCENES: Page[] = ["mine", "fishing", "editor"];
+const SCENES: Page[] = ["mine", "fishing", "editor", "grid"];
 
 /** On the log-in page: change the server address (e.g. a friend's hosted server) before logging in. */
 function LoginServer() {

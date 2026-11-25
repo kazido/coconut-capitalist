@@ -10,11 +10,10 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Fishing** in the app: charge a cast, hook the bite, tension fight with runs to steer (`docs/plans/app-fishing.md`).
 - **The game server** (`cococap/api/`) over the kept rules (`cococap/services/`).
 - **Keys and menu**: Tab opens the menu (tabs: Inventory, Skills, Sea map, Settings, Dev; Q/E switch), Enter types in chat (docked beside
-  the island), Esc goes back. Islands as painted scenes are next (`docs/plans/app-islands.md`).
-- **The world grid is home** (`docs/plans/app-world.md`): the app opens on the island; inventory, the sea map (sailing), settings and the
-  scenes open over it and Esc goes back. Slime Hill is one 64x44 screen: free walking, trees and bushes, quick-cast fishing (swirls open
-  the fight), a quarry (pack, pressure, collapse, the minecart banks), the farm, workbench and anvil panels, people with a talk box.
-  16x24 characters (`scripts/make_tiles.py`). Dev: the Map Editor. The cave floors and forest wild are kept in code for dungeons.
+  the island), Esc goes back. - **Islands are painted scenes** (`docs/plans/app-islands.md`): the app opens on Slime Hill's scene (`configs/islands.toml`,
+  `scripts/make_islands.py`, `pages/Island.tsx`); number keys or clicks open spots: the pond (fishing), the quarry (the old Mine page for
+  now), the farm, anvil and workbench panels, people's talk box, the dock (sea map). The grove and the new skill screens are next.
+- **The walkable grid** (`docs/plans/app-world.md`, paused for dungeons) is a Dev-page test ("Grid test"), with the Map Editor.
 
 ## Cut (2026-11-25; in git history, tags `v2.0.x`)
 The Discord bot (screens, cogs, UI, emoji upload, channel janitor), the minigames and casino (to be redesigned), the one-time Mongo import,

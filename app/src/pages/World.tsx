@@ -10,10 +10,12 @@ import { go } from "../router";
 import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
 import { KeyButton, useKeys } from "../ui/keys";
+import { useFade } from "../ui/fade";
+import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
-import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind, tileUrl } from "../world/tiles";
+import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean }
 interface Stack { id: string; name: string; quantity: number }
@@ -645,52 +647,5 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
           onChanged={() => { onBanked(); get<{ tools: ToolSlot[] }>("/world/tools").then((r) => setTools(r.tools)).catch(() => {}); }} />
       )}
     </SceneFrame>
-  );
-}
-
-const FADE_MS = 180;
-
-/** Keep a value on screen a moment after it goes, so it can fade out: [what to show, whether it is leaving]. */
-function useFade<T>(value: T | null | ""): [T | null, boolean] {
-  const [shown, setShown] = useState<T | null>(value || null);
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    if (value) { setShown(value); setLeaving(false); return; }
-    if (!shown) return;
-    setLeaving(true);
-    const t = setTimeout(() => { setShown(null); setLeaving(false); }, FADE_MS);
-    return () => clearTimeout(t);
-  }, [value]);
-  return [value || shown, leaving && !value];
-}
-
-/** The talk box: the bottom quarter of the screen, the person's portrait on the left, the line typed out (Space finishes it, then
- * moves on). With Low effects the line shows at once. */
-function Dialogue({ name, portrait, line, last, typing, leaving, onNext, onClose }: {
-  name: string; portrait: string; line: string; last: boolean; typing: boolean; leaving: boolean; onNext: () => void; onClose: () => void;
-}) {
-  const [shown, setShown] = useState(typing ? 0 : line.length);
-  useEffect(() => {
-    if (shown >= line.length) return;
-    const t = setTimeout(() => setShown((n) => Math.min(line.length, n + 2)), 22);
-    return () => clearTimeout(t);
-  }, [shown, line]);
-  const done = shown >= line.length;
-  const next = () => (done ? onNext() : setShown(line.length));
-  useKeys("Talking", [
-    { keys: ["space", "enter", "e"], label: "Next", run: next },
-    { keys: ["escape"], label: "Stop talking", run: onClose },
-  ], { modal: true, active: !leaving });
-  return (
-    <div class={`world-dialogue ${leaving ? "fade-out" : "fade-in"}`} onClick={next}>
-      <div class="world-dialogue-portrait">
-        <img src={tileUrl(portrait)} alt="" onError={(e) => { (e.target as HTMLImageElement).src = tileUrl("npc"); }} />
-      </div>
-      <div class="world-dialogue-text">
-        <div class="world-dialogue-name display">{name}</div>
-        <p>{line.slice(0, shown)}<span class="world-dialogue-rest">{line.slice(shown)}</span></p>
-        <div class="world-dialogue-next">{done && <KeyButton k="space" class="small">{last ? "Goodbye" : "Next"}</KeyButton>}</div>
-      </div>
-    </div>
   );
 }

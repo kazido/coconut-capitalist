@@ -455,3 +455,29 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .skill-card-level { font-size: var(--t-md); }
 .skill-card-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
 .skill-card-bar > div { height: 100%; background: var(--accent); }
+
+/* the island scene (pages/Island.tsx) */
+.scene-frame.island .scene-body { position: relative; height: calc(100vh - 58px); overflow: hidden; }
+.island-view { position: absolute; inset: 0; display: grid; place-items: center; background: #1b4f8a; }
+.island-stage { position: relative; image-rendering: pixelated; overflow: hidden; border-radius: 6px; box-shadow: 0 12px 40px rgba(0,0,0,0.4); }
+.island-layer { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.island-clouds { position: absolute; inset: 0; background-repeat: repeat-x; image-rendering: pixelated; pointer-events: none;
+  animation: drift 140s linear infinite; }
+@keyframes drift { to { background-position-x: var(--drift); } }
+.island-glint { animation: glint 3.2s ease-in-out infinite; }
+@keyframes glint { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.9; } }
+.island-person { position: absolute; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; pointer-events: none;
+  animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: translateY(-1px); } }
+.island-stage.calm .island-clouds, .island-stage.calm .island-glint, .island-stage.calm .island-person { animation: none; }
+.island-spot { position: absolute; padding: 0; background: transparent; border: 2px solid transparent; border-radius: 10px; cursor: pointer; }
+.island-spot:hover:not(:disabled), .island-spot.on, .island-spot:focus-visible { background: rgba(255, 236, 160, 0.12);
+  border-color: rgba(255, 236, 160, 0.85); box-shadow: 0 0 18px rgba(242, 183, 5, 0.45); outline: none; }
+.island-spot.person { border-radius: 8px; }
+.island-spot-label { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); white-space: nowrap;
+  background: rgba(20, 14, 20, 0.85); color: #fff; padding: 2px 8px 2px 4px; border-radius: 6px; font-size: var(--t-sm);
+  display: inline-flex; align-items: center; gap: 4px; opacity: 0; transition: opacity 120ms; pointer-events: none; }
+.island-spot.on .island-spot-label, .island-spot:hover .island-spot-label, .island-spot:focus-visible .island-spot-label { opacity: 1; }
+.island-hud { position: absolute; left: var(--s3); top: var(--s3); display: flex; flex-direction: column; gap: var(--s2); max-width: 420px; }
+.island-empty { max-width: 480px; text-align: center; }
+.grid-test { position: relative; height: calc(100vh - 58px); }

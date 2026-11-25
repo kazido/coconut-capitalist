@@ -1,0 +1,112 @@
+# Islands (docs/plans/app-islands.md): each area is ONE painted scene you pick spots from (no walking). The scene is
+# app/public/art/islands/<area>/*.png, painted by scripts/make_islands.py; `width` x `height` is its pixel grid.
+# A spot is a rectangle on the picture (x, y, w, h in those pixels) with a `key` (one character, unique on the island) and what it opens:
+#   skill:<skill>   the skill's screen (fishing, foraging, mining)
+#   farm | anvil | bench   the station panels
+#   npc:<id>        talk to a person (configs/world.toml [npc.*]); they stand in the scene at the spot
+#   dock            the sea map (sail)
+
+[island.slime_hill]
+name = "Slime Hill"
+width = 320
+height = 180
+
+[[island.slime_hill.spot]]
+id = "shore"
+kind = "skill:fishing"
+name = "The Pond"
+key = "1"
+x = 22
+y = 116
+w = 66
+h = 36
+
+[[island.slime_hill.spot]]
+id = "grove"
+kind = "skill:foraging"
+name = "The Grove"
+key = "2"
+x = 22
+y = 64
+w = 86
+h = 50
+
+[[island.slime_hill.spot]]
+id = "quarry"
+kind = "skill:mining"
+name = "The Quarry"
+key = "3"
+x = 212
+y = 64
+w = 90
+h = 58
+
+[[island.slime_hill.spot]]
+id = "farm"
+kind = "farm"
+name = "Your Farm"
+key = "4"
+x = 92
+y = 128
+w = 52
+h = 34
+
+[[island.slime_hill.spot]]
+id = "anvil"
+kind = "anvil"
+name = "The Anvil"
+key = "5"
+x = 150
+y = 128
+w = 18
+h = 18
+
+[[island.slime_hill.spot]]
+id = "bench"
+kind = "bench"
+name = "The Workbench"
+key = "6"
+x = 172
+y = 128
+w = 18
+h = 18
+
+[[island.slime_hill.spot]]
+id = "old_fisher"
+kind = "npc:old_fisher"
+name = "Old Fisher"
+key = "7"
+x = 74
+y = 110
+w = 16
+h = 24
+
+[[island.slime_hill.spot]]
+id = "woodcutter"
+kind = "npc:woodcutter"
+name = "Woodcutter Bram"
+key = "8"
+x = 112
+y = 90
+w = 16
+h = 24
+
+[[island.slime_hill.spot]]
+id = "miner"
+kind = "npc:miner"
+name = "Grit the Miner"
+key = "9"
+x = 236
+y = 104
+w = 16
+h = 24
+
+[[island.slime_hill.spot]]
+id = "dock"
+kind = "dock"
+name = "The Dock (sail)"
+key = "0"
+x = 170
+y = 148
+w = 44
+h = 30

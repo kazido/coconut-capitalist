@@ -1,4 +1,5 @@
-Status: APPROVED (2026-11-25). Step 1 built (Tab menu, Skills tab, docked chat on Enter, slim top bar); step 2 next. Replaces the walkable world as the main screen (`app-world.md` is paused:
+Status: APPROVED (2026-11-25). Steps 1-2 built (Tab menu, docked chat; Slime Hill's painted scene with spots); step 3 next (the grove,
+shore and quarry screens).
 its grid is kept for dungeons).
 
 # Islands: one painted scene per island, skills are the game
@@ -26,7 +27,7 @@ Decisions (owner interview, 2026-11-25):
 - `configs/islands.toml`: per area, its scene and spots: `[island.slime_hill]` with `[[island.slime_hill.spot]]` rows: `id`, `kind`
   (`skill:fishing`, `skill:foraging`, `skill:mining`, `farm`, `anvil`, `bench`, `npc:<id>`, `dock`), `name`, `x, y, w, h` (in the
   scene's pixel grid), `key` (1-9). Validated in the registry (known kinds, known NPCs, spots inside the scene, unique keys).
-  The NPCs and their lines move here from `world.toml` (the grid keeps reading them).
+  People stay in `world.toml` `[npc.*]` (the grid reads them too); a spot names one with `npc:<id>`.
 - Art: `app/public/art/islands/<id>/` layers (sky, sea, island, props) drawn by `scripts/make_islands.py` from the tile and character
   art; animated bits (water shimmer, smoke, swaying trees, birds, a fishing swirl) are drawn by the client over the layers.
 

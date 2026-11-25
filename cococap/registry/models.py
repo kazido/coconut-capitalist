@@ -2584,3 +2584,49 @@ class WorldRules(_Data):
             elif not (0 <= nx < m.width and 0 <= ny < m.height) or objects[m.object_at(nx, ny)].opens != "npc":
                 out.append(f"{where}: npc '{npc}' at {key} is not on a Person tile")
         return out
+
+
+# ---- islands: one painted scene per area with spots you pick (configs/islands.toml; docs/plans/app-islands.md) -------------------
+ISLAND_KINDS = ("farm", "anvil", "bench", "dock")  # plus "skill:<skill>" and "npc:<id>"
+ISLAND_SKILLS = ("fishing", "foraging", "mining")
+
+
+class IslandSpot(_Data):
+    id: str
+    kind: str
+    name: str
+    key: str = Field(min_length=1, max_length=1)
+    x: int = Field(ge=0)
+    y: int = Field(ge=0)
+    w: int = Field(gt=0)
+    h: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _check(self):
+        k = self.kind
+        if not (k in ISLAND_KINDS or k.startswith("npc:") or (k.startswith("skill:") and k[6:] in ISLAND_SKILLS)):
+            raise ValueError(f"unknown spot kind '{k}'")
+        return self
+
+
+class Island(_Data):
+    id: str  # the area id
+    name: str
+    width: int = Field(gt=0, le=1920)
+    height: int = Field(gt=0, le=1080)
+    spots: list[IslandSpot] = Field(alias="spot", default_factory=list)
+
+    def problems(self, area_ids: set[str], npc_ids: set[str]) -> list[str]:
+        where, out = f"islands.toml [island.{self.id}]", []
+        if self.id not in area_ids:
+            out.append(f"{where}: unknown area")
+        keys = [s.key for s in self.spots]
+        out += [f"{where}: key '{k}' is used twice" for k in sorted({k for k in keys if keys.count(k) > 1})]
+        ids = [s.id for s in self.spots]
+        out += [f"{where}: spot id '{i}' is used twice" for i in sorted({i for i in ids if ids.count(i) > 1})]
+        for s in self.spots:
+            if s.x + s.w > self.width or s.y + s.h > self.height:
+                out.append(f"{where} spot {s.id}: outside the {self.width}x{self.height} scene")
+            if s.kind.startswith("npc:") and s.kind[4:] not in npc_ids:
+                out.append(f"{where} spot {s.id}: unknown npc '{s.kind[4:]}' (configs/world.toml [npc.*])")
+        return out
