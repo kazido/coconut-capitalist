@@ -1,5 +1,6 @@
 // Sound effects (Minifantasy Dungeon SFX, converted to small .m4a in public/sfx). One call: `sfx("hit")`. Silent when the Sound
-// setting is off. A browser or the Mac app may refuse sound before the first click; that is swallowed, the next one plays.
+// setting is off. The clips are decoded once into memory and played through Web Audio, so a sound starts the instant it is asked
+// for, even ten times a second (an <audio> element copy re-opens the file every time and lags behind fast chopping).
 import { settings } from "./settings";
 
 const FILES = {
@@ -14,23 +15,41 @@ const FILES = {
 export type Sfx = keyof typeof FILES;
 
 const VOLUME = 0.5;
-const cache = new Map<string, HTMLAudioElement>();
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+const buffers = new Map<string, AudioBuffer>();
+
+/** Create the audio context and decode every clip. Needs a user gesture first (browsers refuse sound before one), so it runs on the first click or key. */
+function start(): void {
+  if (ctx || typeof AudioContext === "undefined") return;
+  try {
+    ctx = new AudioContext();
+    master = ctx.createGain();
+    master.gain.value = VOLUME;
+    master.connect(ctx.destination);
+    const files = new Set<string>(Object.values(FILES).flat());
+    files.forEach((file) =>
+      fetch(`${import.meta.env.BASE_URL}sfx/${file}.m4a`)
+        .then((r) => r.arrayBuffer())
+        .then((data) => ctx!.decodeAudioData(data))
+        .then((buf) => buffers.set(file, buf))
+        .catch(() => {}),
+    );
+  } catch {
+    ctx = null; // no audio device: the game goes on silently
+  }
+}
+if (typeof window !== "undefined") {
+  for (const ev of ["pointerdown", "keydown"] as const) window.addEventListener(ev, () => { start(); void ctx?.resume(); }, { once: false, passive: true });
+}
 
 export function sfx(name: Sfx): void {
-  if (!settings().sound || typeof Audio === "undefined") return;
+  if (!settings().sound || !ctx || !master || ctx.state !== "running") return;
   const options = FILES[name];
-  const file = options[Math.floor(Math.random() * options.length)];
-  try {
-    let base = cache.get(file);
-    if (!base) {
-      base = new Audio(`${import.meta.env.BASE_URL}sfx/${file}.m4a`);
-      base.preload = "auto";
-      cache.set(file, base);
-    }
-    const a = base.cloneNode() as HTMLAudioElement; // a copy, so quick repeats overlap instead of cutting each other off
-    a.volume = VOLUME;
-    void a.play().catch(() => {});
-  } catch {
-    /* no audio device: the game goes on silently */
-  }
+  const buf = buffers.get(options[Math.floor(Math.random() * options.length)]);
+  if (!buf) return;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(master);
+  src.start();
 }
