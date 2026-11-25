@@ -38,7 +38,8 @@ interface CatchView { fish: { name: string; quantity: number }; size: number; xp
 const TILE = 48; // 16px art at 3x
 const WALK = 5, RUN = 9; // tiles a second, by the clock (never by the frame rate)
 const STRIDE = 0.5; // tiles walked per step of the walk cycle
-const BAR_MS = 1100; // the mining bar's marker crosses and comes back in this long
+const BAR_MS = 2400; // the mining bar's marker crosses and comes back in this long (slow enough to learn)
+const HIT_MS = 380; // after a strike the marker freezes where it landed and the bar shakes, then a fresh bar starts
 const BAR_HALF = 0.25; // how far from the bar's centre a press still counts at all (quality falls to 0 there)
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const SIDES: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -89,7 +90,7 @@ interface Game {
   spotUntil: number; // the axe is moving to its new spot until then
   queue: number[]; // key hits waiting their turn (their bar quality), under the server's hits-per-second cap
   lastSent: number;
-  bar: { start: number; center: number }; // mining: the marker's sweep started at, where the window's centre is (0..1)
+  bar: { start: number; center: number; hit?: { at: number; center: number; q: number; t: number } }; // mining: the marker's sweep started at, where the window's centre is (0..1)
   combo: Combo | null;
   parts: { x: number; y: number; vx: number; vy: number; at: number; color: string; size: number }[]; // chips, sparks, splashes
   squash: { x: number; y: number; at: number; crit: boolean } | null;
@@ -453,8 +454,11 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     if (!w || w.kind === "fish" || s.path.length) return;
     let quality = 0;
     if (w.kind === "rock") { // how close to the bar's centre the marker was, then a fresh bar
-      quality = Math.max(0, 1 - Math.abs(barPos(performance.now()) - s.bar.center) / BAR_HALF);
-      s.bar = { start: performance.now(), center: 0.3 + Math.random() * 0.4 };
+      const now = performance.now();
+      if (now < s.bar.start) return; // still frozen on the last strike
+      const at = barPos(now);
+      quality = Math.max(0, 1 - Math.abs(at - s.bar.center) / BAR_HALF);
+      s.bar = { start: now + HIT_MS, center: 0.3 + Math.random() * 0.4, hit: { at, center: s.bar.center, q: quality, t: now } };
     }
     if (s.queue.length < 2) s.queue.push(quality);
   };
@@ -466,7 +470,9 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     const next = Math.max(0, Math.min(s.rules.spots.count - 1, s.spot + dir));
     if (next !== s.spot) { s.spot = next; s.spotUntil = performance.now() + 220; s.queue = []; }
   };
-  const barPos = (now: number) => { // the marker: across and back, 0..1
+  const barPos = (now: number) => { // the marker: across and back, 0..1 (held where it landed while frozen on a strike)
+    const b = g.current.bar;
+    if (now < b.start) return b.hit?.at ?? 0;
     const t = ((now - g.current.bar.start) % BAR_MS) / BAR_MS;
     return t < 0.5 ? t * 2 : 2 - t * 2;
   };
@@ -645,58 +651,6 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
         ctx.fillText("!", bx * TILE - cx + TILE / 2, by * TILE - cy - 4);
       }
     }
-    // what you are working: the trunk's spots (foraging) or the timing bar (mining)
-    const w = s.work;
-    if (w && w.kind !== "fish" && !s.path.length) {
-      const nx = w.at[0] * TILE - cx, ny = w.at[1] * TILE - cy;
-      const node = s.nodes.get(k(...w.at));
-      // big enough to read at a glance: the bars sit under/over the node, with the keys to press written beside them
-      const hint = (text: string, x: number, y: number) => {
-        ctx.font = "bold 13px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillStyle = "rgba(0,0,0,0.75)";
-        ctx.fillText(text, x + 1, y + 1);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(text, x, y);
-      };
-      if (w.kind === "tree" && node) {
-        const n = s.rules.spots.count, span = TILE * 2, bw = span / n, left = nx + TILE / 2 - span / 2;
-        const healed = ((now - s.nodesAt) / 1000) * s.rules.spots.recover;
-        for (let i = 0; i < n; i++) {
-          const fresh = Math.min(1, (node.fresh?.[i] ?? 1) + healed);
-          const bx = left + i * bw, by = ny + TILE + 6;
-          ctx.fillStyle = "rgba(0,0,0,0.7)";
-          ctx.fillRect(bx + 1, by, bw - 2, 14);
-          ctx.fillStyle = fresh > 0.6 ? "#7cc65e" : fresh > 0.3 ? "#f2b705" : "#e2574c";
-          ctx.fillRect(bx + 3, by + 2, (bw - 6) * fresh, 10);
-          if (i === s.spot) { // the axe is here
-            ctx.fillStyle = now < s.spotUntil ? "rgba(255,255,255,0.5)" : "#ffffff";
-            ctx.strokeStyle = ctx.fillStyle;
-            ctx.lineWidth = 2;
-            ctx.strokeRect(bx, by - 1, bw, 16);
-            ctx.beginPath();
-            ctx.moveTo(bx + bw / 2 - 8, by + 28); ctx.lineTo(bx + bw / 2 + 8, by + 28); ctx.lineTo(bx + bw / 2, by + 18);
-            ctx.fill();
-          }
-        }
-        hint("A ◂  SPACE chop  ▸ D", nx + TILE / 2, ny + TILE + 46);
-      } else if (w.kind === "rock") {
-        const bw = TILE * 2.6, bh = 16, bx = nx + TILE / 2 - bw / 2, by = ny - 30;
-        const c = s.bar.center;
-        ctx.fillStyle = "rgba(0,0,0,0.75)";
-        ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
-        ctx.fillStyle = "#3d4651";
-        ctx.fillRect(bx, by, bw, bh);
-        const good = BAR_HALF * (1 - s.rules.bar.good), perfect = BAR_HALF * (1 - s.rules.bar.perfect);
-        ctx.fillStyle = "#5cc56a";
-        ctx.fillRect(bx + (c - good) * bw, by, good * 2 * bw, bh);
-        ctx.fillStyle = "#ffd84a";
-        ctx.fillRect(bx + (c - perfect) * bw, by, Math.max(3, perfect * 2 * bw), bh);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(bx + barPos(now) * bw - 2.5, by - 6, 5, bh + 12);
-        hint("SPACE on the gold", nx + TILE / 2, by - 12);
-      }
-    }
     // chips and sparks: a little gravity, then gone
     s.parts = s.parts.filter((pt) => now - pt.at < 700);
     for (const pt of s.parts) {
@@ -758,6 +712,79 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       if (!drawChar(ctx, "player", s.facing, frame, px - cx, py - cy, TILE)) drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
     } });
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.draw()); // nearer the bottom draws on top
+    // what you are working (drawn over the people, so the player never hides it): the trunk's spots (foraging) or the timing bar (mining)
+    const w = s.work;
+    if (w && w.kind !== "fish" && !s.path.length) {
+      const nx = w.at[0] * TILE - cx, ny = w.at[1] * TILE - cy;
+      const node = s.nodes.get(k(...w.at));
+      // big enough to read at a glance: the bars sit under/over the node, with the keys to press written beside them
+      const hint = (text: string, x: number, y: number) => {
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(0,0,0,0.75)";
+        ctx.fillText(text, x + 1, y + 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(text, x, y);
+      };
+      if (w.kind === "tree" && node) {
+        const n = s.rules.spots.count, span = TILE * 2, bw = span / n, left = nx + TILE / 2 - span / 2;
+        const healed = ((now - s.nodesAt) / 1000) * s.rules.spots.recover;
+        for (let i = 0; i < n; i++) {
+          const fresh = Math.min(1, (node.fresh?.[i] ?? 1) + healed);
+          const bx = left + i * bw, by = ny + TILE + 6;
+          ctx.fillStyle = "rgba(0,0,0,0.7)";
+          ctx.fillRect(bx + 1, by, bw - 2, 14);
+          ctx.fillStyle = fresh > 0.6 ? "#7cc65e" : fresh > 0.3 ? "#f2b705" : "#e2574c";
+          ctx.fillRect(bx + 3, by + 2, (bw - 6) * fresh, 10);
+          if (i === s.spot) { // the axe is here
+            ctx.fillStyle = now < s.spotUntil ? "rgba(255,255,255,0.5)" : "#ffffff";
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(bx, by - 1, bw, 16);
+            ctx.beginPath();
+            ctx.moveTo(bx + bw / 2 - 8, by + 28); ctx.lineTo(bx + bw / 2 + 8, by + 28); ctx.lineTo(bx + bw / 2, by + 18);
+            ctx.fill();
+          }
+        }
+        hint("A ◂  SPACE chop  ▸ D", nx + TILE / 2, ny + TILE + 46);
+      } else if (w.kind === "rock") {
+        const hit = s.bar.hit && now < s.bar.start ? s.bar.hit : null; // the impact frames of the last strike
+        const kick = hit ? 1 - (now - hit.t) / HIT_MS : 0;
+        const grade = !hit ? "" : hit.q >= s.rules.bar.perfect ? "PERFECT!" : hit.q >= s.rules.bar.good ? "Good" : "Miss";
+        const hitColor = grade === "PERFECT!" ? "#ffd84a" : grade === "Good" ? "#5cc56a" : "#e2574c";
+        const jolt = hit && !low.current ? (Math.random() - 0.5) * 10 * kick : 0; // the bar shakes on impact
+        const bw = TILE * 4, bh = 26, bx = nx + TILE / 2 - bw / 2 + jolt, by = ny - 44 + (hit && !low.current ? (Math.random() - 0.5) * 6 * kick : 0);
+        const c = hit ? hit.center : s.bar.center;
+        ctx.fillStyle = "rgba(0,0,0,0.8)";
+        ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
+        ctx.fillStyle = "#3d4651";
+        ctx.fillRect(bx, by, bw, bh);
+        const good = BAR_HALF * (1 - s.rules.bar.good), perfect = BAR_HALF * (1 - s.rules.bar.perfect);
+        ctx.fillStyle = "#5cc56a";
+        ctx.fillRect(bx + (c - good) * bw, by, good * 2 * bw, bh);
+        ctx.fillStyle = "#ffd84a";
+        ctx.fillRect(bx + (c - perfect) * bw, by, Math.max(4, perfect * 2 * bw), bh);
+        if (hit) { // a flash over the bar and a thick marker where it landed, then the word
+          ctx.globalAlpha = 0.45 * kick;
+          ctx.fillStyle = hitColor;
+          ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = hitColor;
+          ctx.fillRect(bx + hit.at * bw - 5, by - 10, 10, bh + 20);
+          const word = grade;
+          ctx.font = `bold ${16 + Math.round(6 * kick)}px sans-serif`;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(0,0,0,0.8)";
+          ctx.fillText(word, bx + hit.at * bw + 1, by - 15);
+          ctx.fillStyle = hitColor;
+          ctx.fillText(word, bx + hit.at * bw, by - 16);
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(bx + barPos(now) * bw - 3, by - 7, 6, bh + 14);
+        }
+        if (!hit) hint("SPACE on the gold", nx + TILE / 2, by - 14);
+      }
+    }
     function shadow(sx: number, sy: number) { // a soft shadow under the feet
       ctx.fillStyle = "rgba(0,0,0,0.28)";
       ctx.beginPath();
