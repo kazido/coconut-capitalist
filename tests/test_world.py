@@ -334,7 +334,59 @@ async def test_the_mining_bar_takes_more_hits_the_closer_to_its_centre(db, monke
     stand, at = _beside(v, "ore")
     node = v.nodes[at]
     node.hits = node.max_hits = 100
-    miss = await world.act(user, stand, at, _Dice(0.99), now=600.0, quality=0.0)
-    good = await world.act(user, stand, at, _Dice(0.99), now=601.0, quality=REG.world.bar.good)
-    perfect = await world.act(user, stand, at, _Dice(0.99), now=602.0, quality=5.0)  # (clamped: no more than perfect)
-    assert (miss.damage, good.damage, perfect.damage) == (1, 2, 3)
+    out = []
+    for i, q in enumerate((0.0, REG.world.bar.good, 5.0)):  # (5.0 is clamped: no more than perfect)
+        v.bar_at = (node.anchor, 10**9)
+        out.append((await world.act(user, stand, at, Random(1), now=600.0 + i, quality=q, bar=True)).damage)
+    assert out == [1, 2, 3]
+
+
+# ---- mining crits and the timing bar; 2x2 nodes ---------------------------------------------------------------------------------
+async def test_a_pick_strike_is_one_hit_and_a_crit_opens_the_bar_that_only_the_next_bar_press_scores(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    monkeypatch.setitem(WORLD.__dict__, "mine_crit_chance", 1.0)
+    user, v = await _in_the_cave(1)
+    stand, at = _beside(v, "rock")
+    node, t = v.nodes[at], 100.0
+    node.hits = node.max_hits = 100
+    r = await world.act(user, stand, at, Random(1), now=t, quality=1.0)  # a perfect number without a bar open counts for nothing
+    assert r.crit and r.damage == 1 and node.hits == node.max_hits - 1
+    t += 1
+    r = await world.act(user, stand, at, Random(1), now=t, quality=1.0, bar=True)
+    assert not r.crit and r.damage == 3 and node.hits == node.max_hits - 4  # perfect
+    t += 1
+    r = await world.act(user, stand, at, Random(1), now=t, quality=1.0, bar=True)  # the bar closed: a plain strike (and a new crit)
+    assert r.damage == 1
+    t += WORLD.bar_window + 1  # an unanswered bar is forgotten
+    assert v.bar_at is not None and t > v.bar_at[1]
+    r = await world.act(user, stand, at, Random(1), now=t, quality=1.0, bar=True)
+    assert r.damage == 1
+
+
+async def test_a_missed_bar_press_is_one_hit_and_a_good_one_two(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    monkeypatch.setitem(WORLD.__dict__, "mine_crit_chance", 1.0)
+    user, v = await _in_the_cave(1)
+    stand, at = _beside(v, "rock")
+    for q, want in ((0.0, 1), (WORLD.bar.good, 2)):
+        v.bar_at = (v.nodes[at].anchor, 10**9)
+        assert (await world.act(user, stand, at, Random(1), now=v.last_hit + 1, quality=q, bar=True)).damage == want
+
+
+async def test_a_big_rock_is_one_node_on_four_tiles_with_more_hits_and_more_pay(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    monkeypatch.setitem(WORLD.__dict__, "mine_crit_chance", 0.0)
+    user = await User.get(1)
+    await user.give_instance(PICK)
+    v = await world.enter(user, "hub", Random(1))
+    kind = WORLD.tiles["big_rock"]
+    anchor = next(at for at, n in v.nodes.items() if n.kind is kind)
+    block = [(anchor[0] + dx, anchor[1] + dy) for dx in (0, 1) for dy in (0, 1)]
+    assert len({id(v.nodes[b]) for b in block}) == 1 and v.nodes[anchor].max_hits == kind.hits > WORLD.cave.rock_hits
+    assert not any(world.walkable(v, *b, REG) for b in block)
+    stand = (anchor[0] - 1, anchor[1])
+    t, dug = 100.0, None
+    while dug is None:
+        t += 1
+        dug = (await world.act(user, stand, anchor, Random(1), now=t)).mined
+    assert all(world.walkable(v, *b, REG) for b in block) and v.run.cells_mined == kind.pay

@@ -15,13 +15,12 @@ import { CocoTools } from "../world/CocoTools";
 import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
 import { Toasts, useToasts } from "../world/Toasts";
-import { QTE_CHANCE, QTE_MS } from "./StrikeBar";
 import type { Item } from "../types";
 import { artUrl } from "../ui/Icon";
 import { sfx, type Sfx } from "../sfx";
 import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
-interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean; fresh: number[] }
+interface NodeView { span?: number; ax?: number; ay?: number; x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean; fresh: number[] }
 const toolImgs = new Map<string, HTMLImageElement>();
 interface Rules { auto_swing: number; min_gap: number; spots: { count: number; wear_per_hit: number; min_fresh: number; recover: number }; bar: { good: number; perfect: number } }
 interface Combo { steps: string[]; i: number; presses: string[]; until: number; seconds: number; slack: number }
@@ -45,7 +44,12 @@ const WALK = 5, RUN = 9; // tiles a second, by the clock (never by the frame rat
 const STRIDE = 0.5; // tiles walked per step of the walk cycle
 const BAR_MS = 2400; // the mining bar's marker crosses and comes back in this long (slow enough to learn)
 const HIT_MS = 380; // after a strike the bar shows where it landed for this long, shaking, with the word
-const QTE_TIME = 0.25; // inside a quick window the world (the harvest, the sparks) runs at this speed; the bar's marker does not slow
+const QTE_TIME = 0.25; // during a crit the world (the harvest, the sparks) runs at this speed; the bar's marker does not slow
+const LEAD_MS = 400; // a crit's lead-in: the camera eases toward the node and the world slows; Space is ignored, then the bar starts
+const OUT_MS = 450; // after the press has landed, the camera eases back out this long
+const ZOOM = 0.45; // how much closer the camera gets at the crit's peak (+45%)
+const BAR_GIVE_UP = 6000; // an unanswered bar closes after this long (the server's bar_window is longer)
+const ease = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); }; // smoothstep
 const QUEUE_MAX = 8; // presses waiting to be sent: a spammer's presses wait their turn instead of vanishing
 const BAR_HALF = 0.25; // how far from the bar's centre a press still counts at all (quality falls to 0 there)
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -65,7 +69,7 @@ const HOW_TO = (
       working slowly by yourself; the keys are much faster.</p>
     <p><b>Trees:</b> mash <b>Space</b> to chop. Each chop wears the spot you hit (the bars on the trunk): move the axe with <b>A</b> / <b>D</b>
       to a fresh spot for full strength.</p>
-    <p><b>Rocks:</b> a bar pops up; press <b>Space</b> as the marker crosses the middle. The gold centre strikes hardest.</p>
+    <p><b>Rocks:</b> mash <b>Space</b> to strike. A crit slows the world and runs a bar: press <b>Space</b> once as the marker crosses the middle (gold hits hardest).</p>
     <p><b>Fishing:</b> click the water, wait for the bite (<b>!</b>), press <b>Space</b> to hook it, then play its combo: <b>←</b> / <b>→</b>
       (or A / D) and <b>Space</b> to reel, before the time runs out.</p>
     <p>Hits can <b>crit</b> (luck). In the <b>quarry</b>, bank your pack at the <b>minecart</b>. <b>R</b> runs.</p>
@@ -96,10 +100,10 @@ interface Game {
   rules: Rules;
   spot: number; // foraging: where the axe is on the trunk
   spotUntil: number; // the axe is moving to its new spot until then
-  queue: number[]; // key hits waiting their turn (their bar quality), under the server's hits-per-second cap
+  queue: { q: number; bar: boolean }[]; // key hits waiting their turn (a bar press carries its quality), under the server's hits-per-second cap
   lastSent: number;
   bar: { start: number; center: number; hit?: { at: number; center: number; q: number; t: number } }; // mining: the marker's sweep started at, where the window's centre is (0..1)
-  qteUntil: number; // mining: a quick-strike window is open until this clock time (0: none); inside it the bar zooms in and slows
+  focus: { at: [number, number]; start: number; end: number; scored: boolean } | null; // mining: a crit is playing (end = Infinity until the bar press lands)
   combo: Combo | null;
   parts: { x: number; y: number; vx: number; vy: number; at: number; color: string; size: number }[]; // chips, sparks, splashes
   squash: { x: number; y: number; at: number; crit: boolean } | null;
@@ -159,7 +163,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   low.current = lowEffects;
   const g = useRef<Game>({
     visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, nodeAt: new Map(), pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, rules: { auto_swing: 1.5, min_gap: 0.12, spots: { count: 3, wear_per_hit: 0.18, min_fresh: 0.15, recover: 0.25 }, bar: { good: 0.5, perfect: 0.85 } },
-    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, qteUntil: 0, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
+    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, focus: null, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
     facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0, swingAt: [0, 0], swingSkill: "",
@@ -371,7 +375,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   };
 
   // ---- acting ----
-  const act = async (target: [number, number], quality = 0) => {
+  const act = async (target: [number, number], quality = 0, bar = false) => {
     const s = g.current;
     const now = performance.now();
     if (s.busy || modal.current) return;
@@ -393,11 +397,11 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const instant = !!s.work && s.work.kind !== "fish" && !!before && !before.gone && !(before.down_for > 0);
     const rockAt = s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining";
     // A rock strike plays its bar sound, pitched a little at random each time so a run of them doesn't sound copied.
-    const cue = rockAt ? barSfx(quality) : undefined;
+    const cue = rockAt && bar ? barSfx(quality) : undefined;
     const rock = cue ? { name: cue, rate: 0.94 + Math.random() * 0.12 } : undefined;
     if (instant) hitFx(target, false, rockAt, true, rock);
     try {
-      const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot });
+      const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot, bar });
       if (s.work && s.work.kind !== "fish") {
         s.work.nextAt = performance.now() + s.rules.auto_swing * 1000; // (the slow auto-swing waits a full beat after any hit)
         const n = r.node;
@@ -405,8 +409,20 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       }
       if (r.kind === "hit" && !(instant && !r.crit)) hitFx(target, r.crit, rockAt, !instant, rock); // (already played on swing, unless it turned out a crit)
       if (r.node) {
-        s.nodes.set(k(r.node.x, r.node.y), r.node);
-        s.nodeAt.set(k(r.node.x, r.node.y), performance.now());
+        const n = r.node;
+        const block = n.span === 2 && n.ax !== undefined && n.ay !== undefined // (a 2x2 node: all four tiles share its hp)
+          ? [[n.ax, n.ay], [n.ax + 1, n.ay], [n.ax, n.ay + 1], [n.ax + 1, n.ay + 1]] : [[n.x, n.y]];
+        for (const [bx, by] of block) {
+          s.nodes.set(k(bx, by), { ...n, x: bx, y: by });
+          s.nodeAt.set(k(bx, by), performance.now());
+        }
+        if (r.crit && rockAt && !r.mined?.collapsed && !n.gone) { // the server opened a bar: lead-in, then the marker
+          const lead = low.current ? 0 : LEAD_MS;
+          s.focus = { at: target, start: performance.now(), end: Infinity, scored: false };
+          s.bar = { start: performance.now() + lead, center: 0.3 + Math.random() * 0.4 };
+          s.queue = [];
+        }
+        if (n.gone) s.focus = null;
       }
       if (r.kind === "hit" && r.damage && r.crit) s.pops.push({ x: target[0], y: target[1], text: `CRIT ${r.damage}!`, color: "#ffd84a", at: performance.now() });
       if (r.reward) reward(r.reward);
@@ -507,21 +523,19 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     if (s.line) return void hookLine();
     const w = s.work;
     if (!w || w.kind === "fish" || s.path.length) return;
-    let quality = 0;
-    if (w.kind === "rock") {
-      // Most strikes are plain. Now and then a strike opens a quick window: the bar zooms in and slows, and every press inside it
-      // is measured against the gold. Nothing freezes, so a spammer's presses all count.
-      const now = performance.now();
-      if (now < s.qteUntil) {
-        const at = barPos(now);
-        quality = Math.max(0, 1 - Math.abs(at - s.bar.center) / BAR_HALF);
-        s.bar.hit = { at, center: s.bar.center, q: quality, t: now };
-      } else if (Math.random() < QTE_CHANCE) { // this press is plain; the window is for the presses after it
-        s.qteUntil = now + QTE_MS;
-        s.bar = { start: now, center: 0.3 + Math.random() * 0.4, hit: s.bar.hit };
-      }
+    const now = performance.now();
+    const f = s.focus;
+    if (w.kind === "rock" && f) { // a crit is playing: nothing counts in the lead-in; the first press after it scores the bar
+      if (f.scored || now < s.bar.start) return;
+      const at = barPos(now);
+      const quality = Math.max(0, 1 - Math.abs(at - s.bar.center) / BAR_HALF);
+      s.bar.hit = { at, center: s.bar.center, q: quality, t: now };
+      f.scored = true;
+      f.end = now + HIT_MS;
+      s.queue = [{ q: quality, bar: true }]; // (this press goes next, ahead of any plain ones)
+      return;
     }
-    if (s.queue.length < QUEUE_MAX) s.queue.push(quality);
+    if (s.queue.length < QUEUE_MAX) s.queue.push({ q: 0, bar: false });
   };
   /** A / D (or the arrows): the axe across the trunk, or left / right in the combo. */
   const side = (dir: -1 | 1) => {
@@ -532,10 +546,11 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const next = (s.spot + dir + n) % n; // wraps, so the carousel always has a spot either side
     if (next !== s.spot) { s.spot = next; s.spotUntil = performance.now() + 220; s.queue = []; }
   };
-  /** How long ago something happened, on the world's clock: time inside a quick window runs at QTE_TIME, so the harvest slows down. */
+  /** How long ago something happened, on the world's clock: while a crit plays the world runs at QTE_TIME (not on Low effects). */
   const worldAge = (at: number, now: number) => {
-    const until = g.current.qteUntil;
-    const slowed = Math.max(0, Math.min(now, until) - Math.max(at, until - QTE_MS));
+    const f = g.current.focus;
+    if (!f || low.current) return now - at;
+    const slowed = Math.max(0, Math.min(now, f.end) - Math.max(at, f.start));
     return now - at - slowed * (1 - QTE_TIME);
   };
   const barPos = (now: number) => { // the marker: across and back, 0..1 (at the same speed, slow or not)
@@ -601,7 +616,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       if (w && !s.path.length && !s.busy && !modal.current) {
         if (w.kind !== "fish") {
           const ready = now - s.lastSent >= s.rules.min_gap * 1000 * 1.05 && now >= s.spotUntil;
-          if (ready && s.queue.length) act(w.at, s.queue.shift()!);
+          if (ready && s.queue.length) { const e = s.queue.shift()!; act(w.at, e.q, e.bar); }
           else if (ready && now >= w.nextAt) act(w.at, 0);
         } else if (!s.line && now >= w.nextAt) {
           w.nextAt = now + 60_000; // (until this cast ends: then the next is scheduled)
@@ -643,6 +658,21 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     }
     const shake = !low.current && now - s.shakeAt < 260 ? (1 - (now - s.shakeAt) / 260) * 6 : 0; // a crit shakes the view
     const cx = Math.round(s.cam[0] + (Math.random() - 0.5) * shake), cy = Math.round(s.cam[1] + (Math.random() - 0.5) * shake);
+    // a crit's camera: eases in toward the node during the lead-in, holds, then eases back out after the press (none on Low effects)
+    let amt = 0;
+    const foc = s.focus;
+    if (foc) {
+      if (!foc.scored && now > s.bar.start + BAR_GIVE_UP) foc.end = now; // nobody pressed: close the bar
+      amt = low.current ? 0 : Math.min(ease((now - foc.start) / LEAD_MS), 1 - ease((now - foc.end) / OUT_MS));
+      if (now - foc.end > OUT_MS) s.focus = null;
+    }
+    ctx.save();
+    if (amt > 0 && foc) {
+      const fx = (foc.at[0] + 0.5) * TILE - cx, fy = (foc.at[1] + 0.5) * TILE - cy, z = 1 + ZOOM * amt;
+      ctx.translate(fx + (W / 2 - fx) * amt, fy + (H / 2 - fy) * amt); // (the node drifts toward the middle as the view closes in)
+      ctx.scale(z, z);
+      ctx.translate(-fx, -fy);
+    }
     const x0 = Math.max(0, Math.floor(cx / TILE)), y0 = Math.max(0, Math.floor(cy / TILE));
     const x1 = Math.min(m.width - 1, Math.ceil((cx + W) / TILE)), y1 = Math.min(m.height - 1, Math.ceil((cy + H) / TILE));
     regrow();
@@ -672,12 +702,16 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
           }
         }
         const ox = 0;
-        const sq = s.squash && s.squash.x === x && s.squash.y === y && !low.current ? worldAge(s.squash.at, now) / 180 : 1; // (0..1: a hit just landed)
+        const big = node?.span === 2; // a 2x2 node: drawn once, from its top-left tile, at double size
+        if (big && (x !== node!.ax || y !== node!.ay)) continue;
+        const z = big ? 2 : 1;
+        const sqHere = s.squash && (big ? s.squash.x >= x && s.squash.x <= x + 1 && s.squash.y >= y && s.squash.y <= y + 1 : s.squash.x === x && s.squash.y === y);
+        const sq = sqHere && !low.current ? worldAge(s.squash!.at, now) / 180 : 1; // (0..1: a hit just landed)
         if (node?.rare) {
           const pulse = low.current ? 0.6 : 0.45 + 0.25 * Math.sin(now / 300);
           ctx.fillStyle = `rgba(255, 220, 90, ${pulse})`;
           ctx.beginPath();
-          ctx.arc(sx + TILE / 2, sy + TILE / 2, TILE * 0.55, 0, Math.PI * 2);
+          ctx.arc(sx + TILE * z / 2, sy + TILE * z / 2, TILE * 0.55 * z, 0, Math.PI * 2);
           ctx.fill();
         }
         const obj = s.objects.get(m.objects[y][x]);
@@ -685,12 +719,12 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         if (sq < 1) { // squash and spring back (a crit squashes harder)
           const amt = (s.squash!.crit ? 0.22 : 0.12) * Math.sin(sq * Math.PI) * (1 - sq);
           ctx.save();
-          ctx.translate(sx + TILE / 2, sy + TILE);
+          ctx.translate(sx + TILE * z / 2, sy + TILE * z);
           ctx.scale(1 + amt, 1 - amt);
-          drawTile(ctx, obj, -TILE / 2, -TILE, TILE);
+          drawTile(ctx, obj, -TILE * z / 2, -TILE * z, TILE * z);
           ctx.restore();
-          if (s.squash!.crit && sq < 0.5) { ctx.fillStyle = `rgba(255, 240, 180, ${0.5 * (1 - sq * 2)})`; ctx.fillRect(sx, sy, TILE, TILE); }
-        } else drawTile(ctx, obj, sx + ox, sy, TILE);
+          if (s.squash!.crit && sq < 0.5) { ctx.fillStyle = `rgba(255, 240, 180, ${0.5 * (1 - sq * 2)})`; ctx.fillRect(sx, sy, TILE * z, TILE * z); }
+        } else drawTile(ctx, obj, sx + ox, sy, TILE * z);
         if (node && node.hp < node.max_hp) { // hp bar
           ctx.fillStyle = "rgba(0,0,0,0.6)";
           ctx.fillRect(sx + 6, sy - 4, TILE - 12, 6);
@@ -831,9 +865,9 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
           const i = (s.spot + d + n) % n;
           drawSpot(i, d < 0 ? mid - span / 2 - gap - small : mid + span / 2 + gap, small, 8);
         }
-      } else if (w.kind === "rock" && (now < s.qteUntil || (s.bar.hit && now - s.bar.hit.t < HIT_MS))) {
-        const open = now < s.qteUntil; // (the bar only shows inside a quick window, and for a moment after a press in one)
-        const zoom = open ? 1.6 : 1; // zoomed in while the window is open
+      } else if (w.kind === "rock" && ((s.focus && !s.focus.scored && now >= s.bar.start) || (s.bar.hit && now - s.bar.hit.t < HIT_MS))) {
+        const open = !!s.focus && !s.focus.scored; // (the bar shows only once a crit's lead-in is over, and for a moment after the press)
+        const zoom = open ? 1.3 : 1;
         const hit = s.bar.hit && now - s.bar.hit.t < HIT_MS ? s.bar.hit : null; // the impact frames of the last strike
         const kick = hit ? 1 - (now - hit.t) / HIT_MS : 0;
         const grade = !hit ? "" : hit.q >= s.rules.bar.perfect ? "PERFECT!" : hit.q >= s.rules.bar.good ? "Good" : "Miss";
@@ -912,6 +946,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         ctx.globalAlpha = 1;
       }
     } else s.pops = [];
+    ctx.restore();
   };
 
   // ---- the mouse: click to walk, click a thing to walk up and act ----

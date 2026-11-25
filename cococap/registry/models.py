@@ -2460,6 +2460,9 @@ class TileKind(_Data):
     fish: bool = False  # ground only: face it to cast a line
     skill: Skill | None = None  # a node you break with hits
     size: float = Field(default=1.0, gt=0)  # foraging: the tree's hp scale (a bush is a small tree)
+    span: int = Field(default=1, ge=1, le=2)  # nodes: 2 = a 2x2 block (all four tiles hold this code): blocks them all, one shared hp
+    hits: int = Field(default=0, ge=0)  # mining: hits to break it (0 = the cave's rock_hits / ore_hits)
+    pay: int = Field(default=1, ge=1)  # mining: how many tiles' worth of rock/ore it pays when it breaks (a big rock pays more)
     respawn: float = Field(default=60.0, ge=0)  # seconds until a broken node grows back
     rare: float = Field(default=0.0, ge=0, le=1)  # the chance it spawns glowing
     opens: str = ""
@@ -2566,6 +2569,8 @@ class WorldRules(_Data):
     min_gap: float = Field(default=0.12, gt=0)  # the fastest hits can come (mashing): sooner is refused
     crit_chance: float = Field(default=0.08, ge=0, le=1)  # luck: a hit counts crit_mult times
     crit_mult: float = Field(default=2.0, ge=1)
+    mine_crit_chance: float = Field(default=0.2, ge=0, le=1)  # a pick strike may crit: the timing bar opens for the next press
+    bar_window: float = Field(default=8.0, gt=0)  # seconds the server holds an opened bar before the crit is forgotten
     coco_price: int = Field(default=40, ge=0)  # what Coco charges for a starter tool you have lost (bits)
     spots: "TreeSpots" = Field(default_factory=lambda: TreeSpots())
     bar: "MiningBar" = Field(default_factory=lambda: MiningBar())

@@ -43,6 +43,7 @@ def node_view(at: tuple[int, int], node: world.Node, now: float) -> dict:
     if node.wear:  # (a tree: how fresh each spot on the trunk is, healed to now)
         world.heal_wear(node, now, get_registry())
     return {"x": at[0], "y": at[1], "kind": node.kind.id, "rare": node.rare, "hp": hp, "max_hp": max_hp, "gone": node.gone,
+            "span": node.kind.span, "ax": node.anchor[0], "ay": node.anchor[1],
             "fresh": [round(world.freshness(node, i, get_registry()), 3) for i in range(len(node.wear))],
             "down_for": -1 if node.down_until == float("inf") else max(0.0, node.down_until - now)}  # (-1: never grows back)
 
@@ -125,6 +126,7 @@ class Act(BaseModel):
     target: tuple[int, int]
     quality: float = 0.0  # mining: how close to the timing bar's centre the swing landed, 0..1 (clamped by the service)
     spot: int = 0  # foraging: where on the trunk the axe is
+    bar: bool = False  # mining: this strike is the press on a bar a crit opened (scored by `quality`)
 
 
 class Land(BaseModel):
@@ -182,7 +184,7 @@ async def coco_buy(body: CocoBuy, player: Player = Depends(current_user)) -> dic
 async def act(body: Act, player: Player = Depends(current_user)) -> dict:
     async with _locks[player.user.id]:
         now = _now()
-        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now, quality=body.quality, spot=body.spot)
+        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now, quality=body.quality, spot=body.spot, bar=body.bar)
         out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "crit": r.crit, "node": None, "reward": None, "npc": None,
                      "line": None, "swirls": None, "mined": None, "banked": None, "visit": None}
         if r.line is not None:  # when it bites and how long the bite lasts (never which fish: that shows once it is landed)

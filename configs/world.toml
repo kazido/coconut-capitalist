@@ -6,6 +6,8 @@
 # Object fields:
 #   skill    = the skill a node belongs to (foraging, mining): you act on it from the tile next to it, it takes hits and breaks.
 #   size     = foraging: the tree's hp is scaled by this (a bush is a small tree). TODO(balance)
+#   span     = 2: a big node, a 2x2 block (put its code on all four tiles); one shared hp, blocks all four tiles
+#   hits     = mining: hits to break it (0 = the cave's rock_hits / ore_hits); pay = tiles' worth of ore it pays (a big rock pays more)
 #   respawn  = seconds until a broken node grows back. TODO(balance)
 #   rare     = the chance a node spawns glowing (a rare event: its own minigame, or a bonus until that minigame is built). TODO(balance)
 #   opens    = what acting on it does: farm, anvil, bench, cave, wild:<kind>, dock, ladder_down, ladder_up, npc
@@ -24,6 +26,10 @@ auto_swing = 1.5
 min_gap = 0.12
 crit_chance = 0.08
 crit_mult = 2.0
+# Mining: a plain strike is 1 hit. Each strike may CRIT (`mine_crit_chance`): the app slows the world and runs the timing bar, and the next
+# Space press scores it (see [bar]). The server holds the open bar for `bar_window` seconds. TODO(balance)
+mine_crit_chance = 0.2
+bar_window = 8.0
 # Coco the tutorial guy sells the starter tool of a skill you have none of (lost or sold) for this many bits.
 coco_price = 40 # TODO(balance)
 
@@ -36,8 +42,8 @@ wear_per_hit = 0.18
 min_fresh = 0.15
 recover = 0.25
 
-# Mining: a small timing bar per swing. The app reports how close to the bar's centre Space landed (`quality`, 0..1, clamped here):
-# `good` or better takes 2 hits off the rock, `perfect` or better 3; the auto-swing (and a miss) takes 1. TODO(balance)
+# Mining's crit bar: the app reports how close to the bar's centre Space landed (`quality`, 0..1, clamped here), only after the server
+# opened a bar with a crit: `good` or better takes 2 hits off the rock, `perfect` or better 3; a miss takes 1. TODO(balance)
 [bar]
 good = 0.5
 perfect = 0.85
@@ -206,6 +212,30 @@ skill = "mining"
 respawn = 240
 rare = 0.04
 color = "#c9a04a"
+
+[tile.big_tree]
+name = "Big tree"
+layer = "object"
+code = "G"
+walk = false
+skill = "foraging"
+span = 2
+size = 3.0
+respawn = 120
+rare = 0.03
+color = "#1f5a1c"
+
+[tile.big_rock]
+name = "Big rock"
+layer = "object"
+code = "B"
+walk = false
+skill = "mining"
+span = 2
+hits = 14
+pay = 3
+respawn = 240
+color = "#6f6c77"
 
 [tile.flowers]
 name = "Flowers"

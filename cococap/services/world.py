@@ -36,6 +36,7 @@ class Node:
     gone: bool = False  # mining: broken for good (cave rock does not grow back): you can walk there now
     wear: list[float] = field(default_factory=list)  # foraging: how worn each spot on the trunk is (0 fresh .. 1)
     worn_at: float = 0.0  # when the wear was last brought up to date (it heals with time)
+    anchor: tuple[int, int] = (0, 0)  # a 2x2 node: its top-left tile (all four tiles share this one Node)
 
     def up(self, now: float) -> bool:
         return not self.gone and now >= self.down_until
@@ -55,6 +56,7 @@ class Visit:
     run: mining.MineRun | None = None  # the cave or a hub's quarry: the mine run under it (its pack, pressure and ore tables)
     stood: tuple[int, int] | None = None  # where the player last acted from (nothing grows back on top of them)
     last_hit: float = 0.0  # when a node last took a hit (the hits-per-second cap)
+    bar_at: tuple[tuple[int, int], float] | None = None  # a crit opened the timing bar on this node, until this time
     floor: int = 0
 
 
@@ -79,7 +81,7 @@ def _roll_node(v: Visit, node: Node, rng: random.Random, reg: Registry) -> None:
     node.rare = rng.random() < node.kind.rare
     if node.kind.skill == "mining":
         cave = reg.world.cave
-        node.hits = node.max_hits = cave.ore_hits if node.kind.id == "ore" else cave.rock_hits
+        node.hits = node.max_hits = node.kind.hits or (cave.ore_hits if node.kind.id == "ore" else cave.rock_hits)
         node.cell = None  # (an ore vein's ore is rolled when it breaks, at the run's depth then)
     elif node.kind.skill == "foraging":
         tree = foraging.roll_tree(v.zone, rng, reg.foraging)
@@ -154,10 +156,14 @@ def _settle_in(v: Visit, spawn: tuple[int, int], rng: random.Random, reg: Regist
     for y in range(m.height):
         for x in range(m.width):
             kind = objects[m.object_at(x, y)]
-            if kind.skill:
-                node = Node(kind)
+            if kind.skill and (x, y) not in v.nodes:
+                node = Node(kind, anchor=(x, y))
                 _roll_node(v, node, rng, reg)
                 v.nodes[(x, y)] = node
+                if kind.span == 2:  # a 2x2 block: the other three tiles (if they hold the same code) are this same node
+                    for dx, dy in ((1, 0), (0, 1), (1, 1)):
+                        if x + dx < m.width and y + dy < m.height and objects[m.object_at(x + dx, y + dy)] is kind:
+                            v.nodes[(x + dx, y + dy)] = node
     _refill_swirls(v, time.time(), rng, reg)
     _visits[v.user_id] = v
     return v
@@ -200,7 +206,7 @@ def _refill_swirls(v: Visit, now: float, rng: random.Random, reg: Registry) -> N
 def regrow(v: Visit, now: float, rng: random.Random, registry: Registry | None = None) -> None:
     """Nodes whose time is up grow back (fresh: a new tree, maybe glowing this time); swirls that have had their time move on."""
     reg = registry or get_registry()
-    for at, node in v.nodes.items():
+    for at, node in v.nodes.items():  # (a 2x2 node sits under four tiles: the first one regrows it, the others see it up)
         if node.down_until and now >= node.down_until and at != v.stood:
             node.down_until, node.gone = 0.0, False
             _roll_node(v, node, rng, reg)
@@ -224,10 +230,10 @@ class ActResult:
 
 
 async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: random.Random, now: float | None = None,
-              registry: Registry | None = None, quality: float = 0.0, spot: int = 0) -> ActResult:
+              registry: Registry | None = None, quality: float = 0.0, spot: int = 0, bar: bool = False) -> ActResult:
     """Act on the tile next to you: hit a node, or open what the object opens. For a tree, `spot` is where on the trunk the axe is;
     for a rock, `quality` is how close to the timing bar's centre the swing landed (0..1, clamped here: it only ever adds a capped
-    bonus). Hits sooner than `min_gap` after the last are refused (the skill-check rule: no client can outrun it)."""
+    bonus), and only when `bar` is set and a crit opened the bar on this node. Hits sooner than `min_gap` after the last are refused (the skill-check rule: no client can outrun it)."""
     reg = registry or get_registry()
     now = time.time() if now is None else now
     v = visit_of(user.id)
@@ -265,33 +271,48 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
         raise WorldError("Easy there: one swing at a time.")
     v.last_hit = now
     quality = min(1.0, max(0.0, float(quality))) if quality == quality else 0.0  # (NaN counts as a miss)
-    crit = rng.random() < reg.world.crit_chance
+    crit = node.kind.skill == "foraging" and rng.random() < reg.world.crit_chance  # (a pick's crit is rolled in _mine)
     if node.kind.skill == "foraging":
         return await _chop(user, v, node, target, rng, now, reg, spot, crit)
     if node.kind.skill == "mining":
         if v.run is None:  # a hub's quarry: your first swing starts the run (the pack, the pressure)
             await _hold(user, "mining", reg)
             v.run = await mining.start_run(user, rng, reg, any_site=True)
-        return await _mine(user, v, node, target, rng, now, reg, quality, crit)
+        return await _mine(user, v, node, target, rng, now, reg, quality, bar)
     raise WorldError("Nothing happens (yet).")
 
 
 async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry,
-                quality: float = 0.0, crit: bool = False) -> ActResult:
-    """One swing of the pick: 1 hit, 2 on a good bar, 3 on a perfect one (a crit multiplies). The last hit breaks the tile: the roof may
-    come down, then its ore goes in the pack and the pressure rises."""
-    bar = reg.world.bar
-    hits = 3 if quality >= bar.perfect else 2 if quality >= bar.good else 1
-    hits = round(hits * (reg.world.crit_mult if crit else 1))
+                quality: float = 0.0, bar: bool = False) -> ActResult:
+    """One strike of the pick: 1 hit. It may CRIT (`mine_crit_chance`): that opens the timing bar, and the NEXT strike sent with `bar` is
+    scored by `quality` (good 2 hits, perfect 3, a miss 1). The bar is the server's to open: a client can't score one it wasn't given. The
+    last hit breaks the tile: the roof may come down, then its ore goes in the pack and the pressure rises."""
+    rules = reg.world
+    pending = v.bar_at is not None and v.bar_at[0] == node.anchor and now <= v.bar_at[1]
+    crit = False
+    if bar and pending:  # the bar press: scored, and the bar closes
+        hits = 3 if quality >= rules.bar.perfect else 2 if quality >= rules.bar.good else 1
+        v.bar_at = None
+    else:
+        hits = 1
+        crit = rng.random() < rules.mine_crit_chance
+        v.bar_at = (node.anchor, now + rules.bar_window) if crit else None
     node.hits -= hits
     if node.hits > 0:
         return ActResult("hit", at, node=node, damage=hits, crit=crit)
+    v.bar_at = None
     cave, run = reg.world.cave, v.run
     if node.kind.id == "ore":
         node.cell = run.vein(run.depth)
         if node.rare:  # a glowing vein holds more
             node.cell = (node.cell[0], max(node.cell[1] + 1, round(node.cell[1] * (1 + reg.world.rare_bonus))))
     dug = run.break_tile(node.cell, pressure_scale=cave.pressure_scale, risk_scale=cave.risk_scale)
+    for _ in range(node.kind.pay - 1):  # a big rock pays several tiles' worth (the roof may come down on any of them)
+        if dug.collapsed:
+            break
+        more = run.break_tile(None, pressure_scale=cave.pressure_scale, risk_scale=cave.risk_scale)
+        dug.found.update(more.found)
+        dug.collapsed, dug.lost = more.collapsed, more.lost
     if dug.collapsed:
         node.hits = node.max_hits  # (the rock came down: this one stands)
         banked = await bank_cave(user, reg)  # the pack takes the loss, what is left is banked
