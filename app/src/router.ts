@@ -8,7 +8,7 @@ export const ORDER: Page[] = ["world", "map", "mine", "fishing", "inventory", "t
 
 /** The old top-down World is hidden unless the devWorld setting is on; "world" then means the home scene, Slime Hill (the Map is one key away). */
 const resolve = (page: Page): Page => (page === "world" && !settings().devWorld ? "location" : page);
-const HOME = "slime_hill"; // where a new player lands; the Map is one key (M) away
+const HOME = "here"; // the Location page resolves it to the area you are in (new players start in Slime Hill); the Map is one key (M) away
 
 export interface Route {
   page: Page;

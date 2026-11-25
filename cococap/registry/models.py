@@ -2674,18 +2674,15 @@ class Island(_Data):
         return out
 
 
-# ---- scenes: one illustrated location with clickable spots (configs/scenes.toml) --------------------------------------------------
-SCENE_ACTIONS = ("mine", "sell", "locked")  # plus "npc:<id>"
+# ---- scenes: one menu of activities per area (configs/scenes.toml, ids match configs/areas.toml) -------------------------------------
+SCENE_ACTIONS = ("mine", "fish", "forage", "farm", "sell", "locked")  # plus "npc:<id>"
 
 
 class SceneSpot(_Data):
     id: str
     label: str
+    art: str = ""  # Icon art name
     key: str = Field(min_length=1, max_length=1)
-    x: float = Field(ge=0, le=100)  # percent of the scene
-    y: float = Field(ge=0, le=100)
-    w: float = Field(gt=0, le=100)
-    h: float = Field(gt=0, le=100)
     action: str
     unlock_skill: str = ""
     unlock_level: int = Field(default=0, ge=0)
@@ -2701,19 +2698,16 @@ class SceneSpot(_Data):
 
 class Scene(_Data):
     id: str
-    name: str
-    width: int = Field(gt=0, le=1920)
-    height: int = Field(gt=0, le=1080)
     spots: list[SceneSpot] = Field(alias="spot", default_factory=list)
 
-    def problems(self, npc_ids: set[str]) -> list[str]:
+    def problems(self, npc_ids: set[str], area_ids: set[str]) -> list[str]:
         where, out = f"scenes.toml [scene.{self.id}]", []
+        if self.id not in area_ids:
+            out.append(f"{where}: no such area in areas.toml")
         for field in ("key", "id"):
             vals = [getattr(s, field) for s in self.spots]
             out += [f"{where}: spot {field} '{v}' is used twice" for v in sorted({v for v in vals if vals.count(v) > 1})]
         for s in self.spots:
-            if s.x + s.w > 100 or s.y + s.h > 100:
-                out.append(f"{where} spot {s.id}: outside the scene")
             if s.action.startswith("npc:") and s.action[4:] not in npc_ids:
                 out.append(f"{where} spot {s.id}: unknown npc '{s.action[4:]}'")
         return out

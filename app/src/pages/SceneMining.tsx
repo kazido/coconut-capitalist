@@ -1,4 +1,4 @@
-// Mining IN a location scene: no page swap. It draws over the rock spot's rectangle: the strike bar and chain counter on the rock, a
+// Mining IN a location scene: no page swap. It draws over the area panel: the strike bar and chain counter on the rock, a
 // small pressure/row readout, ore as a toast. Space swings, A/D pick the column, R brace, B bomb, Esc climbs out (banks the pack).
 // All the rules live in useMining; this is only the look.
 import { useEffect, useRef } from "preact/hooks";
@@ -13,10 +13,8 @@ import { floatUp, shake } from "../ui/motion";
 import { StrikeBar } from "./StrikeBar";
 import { type MineLook, useMining } from "./useMining";
 
-export interface Rect { x: number; y: number; w: number; h: number } // percent of the scene
-
-export function SceneMining({ rect, rockEl, onExit, onBanked, onLoggedOut }: {
-  rect: Rect; rockEl: () => Element | null; onExit: () => void; onBanked: () => void; onLoggedOut: () => void;
+export function SceneMining({ rockEl, onExit, onBanked, onLoggedOut }: {
+  rockEl: () => Element | null; onExit: () => void; onBanked: () => void; onLoggedOut: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const { lowEffects } = useSettings();
@@ -74,9 +72,8 @@ export function SceneMining({ rect, rockEl, onExit, onBanked, onLoggedOut }: {
     { keys: ["escape"], label: "Back to the scene", run: onExit },
   ], { modal: true });
 
-  const style = { left: `${rect.x}%`, top: `${rect.y}%`, width: `${rect.w}%`, height: `${rect.h}%` };
   return (
-    <div class="loc-mine" style={style} ref={box}>
+    <div class="loc-mine" ref={box}>
       {m.error && <div class="loc-mine-note error" onClick={() => m.setError(null)}>{m.error}</div>}
       {running && run ? (
         <>

@@ -1,52 +1,211 @@
-# Scenes: one illustrated point-and-click picture per location, with clickable spots (docs: app Location page).
-# `width` x `height` is the picture's pixel grid (drawn at an integer scale). A spot is a rectangle in PERCENT of the scene
-# (x, y, w, h), a `key` (one character, unique in the scene) and an `action`:
-#   mine | sell | npc:<id> | locked      (locked shows "<unlock_skill> <unlock_level>" and does nothing yet)
-# `unlock_level` > 0 hides the spot's action until your `unlock_skill` level reaches it.
+# Area menus: what you can do in each area (ids match configs/areas.toml). Each entry is a menu row: a `key` (one character, unique in the
+# area), a `label`, `art` (an Icon art name) and an `action`:
+#   mine | fish | forage | farm | sell | npc:<id> | locked      (forage and farm show "soon" until their pages exist)
+# `unlock_level` > 0 locks the entry until `unlock_skill` reaches it. Which area you may enter is areas.toml's job (ship tier + fuel).
 
 [scene.slime_hill]
-name = "Slime Hill"
-width = 320
-height = 180
 
 [[scene.slime_hill.spot]]
-id = "rock_face"
-label = "Rock face"
+id = "fish"
+label = "Fish"
+art = "ui_fish"
 key = "1"
-x = 6
-y = 30
-w = 34
-h = 44
+action = "fish"
+
+
+[[scene.slime_hill.spot]]
+id = "mine"
+label = "Mine"
+art = "ui_dig"
+key = "2"
 action = "mine"
 
+
 [[scene.slime_hill.spot]]
-id = "cart"
-label = "Ore cart"
-key = "2"
-x = 48
-y = 56
-w = 16
-h = 22
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "3"
 action = "sell"
+
 
 [[scene.slime_hill.spot]]
 id = "miner"
 label = "Old miner"
-key = "3"
-x = 72
-y = 44
-w = 8
-h = 30
+art = "ui_group"
+key = "4"
 action = "npc:miner"
+
 
 [[scene.slime_hill.spot]]
 id = "hidden_vein"
 label = "Hidden vein"
-key = "4"
-x = 84
-y = 12
-w = 12
-h = 20
+art = "ui_lock"
+key = "5"
 action = "locked"
 unlock_skill = "mining"
 unlock_level = 10
+
+[scene.twilight_desert]
+
+[[scene.twilight_desert.spot]]
+id = "fish"
+label = "Fish"
+art = "ui_fish"
+key = "1"
+action = "fish"
+
+
+[[scene.twilight_desert.spot]]
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "2"
+action = "sell"
+
+
+[scene.rust_belt]
+
+[[scene.rust_belt.spot]]
+id = "mine"
+label = "Mine"
+art = "ui_dig"
+key = "1"
+action = "mine"
+
+
+[[scene.rust_belt.spot]]
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "2"
+action = "sell"
+
+
+[scene.cadrega_city]
+
+[[scene.cadrega_city.spot]]
+id = "farm"
+label = "Farm"
+art = "ui_harvest"
+key = "1"
+action = "farm"
+
+
+[[scene.cadrega_city.spot]]
+id = "mine"
+label = "Mine"
+art = "ui_dig"
+key = "2"
+action = "mine"
+
+
+[[scene.cadrega_city.spot]]
+id = "fish"
+label = "Fish"
+art = "ui_fish"
+key = "3"
+action = "fish"
+
+
+[[scene.cadrega_city.spot]]
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "4"
+action = "sell"
+
+
+[scene.aerial_glades]
+
+[[scene.aerial_glades.spot]]
+id = "forage"
+label = "Forage"
+art = "ui_leaf"
+key = "1"
+action = "forage"
+
+
+[[scene.aerial_glades.spot]]
+id = "farm"
+label = "Farm"
+art = "ui_harvest"
+key = "2"
+action = "farm"
+
+
+[[scene.aerial_glades.spot]]
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "3"
+action = "sell"
+
+
+[scene.star_kingdom]
+
+[[scene.star_kingdom.spot]]
+id = "forage"
+label = "Forage"
+art = "ui_leaf"
+key = "1"
+action = "forage"
+
+
+[[scene.star_kingdom.spot]]
+id = "mine"
+label = "Mine"
+art = "ui_dig"
+key = "2"
+action = "mine"
+
+
+[[scene.star_kingdom.spot]]
+id = "fish"
+label = "Fish"
+art = "ui_fish"
+key = "3"
+action = "fish"
+
+
+[[scene.star_kingdom.spot]]
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "4"
+action = "sell"
+
+
+[scene.the_void]
+
+[[scene.the_void.spot]]
+id = "farm"
+label = "Farm"
+art = "ui_harvest"
+key = "1"
+action = "farm"
+
+
+[[scene.the_void.spot]]
+id = "forage"
+label = "Forage"
+art = "ui_leaf"
+key = "2"
+action = "forage"
+
+
+[[scene.the_void.spot]]
+id = "mine"
+label = "Mine"
+art = "ui_dig"
+key = "3"
+action = "mine"
+
+
+[[scene.the_void.spot]]
+id = "market"
+label = "Sell at the market"
+art = "ui_cart"
+key = "4"
+action = "sell"
+

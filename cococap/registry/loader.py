@@ -203,7 +203,7 @@ class Registry:
         for m in self.world.maps.values():
             problems += self.world.problems(m, area_ids)
         for scene in self.scenes.values():
-            problems += scene.problems(set(self.world.npcs))
+            problems += scene.problems(set(self.world.npcs), area_ids or set())
         for island in self.islands.values():
             problems += island.problems(area_ids or set(), set(self.world.npcs))
         return problems
