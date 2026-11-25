@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Depends
 
 from cococap.api.auth import Player, current_user
-from cococap.api.views import stack_views
+from cococap.api.views import icon, plain_text, stack_views
+from cococap.services import areas
 from cococap.user import SKILL_MODELS, User
 
 router = APIRouter(tags=["player"])
@@ -30,7 +31,15 @@ async def me(player: Player = Depends(current_user)) -> dict:
         "tokens": user.tokens,
         "luckbucks": user.luckbucks,
         "skills": await skill_levels(user),
+        "area": await area_view(user),
     }
+
+
+async def area_view(user: User) -> dict:
+    """Where the player is: the Map hub's heading, and which skills this area has (the hub's buttons)."""
+    area = await areas.current_area(user)
+    return {"id": area.id, "name": area.name, "icon": icon(area.emoji), "art": [f"area_{area.id}"],
+            "description": plain_text(area.description), "skills": list(area.skills)}
 
 
 @router.get("/inventory")

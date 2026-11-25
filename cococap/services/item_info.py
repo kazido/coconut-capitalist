@@ -146,10 +146,17 @@ def info(item_id: str, registry: Registry | None = None) -> ItemInfo:
     """Raises KeyError for an unknown id (the API turns that into a 404)."""
     reg = registry or get_registry()
     item = reg.item(item_id)
+    found, used = sources(item, reg), uses(item, reg)
+    if item.star_of:  # a starred variant drops instead of its base item and is used the same way: say so, then the base's lines
+        base = reg.item(item.star_of)
+        stars = "\u2605" * item.stars
+        found = [Line("other", f"A {stars} find of {base.name}: it turns up where {base.name} does"), *found,
+                 *(line for line in sources(base, reg) if line not in found)]
+        used = [*used, *(line for line in uses(base, reg) if line not in used)]
     bonuses: list[Line] = []
     if reg.areas and item.sell_price:
         for area in reg.areas.areas:
             bonus = area.sell_bonus.get(item.category) or (area.sell_bonus.get(item.skill) if item.skill else None)
             if bonus and bonus != 1:
                 bonuses.append(Line("shop", f"{area.name} pays x{bonus:g} for these"))
-    return ItemInfo(item=item, sources=sources(item, reg), uses=uses(item, reg), sell_price=item.sell_price, sell_bonuses=bonuses)
+    return ItemInfo(item=item, sources=found, uses=used, sell_price=item.sell_price, sell_bonuses=bonuses)

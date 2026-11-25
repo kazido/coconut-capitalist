@@ -33,7 +33,8 @@ def art_names(item: Item) -> list[str]:
 
 def item_view(item: Item, quantity: int | None = None) -> dict:
     view = {"id": item.id, "name": item.name, "rarity": item.rarity, "category": item.category, "icon": icon(item.emoji),
-            "art": art_names(item), "rare": flair.level(item), "stars": item.stars, "skill": item.skill}
+            "art": art_names(item), "rare": flair.level(item), "stars": item.stars, "skill": item.skill,
+            "value": item.sell_price}
     if quantity is not None:
         view["quantity"] = quantity
     return view

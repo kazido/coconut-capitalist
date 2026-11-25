@@ -61,6 +61,14 @@ def test_ship_parts_say_which_ship_they_build():
     assert f"{count} to build the {tier.name}" in texts(item_info.info(part, REG).uses)
 
 
+def test_a_starred_variant_comes_from_where_its_base_item_does():
+    starred = next(i for i in REG.items.values() if i.star_of and item_info.sources(REG.item(i.star_of), REG))
+    base_lines = item_info.sources(REG.item(starred.star_of), REG)
+    lines = item_info.info(starred.id, REG).sources
+    assert REG.item(starred.star_of).name in lines[0].text
+    assert all(line in lines for line in base_lines)
+
+
 def test_item_json_names_its_bundled_art_best_first():
     starred = next(i for i in REG.items.values() if i.star_of)
     assert item_view(starred)["art"] == [starred.id, starred.star_of]
@@ -98,3 +106,23 @@ async def test_an_unknown_item_is_a_404_and_details_need_a_log_in(db, path):
     async with client() as c:
         assert (await c.get(path)).status_code == 401
         assert (await c.get(path, headers=await logged_in(333))).status_code == 404
+
+
+async def test_selling_from_the_card_pays_what_the_shop_pays_and_takes_the_items(db):
+    fish = next(i for i in REG.items.values() if i.category == "fish" and i.sellable and not i.is_instance)
+    headers = await logged_in(555)
+    user = await User.get(555)
+    await user.add_item(fish.id, 5)
+    before = user.purse
+    async with client() as c:
+        detail = (await c.get(f"/items/{fish.id}", headers=headers)).json()
+        r = await c.post(f"/items/{fish.id}/sell", json={"quantity": 2}, headers=headers)
+        too_many = await c.post(f"/items/{fish.id}/sell", json={"quantity": 99}, headers=headers)
+    assert detail["sellable"] and detail["shop_problem"] is None
+    assert r.status_code == 200
+    body = r.json()
+    assert body["earned"] == detail["sell_here"] * 2
+    assert body["left"] == 3
+    await user.refresh()
+    assert user.purse == before + body["earned"]
+    assert too_many.status_code == 400  # the shop's own message ("You don't have 99 ...")
