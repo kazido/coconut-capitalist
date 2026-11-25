@@ -91,7 +91,6 @@ interface Game {
   spot: number; // foraging: where the axe is on the trunk
   spotUntil: number; // the axe is moving to its new spot until then
   queue: number[]; // key hits waiting their turn (their bar quality), under the server's hits-per-second cap
-  perfects: number; // perfect rock strikes in a row (each one raises the next perfect sound a little); any other strike resets it
   lastSent: number;
   bar: { start: number; center: number; hit?: { at: number; center: number; q: number; t: number } }; // mining: the marker's sweep started at, where the window's centre is (0..1)
   combo: Combo | null;
@@ -149,7 +148,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   low.current = lowEffects;
   const g = useRef<Game>({
     visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, rules: { auto_swing: 1.5, min_gap: 0.12, spots: { count: 3, wear_per_hit: 0.18, min_fresh: 0.15, recover: 0.25 }, bar: { good: 0.5, perfect: 0.85 } },
-    spot: 1, spotUntil: 0, queue: [], perfects: 0, lastSent: 0, bar: { start: 0, center: 0.5 }, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
+    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
     facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0,
@@ -365,10 +364,9 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const before = s.nodes.get(k(target[0], target[1]));
     const instant = !!s.work && s.work.kind !== "fish" && !!before && !before.gone && !(before.down_for > 0);
     const rockAt = s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining";
-    // Each perfect in a row climbs a half semitone (capped at 7 semitones); any other rock strike drops back to the start.
+    // A rock strike plays its bar sound, pitched a little at random each time so a run of them doesn't sound copied.
     const cue = rockAt ? barSfx(quality) : undefined;
-    if (rockAt) s.perfects = cue === "perfect" ? s.perfects + 1 : 0;
-    const rock = rockAt && cue ? { name: cue, rate: cue === "perfect" ? 2 ** (Math.min(s.perfects - 1, 14) / 24) : 1 } : undefined;
+    const rock = cue ? { name: cue, rate: 0.94 + Math.random() * 0.12 } : undefined;
     if (instant) hitFx(target, false, rockAt, true, rock);
     try {
       const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot });
