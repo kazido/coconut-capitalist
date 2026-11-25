@@ -118,7 +118,7 @@ export function App() {
         <Feed me={me?.username ?? ""} docked={!SCENES.includes(route.page)} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
           onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
         {over && (
-          <div class={`page-over ${SCENES.includes(over.page) ? "scene" : tabs.some((t) => t.page === over.page) ? "drawer" : ""} ${closing ? "fade-out" : "fade-in"}`}
+          <div class={`page-over ${SCENES.includes(over.page) ? "scene" : tabs.some((t) => t.page === over.page) ? "menu-drawer" : ""} ${closing ? "fade-out" : "fade-in"}`}
             key={tabs.some((t) => t.page === over.page) ? "menu" : over.page /* (the menu's frame stays put while its tabs change) */}
             onClick={(e) => e.target === e.currentTarget && go("world")}>
             <div class="page-over-body">

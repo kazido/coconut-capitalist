@@ -414,7 +414,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .anvil-part.on { border-color: var(--accent); background: var(--panel-2); }
 
 /* the island is home: it is always underneath, and pages open over it (App.tsx) */
-.world-home { position: relative; padding: 0; height: calc(100vh - 58px); overflow: hidden; display: flex; }
+.world-home { position: relative; padding: 0; height: calc(100vh - 58px); overflow: clip; display: flex; } /* clip, not hidden: focusing the tucked-away chat must never scroll the page sideways */
 .world-home-scene { position: relative; flex: 1; min-width: 0; }
 .page-over { position: absolute; inset: 0; z-index: 20; background: var(--scrim); backdrop-filter: blur(3px); overflow-y: auto;
   display: flex; justify-content: center; padding: var(--s4); }
@@ -575,11 +575,11 @@ select { padding-right: 30px; background-position: right 8px center; }
 .inv-rail-btn { height: 80px; }
 
 /* ---- the menu is a drawer on the left third of the screen (the island stays visible), like chat on the right ---- */
-.page-over.drawer { inset: 0 auto 0 0; width: clamp(440px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
-.page-over.drawer .page-over-body { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; border: none; border-right: 4px solid var(--c0); border-radius: 0; box-shadow: var(--shadow-3); }
-.page-over.drawer .page-content { flex: 1; min-height: 0; overflow-y: auto; }
-.page-over.drawer.fade-in { animation-name: drawer-in; }
-.page-over.drawer.fade-out { animation-name: drawer-out; }
+.page-over.menu-drawer { inset: 0 auto 0 0; width: clamp(440px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
+.page-over.menu-drawer .page-over-body { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; border: none; border-right: 4px solid var(--c0); border-radius: 0; box-shadow: var(--shadow-3); }
+.page-over.menu-drawer .page-content { flex: 1; min-height: 0; overflow-y: auto; }
+.page-over.menu-drawer.fade-in { animation-name: drawer-in; }
+.page-over.menu-drawer.fade-out { animation-name: drawer-out; }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @keyframes drawer-out { to { transform: translateX(-100%); } }
 .menu-tabs { display: grid; grid-template-columns: auto repeat(var(--n, 5), minmax(0, 1fr)) auto auto; gap: var(--s1); align-items: center; border-radius: 0; }

@@ -26,7 +26,7 @@ export function Feed({ me, docked, open, onOpen, onClose, onUnread, onLoggedOut 
 
   const leave = () => { input.current?.blur(); onClose(); };
   useKeys("Chat", [{ keys: ["escape"], label: "Leave the chat box", run: leave, inInputs: true }], { active: open, modal: true });
-  useEffect(() => { if (open) setTimeout(() => input.current?.focus(), 50); else input.current?.blur(); }, [open]);
+  useEffect(() => { if (open) setTimeout(() => input.current?.focus({ preventScroll: true }), 50); else input.current?.blur(); }, [open]);
 
   useEffect(() => {
     let stopped = false;
