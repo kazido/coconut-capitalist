@@ -359,12 +359,42 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .world-log li { background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: var(--r-sm); font-size: var(--t-sm); }
 .world-log li.rare { color: var(--accent); }
-.world-talk { position: absolute; left: 50%; bottom: var(--s4); transform: translateX(-50%); width: min(640px, 90%); cursor: pointer; }
-.world-talk-name { color: var(--accent); font-size: var(--t-md); margin-bottom: var(--s1); }
-.world-talk p { font-size: var(--t-md); margin: 0 0 var(--s2); }
-.world-bite { position: absolute; left: 50%; top: var(--s4); transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 8px 16px;
-  border-radius: var(--r-sm); font-size: var(--t-md); display: flex; gap: var(--s2); align-items: center; }
-.world-bite.on { color: var(--accent); font-family: var(--font-display); }
 .world-cave { pointer-events: auto; background: rgba(0,0,0,0.7); padding: 8px 12px; border-radius: var(--r-sm); display: flex; flex-direction: column; gap: 4px; }
 .world-pressure { height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; }
 .world-pressure > div { height: 100%; background: linear-gradient(90deg, #7cc65e, #f2b705 50%, #e0475a); }
+
+/* fades: UI enters and leaves gently (opacity only, so it stays calm with Low effects) */
+@keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes fade-out { to { opacity: 0; transform: translateY(4px); } }
+.fade-in { animation: fade-in 180ms ease-out both; }
+.fade-out { animation: fade-out 180ms ease-in both; pointer-events: none; }
+.low-effects .fade-in, .low-effects .fade-out { animation-name: none; }
+.low-effects .fade-out { opacity: 0; }
+
+/* the bite: a big see-through title across the scene */
+.world-banner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3);
+  pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0.35), transparent 65%); }
+.world-banner-title { font-size: clamp(48px, 9vw, 112px); color: rgba(255, 236, 160, 0.78); letter-spacing: 2px;
+  text-shadow: 0 4px 0 rgba(46, 28, 44, 0.7), 0 0 40px rgba(242, 183, 5, 0.45); }
+.world-banner-sub { pointer-events: auto; }
+
+/* the talk box: the bottom quarter, portrait on the left */
+.world-dialogue { position: absolute; left: var(--s3); right: var(--s3); bottom: var(--s3); min-height: 25%; display: flex; gap: var(--s3);
+  background: linear-gradient(180deg, rgba(30, 22, 30, 0.94), rgba(18, 13, 18, 0.96)); border: 2px solid #5a3e52; border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,255,255,0.04); padding: var(--s3); cursor: pointer; }
+.world-dialogue-portrait { flex: none; width: 128px; height: 128px; align-self: center; border-radius: 10px; background: #2a2030;
+  border: 2px solid #5a3e52; display: grid; place-items: center; overflow: hidden; }
+.world-dialogue-portrait img { width: 112px; height: 112px; image-rendering: pixelated; }
+.world-dialogue-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.world-dialogue-name { color: var(--accent); font-size: var(--t-lg); margin-bottom: var(--s1); }
+.world-dialogue-text p { font-size: 1.25rem; line-height: 1.45; margin: 0; flex: 1; }
+.world-dialogue-rest { visibility: hidden; } /* the untyped rest holds its space, so the box does not grow as it types */
+.world-dialogue-next { display: flex; justify-content: flex-end; min-height: 32px; }
+
+/* the tools you hold, top right */
+.world-tools { position: absolute; right: var(--s3); top: var(--s3); display: flex; gap: 6px; }
+.world-tool { position: relative; width: 58px; padding: 4px 2px 2px; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; }
+.world-tool.none { opacity: 0.5; }
+.world-tool-skill { font-size: 0.62rem; text-transform: capitalize; color: var(--muted); }
+.world-tool-power { position: absolute; top: 2px; right: 4px; font-size: 0.7rem; color: var(--accent); }

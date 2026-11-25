@@ -10,12 +10,15 @@ import { go } from "../router";
 import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
 import { KeyButton, useKeys } from "../ui/keys";
-import { byCode, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
+import type { Item } from "../types";
+import { Icon } from "../ui/Icon";
+import { byCode, drawTile, type HandMap, type Legend, loadLegend, type TileKind, tileUrl } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean }
 interface Stack { id: string; name: string; quantity: number }
 interface CaveView { floor: number; pressure: number; risk: number; warning: string; pack: Stack[] }
-interface VisitView { map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null }
+interface ToolSlot { skill: string; tool: (Item & { power: number; quality: string | null }) | null }
+interface VisitView { tools?: ToolSlot[]; map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null }
 interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
 interface ActView {
   kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; node: NodeView | null;
@@ -87,10 +90,16 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const [title, setTitle] = useState("Exploring");
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [log, setLog] = useState<{ id: number; text: string; rare?: boolean }[]>([]);
-  const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number } | null>(null);
+  const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number; portrait: string } | null>(null);
   const [soon, setSoon] = useState<string | null>(null);
   const [fishing, setFishing] = useState<"" | "waiting" | "bite">("");
   const [cave, setCave] = useState<CaveView | null>(null);
+  const [tools, setTools] = useState<ToolSlot[]>([]);
+  // things that fade out before they go (a card, the bite banner, a note)
+  const [talkShown, talkLeaving] = useFade(talk);
+  const [soonShown, soonLeaving] = useFade(soon);
+  const [noteShown, noteLeaving] = useFade(note);
+  const [biteShown, biteLeaving] = useFade(fishing === "bite" ? "bite" : null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const low = useRef(lowEffects);
@@ -119,6 +128,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     s.nodesAt = performance.now();
     s.swirls = new Set(v.swirls.map(([x, y]) => k(x, y)));
     setCave(v.cave);
+    if (v.tools) setTools(v.tools);
     const back = lastSpot && lastSpot.map === v.map.id + v.wild && walkable(...lastSpot.pos) ? lastSpot.pos : v.spawn;
     s.pos = [...back];
     s.from = [...back];
@@ -274,7 +284,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
 
   const opened = (r: ActView) => {
     const v = g.current.visit!;
-    if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0 });
+    if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0, portrait: `npc_${r.npc.id}` });
     else if (r.opens === "dock") go("map");
     else if (r.opens.startsWith("wild:")) enter(r.opens);
     else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
@@ -299,10 +309,6 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     { keys: ["space", "e"], label: "Use / chop / pull up", repeat: true, run: (e) => { if (g.current.line) { if (!e.repeat) reel(); } else act(faced()); } },
   ], { active: !talk && !soon });
 
-  useKeys("Talking", [
-    { keys: ["space", "enter", "e"], label: "Next", run: () => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null)) },
-    { keys: ["escape"], label: "Stop talking", run: () => setTalk(null) },
-  ], { modal: true, active: !!talk });
   useKeys("Station", [{ keys: ["space", "enter", "escape", "e"], label: "Close", run: () => setSoon(null) }], { modal: true, active: !!soon });
 
   // ---- the frame loop: move, then draw ----
@@ -318,8 +324,8 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         if (now >= s.line.until) { endLine(); addLog("It got away."); }
         else if (now >= s.line.biteAt && fishingRef.current !== "bite") setFishing("bite");
       }
-      // Walking speed is set by the clock (STEP_MS per tile), never by the frame rate. Low effects only drops the glide (the
-      // player snaps to the new tile): it must not drop the wait, or the player takes a step every frame.
+      // Walking speed is set by the clock (STEP_MS per tile), never by the frame rate. The glide is kept with Low effects too: it is
+      // how you read where you are going (snapping tile to tile reads as jagged).
       if (now - s.movedAt >= STEP_MS) {
         let next: [number, number] | null = null;
         if (s.path.length) next = s.path.shift()!;
@@ -332,7 +338,8 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           s.facing = [Math.sign(next[0] - s.pos[0]), Math.sign(next[1] - s.pos[1])];
           s.from = s.pos;
           s.pos = next;
-          s.movedAt = now;
+          // Still walking: the next glide starts where the last one ended (not on this frame), so there is no hitch between tiles.
+          s.movedAt = now - s.movedAt < STEP_MS * 1.5 ? s.movedAt + STEP_MS : now;
         } else if (s.then && !s.path.length) {
           const t = s.then;
           s.then = null;
@@ -340,7 +347,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           act(t);
         }
       }
-      draw(cv, host.current, s, now, low.current ? 0 : STEP_MS);
+      draw(cv, host.current, s, now, STEP_MS);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -349,12 +356,21 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const draw = (cv: HTMLCanvasElement, box: HTMLDivElement, s: Game, now: number, step: number) => {
     const m = s.visit!.map;
     const W = box.clientWidth, H = box.clientHeight;
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const dpr = window.devicePixelRatio || 1; // draw at the screen's real pixels (Retina), so the art stays sharp
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+      cv.style.width = `${W}px`;
+      cv.style.height = `${H}px`;
+    }
     const ctx = cv.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
     const t = step ? Math.min(1, (now - s.movedAt) / step) : 1;
-    const px = (s.from[0] + (s.pos[0] - s.from[0]) * t) * TILE, py = (s.from[1] + (s.pos[1] - s.from[1]) * t) * TILE;
+    // whole pixels for the player and the camera alike, so the player never shimmers against the tiles
+    const px = Math.round((s.from[0] + (s.pos[0] - s.from[0]) * t) * TILE), py = Math.round((s.from[1] + (s.pos[1] - s.from[1]) * t) * TILE);
+    const walking = t < 1 && (s.from[0] !== s.pos[0] || s.from[1] !== s.pos[1]);
     // camera: the player in the middle, held inside the map when the map is bigger than the view
     const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
     const cx = Math.round(clamp(px + TILE / 2 - W / 2, m.width * TILE, W)), cy = Math.round(clamp(py + TILE / 2 - H / 2, m.height * TILE, H));
@@ -451,12 +467,44 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       ctx.strokeRect(s.hover[0] * TILE - cx + 1, s.hover[1] * TILE - cy + 1, TILE - 2, TILE - 2);
     }
     // the player, and a little arrow for which way they face
-    drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
-    ctx.fillStyle = "#f2b705";
-    const ax = px - cx + TILE / 2 + s.facing[0] * TILE * 0.42, ay = py - cy + TILE / 2 + s.facing[1] * TILE * 0.42;
+    const bob = walking && !low.current ? -Math.round(Math.abs(Math.sin(t * Math.PI)) * 3) : 0;
+    ctx.fillStyle = "rgba(0,0,0,0.28)"; // a soft shadow under the feet
     ctx.beginPath();
-    ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+    ctx.ellipse(px - cx + TILE / 2, py - cy + TILE * 0.9, TILE * 0.28, TILE * 0.1, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.save();
+    if (s.facing[0] < 0) { // face left: the sprite mirrored
+      ctx.translate(px - cx + TILE, 0);
+      ctx.scale(-1, 1);
+      drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, 0, py - cy + bob, TILE);
+    } else drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy + bob, TILE);
+    ctx.restore();
+    ctx.fillStyle = "#f2b705";
+    const ax = px - cx + TILE / 2 + s.facing[0] * TILE * 0.46, ay = py - cy + TILE / 2 + s.facing[1] * TILE * 0.46;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 3, 0, Math.PI * 2);
+    ctx.fill();
+    if (s.line) { // a speech bubble over the head: "…" while waiting, a bouncing "!" on the bite
+      const bite = now >= s.line.biteAt;
+      const hop = bite && !low.current ? -Math.abs(Math.sin(now / 90)) * 4 : 0;
+      const bx = px - cx + TILE / 2, by = py - cy - 14 + hop;
+      ctx.fillStyle = bite ? "#f2d36b" : "rgba(255,255,255,0.92)";
+      ctx.strokeStyle = "#2e1c2c";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(bx - 16, by - 14, 32, 22, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx - 4, by + 8);
+      ctx.lineTo(bx, by + 14);
+      ctx.lineTo(bx + 4, by + 8);
+      ctx.fill();
+      ctx.fillStyle = "#2e1c2c";
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(bite ? "!" : "…", bx, by + 3);
+    }
     // floating numbers
     if (!low.current) {
       ctx.font = "bold 14px sans-serif";
@@ -479,7 +527,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     const s = g.current, cv = canvas.current;
     if (!s.visit || !cv) return null;
     const m = s.visit.map, r = cv.getBoundingClientRect();
-    const W = cv.width, H = cv.height;
+    const W = r.width, H = r.height;
     const px = s.pos[0] * TILE, py = s.pos[1] * TILE; // (the glide is short: aim by where the player is going)
     const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
     const cx = clamp(px + TILE / 2 - W / 2, m.width * TILE, W), cy = clamp(py + TILE / 2 - H / 2, m.height * TILE, H);
@@ -514,7 +562,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       </div>
       <div class="world-hud">
         <div class="world-title display">{title}</div>
-        {note && <div class={`world-note ${note.bad ? "error-text" : ""}`} onClick={() => setNote(null)}>{note.text}</div>}
+        {noteShown && <div class={`world-note ${noteShown.bad ? "error-text" : ""} ${noteLeaving ? "fade-out" : "fade-in"}`} onClick={() => setNote(null)}>{noteShown.text}</div>}
         {cave && (
           <div class="world-cave">
             <div class="row spread"><b>Floor {cave.floor}</b><span class={cave.risk >= 5 ? "error-text" : "muted"}>{cave.warning}</span></div>
@@ -525,26 +573,36 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           </div>
         )}
         <ul class="world-log">
-          {log.map((l) => <li key={l.id} class={l.rare ? "rare" : ""}>{l.text}</li>)}
+          {log.map((l) => <li key={l.id} class={`fade-in ${l.rare ? "rare" : ""}`}>{l.text}</li>)}
         </ul>
       </div>
-      {fishing && (
-        <div class={`world-bite ${fishing === "bite" ? "on" : ""}`}>
-          {fishing === "bite" ? <>It's biting! <KeyButton k="space" class="primary" onClick={reel}>Pull up</KeyButton></> : "Waiting for a bite…"}
+      <div class="world-tools" aria-label="Tools you hold">
+        {tools.map((t) => (
+          <div class={`world-tool ${t.tool ? "" : "none"}`} title={t.tool ? `${t.tool.name} · power ${t.tool.power}${t.tool.quality ? ` · ${t.tool.quality}` : ""}` : `No ${t.skill} tool`}>
+            {t.tool ? <Icon art={t.tool.art} icon={t.tool.icon} size={36} /> : <span class="muted">–</span>}
+            <span class="world-tool-skill">{t.skill}</span>
+            {t.tool && <span class="world-tool-power num">{t.tool.power}</span>}
+          </div>
+        ))}
+      </div>
+      {biteShown && (
+        <div class={`world-banner ${biteLeaving ? "fade-out" : "fade-in"}`} aria-live="assertive">
+          <div class="world-banner-title display">Reel it in!</div>
+          <div class="world-banner-sub"><KeyButton k="space" class="primary" onClick={reel}>Pull up</KeyButton></div>
         </div>
       )}
-      {talk && (
-        <div class="world-talk card" onClick={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))}>
-          <div class="world-talk-name display">{talk.name}</div>
-          <p>{talk.lines[talk.i]}</p>
-          <div class="muted small"><KeyButton k="space" class="small">{talk.i + 1 < talk.lines.length ? "Next" : "Goodbye"}</KeyButton></div>
-        </div>
+      {talkShown && (
+        <Dialogue key={`${talkShown.name}:${talkShown.i}`} leaving={talkLeaving} name={talkShown.name} portrait={talkShown.portrait}
+          line={talkShown.lines[talkShown.i]} last={talkShown.i + 1 >= talkShown.lines.length} typing={!lowEffects}
+          onNext={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))} onClose={() => setTalk(null)} />
       )}
-      {soon && (
-        <div class="world-talk card">
-          <div class="world-talk-name display">{SOON[soon] ?? soon}</div>
-          <p>This opens here soon (the world is being built a piece at a time).</p>
-          <KeyButton k="space" class="small" onClick={() => setSoon(null)}>Close</KeyButton>
+      {soonShown && (
+        <div class={`world-dialogue ${soonLeaving ? "fade-out" : "fade-in"}`}>
+          <div class="world-dialogue-text">
+            <div class="world-dialogue-name display">{SOON[soonShown] ?? soonShown}</div>
+            <p>This opens here soon (the world is being built a piece at a time).</p>
+            <div class="world-dialogue-next"><KeyButton k="space" class="small" onClick={() => setSoon(null)}>Close</KeyButton></div>
+          </div>
         </div>
       )}
     </SceneFrame>
@@ -552,3 +610,49 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
 }
 
 const SOON: Record<string, string> = { farm: "Your farm", anvil: "The anvil", bench: "The workbench" };
+const FADE_MS = 180;
+
+/** Keep a value on screen a moment after it goes, so it can fade out: [what to show, whether it is leaving]. */
+function useFade<T>(value: T | null | ""): [T | null, boolean] {
+  const [shown, setShown] = useState<T | null>(value || null);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (value) { setShown(value); setLeaving(false); return; }
+    if (!shown) return;
+    setLeaving(true);
+    const t = setTimeout(() => { setShown(null); setLeaving(false); }, FADE_MS);
+    return () => clearTimeout(t);
+  }, [value]);
+  return [value || shown, leaving && !value];
+}
+
+/** The talk box: the bottom quarter of the screen, the person's portrait on the left, the line typed out (Space finishes it, then
+ * moves on). With Low effects the line shows at once. */
+function Dialogue({ name, portrait, line, last, typing, leaving, onNext, onClose }: {
+  name: string; portrait: string; line: string; last: boolean; typing: boolean; leaving: boolean; onNext: () => void; onClose: () => void;
+}) {
+  const [shown, setShown] = useState(typing ? 0 : line.length);
+  useEffect(() => {
+    if (shown >= line.length) return;
+    const t = setTimeout(() => setShown((n) => Math.min(line.length, n + 2)), 22);
+    return () => clearTimeout(t);
+  }, [shown, line]);
+  const done = shown >= line.length;
+  const next = () => (done ? onNext() : setShown(line.length));
+  useKeys("Talking", [
+    { keys: ["space", "enter", "e"], label: "Next", run: next },
+    { keys: ["escape"], label: "Stop talking", run: onClose },
+  ], { modal: true, active: !leaving });
+  return (
+    <div class={`world-dialogue ${leaving ? "fade-out" : "fade-in"}`} onClick={next}>
+      <div class="world-dialogue-portrait">
+        <img src={tileUrl(portrait)} alt="" onError={(e) => { (e.target as HTMLImageElement).src = tileUrl("npc"); }} />
+      </div>
+      <div class="world-dialogue-text">
+        <div class="world-dialogue-name display">{name}</div>
+        <p>{line.slice(0, shown)}<span class="world-dialogue-rest">{line.slice(shown)}</span></p>
+        <div class="world-dialogue-next">{done && <KeyButton k="space" class="small">{last ? "Goodbye" : "Next"}</KeyButton>}</div>
+      </div>
+    </div>
+  );
+}

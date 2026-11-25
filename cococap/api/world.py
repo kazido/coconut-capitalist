@@ -12,11 +12,12 @@ from pydantic import BaseModel
 from cococap.api import live
 from cococap.api.fishing import _catch_view
 from cococap.api.auth import Player, current_user
-from cococap.api.views import plain_text, stack_views
+from cococap.api.views import item_view, plain_text, stack_views
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.models import HandMap
-from cococap.services import accessories, pets, smithing, world
+from cococap.services import accessories, equipment, pets, smithing, world
+from cococap.user import User
 
 router = APIRouter(prefix="/world", tags=["world"])
 
@@ -86,6 +87,23 @@ def _reward_view(r) -> dict:
     return {"items": stack_views(r.drops), "bits": r.bits, "xp": r.xp, "notes": notes}
 
 
+WORLD_SKILLS = ("foraging", "mining", "fishing", "farming")
+
+
+async def tools_view(user: User) -> list[dict]:
+    """The tool held for each skill the world uses (an owned one is held for you), for the page's tool strip."""
+    reg = get_registry()
+    out = []
+    for skill in WORLD_SKILLS:
+        inst = await user.equipped_instance(skill) or await equipment.auto_equip(user, skill, reg)
+        tool = None
+        if inst is not None:
+            item = reg.item(inst.template_id)
+            tool = {**item_view(item), "power": round(equipment.effective_stats(inst, reg).power, 1), "quality": inst.quality}
+        out.append({"skill": skill, "tool": tool})
+    return out
+
+
 class Enter(BaseModel):
     to: str = "hub"  # "hub" or "wild:forest"
     came_from: str = ""  # what you walked out of ("wild:forest"): you arrive next to it
@@ -113,14 +131,19 @@ async def hand_map(map_id: str, player: Player = Depends(current_user)) -> dict:
 async def enter(body: Enter, player: Player = Depends(current_user)) -> dict:
     async with _locks[player.user.id]:
         v = await world.enter(player.user, body.to, random.Random(), came_from=body.came_from)
-        return visit_view(v, _now())
+        return {**visit_view(v, _now()), "tools": await tools_view(player.user)}
 
 
 @router.get("/visit")
 async def visit(player: Player = Depends(current_user)) -> dict:
     v = world.visit_of(player.user.id)
     world.regrow(v, _now(), random.Random())
-    return visit_view(v, _now())
+    return {**visit_view(v, _now()), "tools": await tools_view(player.user)}
+
+
+@router.get("/tools")
+async def tools(player: Player = Depends(current_user)) -> dict:
+    return {"tools": await tools_view(player.user)}
 
 
 @router.post("/act")
