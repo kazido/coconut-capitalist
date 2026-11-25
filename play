@@ -1,37 +1,49 @@
 #!/usr/bin/env bash
-# Play Coconut Capitalist on this Mac: start the game server on the dev save (data/dev.db), then open the app.
+# Play Coconut Capitalist on this Mac. Run it again any time to RESTART (it stops its own old servers first).
 #
-#   ./play            the Mac app (Tauri, dev mode: edits to app/src show up live)
-#   ./play browser    the same app in your browser at http://localhost:5173
-#   ./play built      the last built Mac app (app/src-tauri/target/debug/bundle/macos); build it with: npm --prefix app run mac
+#   ./play            the Mac app in dev mode: edits to app/src show up live, no restart needed
+#   ./play browser    the same app in your browser
+#   ./play stop       stop everything ./play started
 #
-# Needs: the Python venv (PYTHON, default the master checkout's .venv), Node, and Rust for the Mac app.
-# Never point this at data/cococap.db: that is the live save the bot runs on.
+# Client changes (app/src) appear live. Server changes (cococap/, configs/) need a restart: just run ./play again.
+# Uses ports 8766 (game server) and 5175 (app) so it never clashes with the bot or other checkouts on 8765/5173.
+# The save is data/dev.db (a copy). Never point this at data/cococap.db: that is the live save the bot runs on.
 set -euo pipefail
 cd "$(dirname "$0")"
+HERE="$(pwd)"
 
 PYTHON="${PYTHON:-/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python}"
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
 export DATABASE_PATH="data/dev.db"
+export API_PORT="${API_PORT:-8766}"
+export APP_PORT="${APP_PORT:-5175}"
+export VITE_API_URL="http://127.0.0.1:$API_PORT"
+export API_CORS_ORIGINS="http://localhost:$APP_PORT,http://127.0.0.1:$APP_PORT"
 MODE="${1:-app}"
+
+# Stop whatever THIS folder left running on our ports (never touches other checkouts' servers).
+stop_ours() {
+  for port in "$API_PORT" "$APP_PORT"; do
+    for pid in $(lsof -t -iTCP:"$port" -sTCP:LISTEN 2>/dev/null); do
+      if lsof -p "$pid" 2>/dev/null | grep -q " cwd .*$HERE"; then kill "$pid" 2>/dev/null || true; fi
+    done
+  done
+  pkill -f "$HERE/app/src-tauri/target/debug/coconut-capitalist" 2>/dev/null || true
+  sleep 1
+}
+stop_ours
+[ "$MODE" = "stop" ] && { echo "Stopped."; exit 0; }
 
 [ -f "$DATABASE_PATH" ] || { echo "No $DATABASE_PATH: copy a save there first (cp ../coconut-capitalist/data/cococap.db data/dev.db)."; exit 1; }
 [ -d app/node_modules ] || npm --prefix app install
 
-server_up() { curl -fsS http://127.0.0.1:8765/health >/dev/null 2>&1; }
-if server_up; then
-  echo "The game server is already running."
-else
-  echo "Starting the game server on $DATABASE_PATH ..."
-  "$PYTHON" -m cococap.api &
-  SERVER=$!
-  trap 'kill $SERVER 2>/dev/null || true' EXIT
-  for _ in $(seq 1 60); do server_up && break; sleep 0.5; done
-  server_up || { echo "The game server did not start."; exit 1; }
-fi
+echo "Starting the game server on $DATABASE_PATH (port $API_PORT)..."
+"$PYTHON" -m cococap.api &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null || true' EXIT
+for _ in $(seq 1 60); do curl -fsS "$VITE_API_URL/health" >/dev/null 2>&1 && break; sleep 0.5; done
 
 case "$MODE" in
-  browser) (sleep 2 && open http://localhost:5173) & npm --prefix app run dev ;;
-  built)   open -W "app/src-tauri/target/debug/bundle/macos/Coconut Capitalist.app" ;;
-  *)       npm --prefix app run tauri -- dev ;;
+  browser) (sleep 2 && open "http://localhost:$APP_PORT") & npm --prefix app run dev ;;
+  *)       npm --prefix app run tauri -- dev --config "{\"build\":{\"devUrl\":\"http://localhost:$APP_PORT\"}}" ;;
 esac

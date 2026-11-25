@@ -6,19 +6,10 @@ Plans: `../docs/plans/app-first.md` (the direction) and `../docs/plans/standalon
 
 ## Play it locally
 
-Run these from the repo root (the folder above `app/`). You need the Python `.venv` (on this machine it lives in the master checkout,
-`/Users/ellalbrys/Coding/coconut-capitalist/.venv`) and Node.
-
-1. **Start the game server** (in `../coconut-capitalist`). Either:
-   - the bot with the API on: put `API_ENABLED=1` in its `.env` and start the bot as usual, or
-   - the API alone, on the dev copy of the save: `DATABASE_PATH=data/dev.db <venv>/bin/python -m cococap.api`
-     (never run this on `data/cococap.db` while the bot is running).
-2. **Get a sign-up code:** `/applink` on Discord, or without Discord:
-   `DATABASE_PATH=data/dev.db <venv>/bin/python -m cococap.api code <your discord id>`
-3. **Start the app** (in `app/`): `npm install` once, then `npm run dev`, and open http://localhost:5173.
-4. Sign up with a username, a password and the code. Next time just log in.
-
-The app looks for the server at `http://127.0.0.1:8765`. Point it elsewhere with `VITE_API_URL` (in `.env.local`).
+From the repo root: `./play` (the Mac app, live: edits to `app/src` show up instantly) or `./play browser`. Run `./play` again to
+restart after server changes (`cococap/`, `configs/`); `./play stop` stops it. It serves the dev save `data/dev.db` on port 8766 and the
+app on 5175. Sign-up code without Discord: `DATABASE_PATH=data/dev.db <venv>/bin/python -m cococap.api code <discord id>`.
+The server address is a setting (Settings, or "Server:" under the log-in box). `npm run mac` builds the debug `.app`.
 
 ## What's in it
 - **Log in / sign up** (`src/Login.tsx`): accounts are tied to a Discord save with a `/applink` code.
@@ -26,7 +17,7 @@ The app looks for the server at `http://127.0.0.1:8765`. Point it elsewhere with
   `R` braces, `B` bombs, `P` pings, `L` leaves. Pressing `Space` while the marker is in the gold is a clean strike: less pressure.
 - **Inventory** (`src/Inventory.tsx`) with search and a category filter.
 - **Island chat** (`src/Feed.tsx`): live chat plus everyone's rare drops.
-- One theme in `src/styles.css` (`:root` variables).
+- The design system and where everything lives: `../docs/plans/app-first.md`, "Phase 0: what was built".
 
 ## Layout
 `src/api.ts` (server calls, log-in token), `src/types.ts` (the JSON shapes; keep in step with `cococap/api/views.py`), one file per page.

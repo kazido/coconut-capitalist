@@ -28,6 +28,12 @@ button.ghost:hover:not(:disabled), button.ghost.on { background: var(--panel-2);
 button.small { padding: 4px 10px; font-size: var(--t-sm); }
 button.big { padding: 10px 24px; font-size: var(--t-lg); }
 button.active-choice { border-color: var(--accent); color: var(--accent); }
+/* dropdowns in the theme (the OS look clashed): our own arrow, dark menu */
+select { appearance: none; -webkit-appearance: none; padding-right: 30px; cursor: pointer; color-scheme: dark;
+  background: var(--panel-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f2b705' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center; }
+select:hover { border-color: var(--line-strong); }
+option { background: var(--panel); color: var(--text); }
+input[type="number"] { color-scheme: dark; }
 input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* key caps */

@@ -1,4 +1,4 @@
-Status: APPROVED (2026-11-25), all five decisions yes. Work happens on the `app` branch in `../coconut-capitalist-next`. Builds on `standalone-app.md` (the slice is built).
+Status: APPROVED (2026-11-25), all five decisions yes. **Phase 0 BUILT (2026-11-25)**; Phase 1 next (briefs: `app-phase1-briefs.md`). Work happens on the `app` branch in `../coconut-capitalist-next`. Builds on `standalone-app.md` (the slice is built).
 
 # App first: Coconut Capitalist becomes a Mac app (and the bot becomes its companion)
 
@@ -133,6 +133,29 @@ keys, readable hints, and the skill-check rule.
 4. App shell: the Map hub, page transitions, top bar (wallet, level, area), chat drawer (`Tab`), settings (keys, volume, server URL).
 5. Quick wins on the current mine: frozen strike meter with Perfect/Good/Miss, bigger art. The inventory page + detail card.
 6. Phaser set up for scenes, with one shared "scene frame" (keys corner, how-to card, pause on `Esc`).
+
+**Phase 0: what was built (2026-11-25).** Where things are, for every later agent:
+- `./play` (repo root): game server on `data/dev.db` (port 8766) + the Mac app in dev mode (5175); `./play browser`; run again to
+  restart; `./play stop`. Client edits are live. `npm --prefix app run mac` builds the debug `.app`.
+- `app/src-tauri/`: Tauri v2 (window 1280x820, min 960x640). Server URL is a setting (`app/src/settings.ts`), editable on Settings
+  and the log-in page. CORS allows the Tauri origins (`cococap/api/app.py`).
+- Design system: `app/src/theme/tokens.css` (all colours incl. rarity T1-T7 and area tints, spacing, radii, shadows, motion),
+  `theme/fonts.ts` (4 bundled pairings; default Lilita One + Nunito; type sheet at Settings > Type sheet or `#/type-sheet`),
+  `ui/motion.ts` (popIn, floatUp, shake, glowPulse, slideIn; all no-ops on Low effects), `ui/keys.tsx` (THE keymap: `useKeys`
+  layers, dialogs > pages/scenes > global; `Key`/`KeyButton` caps; `?` sheet), `ui/Icon.tsx` (big art: bundled first, CDN/emoji
+  fallback). Art: `app/scripts/export-art.mjs` copies `art/out` to `app/public/art` + `src/art-manifest.json` (committed); item JSON
+  has `art` (names, best first).
+- Shell: `App.tsx` (hash router `router.ts`, page slides), `TopBar.tsx`, `pages/Map.tsx` (home), `Feed.tsx` (chat drawer, Tab),
+  `pages/Settings.tsx`. Skills the app can play are listed in `app/src/skills.ts` (`page`).
+- Inventory: `pages/Inventory.tsx` + `pages/ItemCard.tsx`; server `GET /items/{id}`, `POST /items/{id}/sell`
+  (`cococap/api/items.py`), sources/uses from `cococap/services/item_info.py`. Tests: `tests/test_api_items.py`, `test_api_player.py`.
+- Mine: `pages/Mine.tsx` + `pages/StrikeBar.tsx` (meter freezes 0.6 s with Perfect/Good/Miss).
+- Scenes: `scenes/SceneFrame.tsx` (keys corner, how-to card once then `?`, pause on Esc, `useScene()` for paused/lowEffects),
+  `scenes/PhaserView.tsx` (Phaser 4 WebGL, lazy chunk, `bridge` object page->scene), `scenes/mine/MineBackdrop.ts` (lantern shader).
+  Phaser 4 shaders: `this.add.shader({name, fragmentSource, setupUniforms}, x, y, w, h)`; see
+  `app/node_modules/phaser/docs/Phaser 4 Shader Guide`.
+- Not done from Phase 0: rebindable keys (Settings), inventory "newest" sort (needs acquisition times), Collection tab, sound,
+  loot fountain. The Mac app is unsigned (right-click > Open the first time).
 
 **Phase 1, the skills (parallel agents, one per skill; see "Agents").** Each: a one-page design note (owner approves) → service changes
 + tests → API → scene → play-test in the browser pane → owner review. Order of value: fishing (a new player's first skill), mining Delve,
