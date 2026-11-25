@@ -50,7 +50,8 @@ class Visit:
     swirls: dict[tuple[int, int], float] = field(default_factory=dict)  # glowing water -> when it moves on
     line: ff.Line | None = None  # a quick cast in the water
     line_at: tuple[int, int] | None = None
-    run: mining.MineRun | None = None  # the cave: the mine run under it (its pack, pressure and ore tables)
+    run: mining.MineRun | None = None  # the cave or a hub's quarry: the mine run under it (its pack, pressure and ore tables)
+    stood: tuple[int, int] | None = None  # where the player last acted from (nothing grows back on top of them)
     floor: int = 0
 
 
@@ -73,13 +74,10 @@ async def forest_zone(user: User, registry: Registry | None = None) -> int:
 def _roll_node(v: Visit, node: Node, rng: random.Random, reg: Registry) -> None:
     """(Re)grow a node: maybe glowing, and for a tree a fresh trunk of this forest (a bush is a small tree)."""
     node.rare = rng.random() < node.kind.rare
-    if node.kind.skill == "mining" and v.run is not None:
+    if node.kind.skill == "mining":
         cave = reg.world.cave
-        ore = node.kind.id == "ore"
-        node.hits = node.max_hits = cave.ore_hits if ore else cave.rock_hits
-        node.cell = v.run.vein(v.run.depth) if ore else None
-        if node.cell and node.rare:
-            node.cell = (node.cell[0], max(node.cell[1] + 1, round(node.cell[1] * (1 + reg.world.rare_bonus))))
+        node.hits = node.max_hits = cave.ore_hits if node.kind.id == "ore" else cave.rock_hits
+        node.cell = None  # (an ore vein's ore is rolled when it breaks, at the run's depth then)
     elif node.kind.skill == "foraging":
         tree = foraging.roll_tree(v.zone, rng, reg.foraging)
         tree.max_hp = tree.hp = max(1, round(tree.max_hp * node.kind.size))
@@ -168,7 +166,10 @@ async def bank_cave(user: User, registry: Registry | None = None) -> mining.RunS
         return None
     if not v.run.finished:
         v.run.leave()
-    return await mining.settle_run(user, v.run, registry)
+    summary = await mining.settle_run(user, v.run, registry)
+    if not v.wild:
+        v.run = None  # a hub's quarry: the next swing starts a fresh run
+    return summary
 
 
 def fishable(v: Visit, x: int, y: int, reg: Registry) -> bool:
@@ -195,9 +196,9 @@ def _refill_swirls(v: Visit, now: float, rng: random.Random, reg: Registry) -> N
 def regrow(v: Visit, now: float, rng: random.Random, registry: Registry | None = None) -> None:
     """Nodes whose time is up grow back (fresh: a new tree, maybe glowing this time); swirls that have had their time move on."""
     reg = registry or get_registry()
-    for node in v.nodes.values():
-        if node.down_until and node.up(now):
-            node.down_until = 0.0
+    for at, node in v.nodes.items():
+        if node.down_until and now >= node.down_until and at != v.stood:
+            node.down_until, node.gone = 0.0, False
             _roll_node(v, node, rng, reg)
     _refill_swirls(v, now, rng, reg)
 
@@ -228,10 +229,15 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
         raise WorldError("You can't stand there.")
     if abs(px - tx) + abs(py - ty) != 1 or not (0 <= tx < v.map.width and 0 <= ty < v.map.height):
         raise WorldError("That's too far away.")
+    v.stood = pos
     regrow(v, now, rng, reg)
     obj = _tile(v.map, "object", tx, ty, reg)
     if obj.opens in ("ladder_down", "ladder_up") and v.run is not None:
         return await _ladder(user, v, obj.opens, target, rng, reg)
+    if obj.opens == "bank":  # the minecart: bank the quarry's pack
+        if v.run is None:
+            raise WorldError("Your pack is empty. Mine some rock first.")
+        return ActResult("open", target, opens="bank", banked=await bank_cave(user, reg))
     node = v.nodes.get(target)
     if obj.opens and node is None:
         npc = v.map.npcs.get(f"{tx},{ty}", "") if obj.opens == "npc" else ""
@@ -250,23 +256,36 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
         raise WorldError("It's still growing back.")
     if node.kind.skill == "foraging":
         return await _chop(user, v, node, target, rng, now, reg)
-    if node.kind.skill == "mining" and v.run is not None:
-        return await _mine(user, v, node, target, rng, reg)
+    if node.kind.skill == "mining":
+        if v.run is None:  # a hub's quarry: your first swing starts the run (the pack, the pressure)
+            await _hold(user, "mining", reg)
+            v.run = await mining.start_run(user, rng, reg, any_site=True)
+        return await _mine(user, v, node, target, rng, now, reg)
     raise WorldError("Nothing happens (yet).")
 
 
-async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, reg: Registry) -> ActResult:
+async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry) -> ActResult:
     """One swing of the pick. The last hit breaks the tile: the roof may come down, then its ore goes in the pack and the pressure rises."""
     node.hits -= 1
     if node.hits > 0:
         return ActResult("hit", at, node=node, damage=1)
-    cave = reg.world.cave
-    dug = v.run.break_tile(node.cell, pressure_scale=cave.pressure_scale, risk_scale=cave.risk_scale)
-    if dug.collapsed:  # the pack takes the loss, what is left is banked, and you stumble out by the cave mouth
-        banked = await bank_cave(user, reg)
-        await enter(user, "hub", rng, came_from="cave", registry=reg)
-        return ActResult("hit", at, node=node, damage=1, mined=dug, banked=banked, moved=True)
+    cave, run = reg.world.cave, v.run
+    if node.kind.id == "ore":
+        node.cell = run.vein(run.depth)
+        if node.rare:  # a glowing vein holds more
+            node.cell = (node.cell[0], max(node.cell[1] + 1, round(node.cell[1] * (1 + reg.world.rare_bonus))))
+    dug = run.break_tile(node.cell, pressure_scale=cave.pressure_scale, risk_scale=cave.risk_scale)
+    if dug.collapsed:
+        node.hits = node.max_hits  # (the rock came down: this one stands)
+        banked = await bank_cave(user, reg)  # the pack takes the loss, what is left is banked
+        if v.wild == "cave":  # out of the cave, by its mouth
+            await enter(user, "hub", rng, came_from="cave", registry=reg)
+            return ActResult("hit", at, node=node, damage=1, mined=dug, banked=banked, moved=True)
+        return ActResult("hit", at, node=node, damage=1, mined=dug, banked=banked)
     node.gone = True
+    node.down_until = now + node.kind.respawn if not v.wild else float("inf")  # (cave rock stays broken; a hub's grows back)
+    if not v.wild:  # a hub's quarry digs a row deeper every few tiles broken
+        run.depth = min(run.floor - 1, run.cells_mined // reg.world.quarry.breaks_per_row)
     return ActResult("hit", at, node=node, damage=1, mined=dug)
 
 

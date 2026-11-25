@@ -34,6 +34,12 @@ flowers = 0.03
 tall_grass = 0.3
 clearings = 4
 
+# The quarry: rock and ore placed on a hub map are mined right there. Your first swing starts a mine run (the same rules as the cave
+# below: pack, pressure, collapse); every `breaks_per_row` tiles broken digs a row deeper (richer ore, as the shaft does). The minecart
+# banks the pack; walking off the island banks it too. Broken stone grows back after its tile's `respawn`. TODO(balance)
+[quarry]
+breaks_per_row = 4
+
 # The cave (services/caves.py): floors of rock under the hub's cave mouth, a fresh layout every floor. Under it runs a real mine run
 # (configs/mining.toml: your mine's ore tables, pickaxe, pets and Mastery), broken a tile at a time instead of a row at a time.
 # Rock and ore take hits to break; every tile broken adds pressure (its hardness x pressure_scale) and may bring the roof down (the
@@ -158,6 +164,7 @@ layer = "object"
 code = "R"
 walk = false
 skill = "mining"
+respawn = 120
 color = "#8a8790"
 
 [tile.ore]
@@ -166,6 +173,7 @@ layer = "object"
 code = "O"
 walk = false
 skill = "mining"
+respawn = 240
 rare = 0.04
 color = "#c9a04a"
 
@@ -253,6 +261,14 @@ code = "E"
 walk = false
 opens = "exit"
 color = "#b8946a"
+
+[tile.minecart]
+name = "Minecart (bank the pack)"
+layer = "object"
+code = "M"
+walk = false
+opens = "bank"
+color = "#7a6a5a"
 
 [tile.ladder_down]
 name = "Ladder down"

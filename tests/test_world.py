@@ -214,3 +214,39 @@ async def test_the_ladder_down_goes_a_floor_deeper(db):
     stand, ladder = _beside(v, "ladder_down")
     r = await world.act(user, stand, ladder, Random(1))
     assert r.moved and v.floor == 1 and v.run.depth == WORLD.cave.rows_per_floor
+
+
+async def test_the_hub_quarry_starts_a_run_on_the_first_swing_and_the_minecart_banks_it(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    user = await User.get(1)
+    await user.give_instance(PICK)
+    v = await world.enter(user, "hub", Random(5))
+    assert v.run is None
+    r = await _break(user, v, "ore", Random(1))
+    assert v.run is not None and sum(v.run.haul.values()) >= 1 and r.node.gone
+    pack = dict(v.run.haul)
+    stand, cart = _beside(v, "minecart")
+    r = await world.act(user, stand, cart, Random(1))
+    assert r.opens == "bank" and r.banked is not None and v.run is None
+    for item_id, n in pack.items():
+        assert await user.item_quantity(item_id) >= n
+    with pytest.raises(world.WorldError, match="pack is empty"):
+        await world.act(user, stand, cart, Random(1))
+
+
+async def test_hub_stone_grows_back_but_not_under_your_feet(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    user = await User.get(1)
+    await user.give_instance(PICK)
+    v = await world.enter(user, "hub", Random(5))
+    stand, at = _beside(v, "rock")
+    while (await world.act(user, stand, at, Random(1), now=100.0)).mined is None:
+        pass
+    node = v.nodes[at]
+    assert world.walkable(v, *at, REG)
+    v.stood = at  # you walked onto the rubble
+    world.regrow(v, 100.0 + node.kind.respawn, Random(1))
+    assert node.gone
+    v.stood = stand
+    world.regrow(v, 100.0 + node.kind.respawn, Random(1))
+    assert not node.gone and not world.walkable(v, *at, REG)

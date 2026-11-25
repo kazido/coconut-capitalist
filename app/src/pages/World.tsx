@@ -17,7 +17,7 @@ import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, 
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean }
 interface Stack { id: string; name: string; quantity: number }
-interface CaveView { floor: number; pressure: number; risk: number; warning: string; pack: Stack[] }
+interface CaveView { label: string; floor: number; pressure: number; risk: number; warning: string; pack: Stack[] }
 interface ToolSlot { skill: string; tool: (Item & { power: number; quality: string | null }) | null }
 interface VisitView { tools?: ToolSlot[]; map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null }
 interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
@@ -32,7 +32,9 @@ interface ActView {
 interface CatchView { fish: { name: string; quantity: number }; size: number; xp: number; haul: { name: string; quantity: number }[]; bits: number; notes: string[] }
 
 const TILE = 48; // 16px art at 3x
-const STEP_MS = 140; // one tile's glide
+const SPEED = 4.2; // walking speed, tiles a second (movement is free, by the clock: never by the frame rate)
+const BODY_W = 0.3, BODY_H = 0.2; // half the size of the feet's collision box, in tiles (slim, so you slip past corners)
+const STRIDE = 0.45; // tiles walked per step of the walk cycle
 const ACT_GAP_MS = 160; // holding Space chops this often at most
 const DIRS: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const KEYS: SceneKey[] = [
@@ -44,15 +46,15 @@ const FISH_KEYS: SceneKey[] = [{ k: "space", label: "Pull it up when it bites!" 
 const HOW_TO = (
   <>
     <p>Walk the island and find things to do. Trees, bushes, the shore, the forge: walk up to them and act.</p>
-    <p><b>WASD</b> or the arrows move one tile. <b>Space</b> (or <b>E</b>) acts on the tile you face: chop a tree (it takes a few hits),
+    <p><b>WASD</b> or the arrows walk (diagonals too). <b>Space</b> (or <b>E</b>) acts on the tile you face: chop a tree (it takes a few hits),
       talk to someone, use a station. Hold it to keep chopping.</p>
     <p>Or use the mouse: click a tile to walk there, click a tree or a person to walk up and act.</p>
     <p>Face the water and press <b>Space</b> to cast. When the bobber dips (<b>!</b>), press <b>Space</b> again to pull it up.</p>
-    <p>In the <b>cave</b>, break rock (a couple of hits) to dig your way through and ore veins for the pack. Every tile you break
-      adds pressure, and the roof may come down (the chance is always shown): that loses part of the pack. Take the ladder down for
-      richer ore, or the ladder up to climb out and keep everything.</p>
+    <p>In the <b>quarry</b>, break rock and ore veins (a few hits each) for your pack. Every tile you break adds pressure and digs a
+      little deeper (richer ore), and the rock may come down (the chance is always shown): that loses part of the pack. Bank it at the
+      <b>minecart</b>.</p>
     <p>A <b>glowing</b> tree pays double. A <b>swirl</b> on the water is a big fish: it opens the full fishing fight.
-      The trail north goes into woods that are different every time.</p>
+      Somewhere in the woods there is a clearing with no path to it.</p>
   </>
 );
 
@@ -65,9 +67,12 @@ interface Game {
   objects: Map<string, TileKind>;
   nodes: Map<string, NodeView>;
   nodesAt: number; // when `nodes` was read (down_for counts from then)
-  pos: [number, number];
-  from: [number, number];
-  movedAt: number;
+  pos: [number, number]; // the tile the feet are on (what the server is told you stand on)
+  x: number; // the feet, in tiles (free: not locked to the grid)
+  y: number;
+  moving: boolean;
+  dist: number; // tiles walked (drives the walk cycle)
+  lastFrame: number;
   facing: [number, number];
   held: string[]; // directions held, newest last
   path: [number, number][];
@@ -108,7 +113,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const low = useRef(lowEffects);
   low.current = lowEffects;
   const g = useRef<Game>({
-    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], from: [0, 0], movedAt: 0,
+    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0,
     facing: [0, 1], held: [], path: [], then: null, busy: false, lastAct: 0, pops: [], shake: null, hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0,
   });
@@ -134,7 +139,8 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     if (v.tools) setTools(v.tools);
     const back = lastSpot && lastSpot.map === v.map.id + v.wild && walkable(...lastSpot.pos) ? lastSpot.pos : v.spawn;
     s.pos = [...back];
-    s.from = [...back];
+    s.x = back[0] + 0.5;
+    s.y = back[1] + 0.5;
     lastSpot = null;
     endLine();
     s.path = [];
@@ -187,13 +193,20 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     const s = g.current;
     if (!inside(x, y)) return false;
     const m = s.visit!.map;
-    return !!s.ground.get(m.ground[y][x])?.walk && (!!s.objects.get(m.objects[y][x])?.walk || !!s.nodes.get(k(x, y))?.gone);
+    return !!s.ground.get(m.ground[y][x])?.walk && (!!s.objects.get(m.objects[y][x])?.walk || rubble(s.nodes.get(k(x, y))));
+  };
+  /** A broken rock you can walk on (until its timer runs out: then it has grown back; -1 = never, cave rock). */
+  const rubble = (n: NodeView | undefined) => !!n?.gone && (n.down_for < 0 || (performance.now() - g.current.nodesAt) / 1000 < n.down_for);
+  /** Can the feet's box stand here (x, y in tiles)? Every corner must be on a walkable tile. */
+  const free = (x: number, y: number) => {
+    for (const cx of [x - BODY_W, x + BODY_W - 0.001]) for (const cy of [y - BODY_H, y + BODY_H - 0.001]) if (!walkable(Math.floor(cx), Math.floor(cy))) return false;
+    return true;
   };
   const actionable = (x: number, y: number) => {
     const s = g.current;
     if (!inside(x, y)) return false;
     const o = s.objects.get(s.visit!.map.objects[y][x]);
-    if (s.nodes.get(k(x, y))?.gone) return false;
+    if (rubble(s.nodes.get(k(x, y)))) return false;
     return !!(o?.opens || o?.skill || s.ground.get(s.visit!.map.ground[y][x])?.fish);
   };
 
@@ -294,7 +307,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
     else if (r.opens === "swirl") go("fishing");
     else if (r.opens === "cave") enter("cave");
-    else if (r.opens === "ladder_down" || r.opens === "ladder_up") { /* the server moved you: r.visit */ }
+    else if (r.opens === "ladder_down" || r.opens === "ladder_up" || r.opens === "bank") { /* done on the server: r.visit, r.banked */ }
     else setSoon(r.opens);
   };
 
@@ -327,37 +340,46 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         if (now >= s.line.until) { endLine(); addLog("It got away."); }
         else if (now >= s.line.biteAt && fishingRef.current !== "bite") setFishing("bite");
       }
-      // Walking speed is set by the clock (STEP_MS per tile), never by the frame rate. The glide is kept with Low effects too: it is
-      // how you read where you are going (snapping tile to tile reads as jagged).
-      if (now - s.movedAt >= STEP_MS) {
-        let next: [number, number] | null = null;
-        if (s.path.length) next = s.path.shift()!;
-        else if (s.held.length) {
-          const [dx, dy] = DIRS[s.held[s.held.length - 1]];
-          s.facing = [dx, dy];
-          next = walkable(s.pos[0] + dx, s.pos[1] + dy) ? [s.pos[0] + dx, s.pos[1] + dy] : null;
-        }
-        if (next) {
-          s.facing = [Math.sign(next[0] - s.pos[0]), Math.sign(next[1] - s.pos[1])];
-          s.from = s.pos;
-          s.pos = next;
-          s.steps += 1;
-          // Still walking: the next glide starts where the last one ended (not on this frame), so there is no hitch between tiles.
-          s.movedAt = now - s.movedAt < STEP_MS * 1.5 ? s.movedAt + STEP_MS : now;
-        } else if (s.then && !s.path.length) {
-          const t = s.then;
-          s.then = null;
-          s.facing = [Math.sign(t[0] - s.pos[0]), Math.sign(t[1] - s.pos[1])];
-          act(t);
-        }
+      const dt = Math.min(0.05, (now - (s.lastFrame || now)) / 1000); // (a long pause, a hidden tab: never one huge jump)
+      s.lastFrame = now;
+      // where to go: the keys held (diagonals allowed), else the next waypoint of a clicked path
+      let dx = 0, dy = 0;
+      for (const d of s.held) { dx += DIRS[d][0]; dy += DIRS[d][1]; }
+      if (!dx && !dy && s.path.length) {
+        const [wx, wy] = [s.path[0][0] + 0.5, s.path[0][1] + 0.5];
+        dx = wx - s.x;
+        dy = wy - s.y;
+        if (Math.hypot(dx, dy) < 0.08) { s.path.shift(); dx = dy = 0; }
       }
-      draw(cv, host.current, s, now, STEP_MS);
+      const len = Math.hypot(dx, dy);
+      s.moving = len > 0;
+      if (len > 0) {
+        dx /= len;
+        dy /= len;
+        // face the way you mostly go (four facings for the sprite and for what you act on)
+        s.facing = Math.abs(dx) > Math.abs(dy) + 0.01 ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+        const step = s.held.length ? SPEED * dt : Math.min(SPEED * dt, len); // (never overshoot a waypoint)
+        const before = [s.x, s.y];
+        const stuck = !free(s.x, s.y); // (something grew back under you: walk out of it freely)
+        if (stuck || free(s.x + dx * step, s.y)) s.x += dx * step; // one axis at a time, so you slide along walls
+        if (stuck || free(s.x, s.y + dy * step)) s.y += dy * step;
+        const moved = Math.hypot(s.x - before[0], s.y - before[1]);
+        s.dist += moved;
+        if (!s.held.length && moved < 0.0005 && dt > 0) { s.path = []; s.then = null; } // a clicked path got caught on a corner: stop
+        s.pos = [Math.floor(s.x), Math.floor(s.y)];
+      } else if (s.then && !s.path.length) {
+        const t = s.then;
+        s.then = null;
+        s.facing = [Math.sign(t[0] - s.pos[0]), Math.sign(t[1] - s.pos[1])];
+        if (Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1) act(t);
+      }
+      draw(cv, host.current, s, now);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  const draw = (cv: HTMLCanvasElement, box: HTMLDivElement, s: Game, now: number, step: number) => {
+  const draw = (cv: HTMLCanvasElement, box: HTMLDivElement, s: Game, now: number) => {
     const m = s.visit!.map;
     const W = box.clientWidth, H = box.clientHeight;
     const dpr = window.devicePixelRatio || 1; // draw at the screen's real pixels (Retina), so the art stays sharp
@@ -371,10 +393,8 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
-    const t = step ? Math.min(1, (now - s.movedAt) / step) : 1;
-    // whole pixels for the player and the camera alike, so the player never shimmers against the tiles
-    const px = Math.round((s.from[0] + (s.pos[0] - s.from[0]) * t) * TILE), py = Math.round((s.from[1] + (s.pos[1] - s.from[1]) * t) * TILE);
-    const walking = t < 1 && (s.from[0] !== s.pos[0] || s.from[1] !== s.pos[1]);
+    // the player's box (a tile's size, its feet at s.x, s.y), on whole pixels so it never shimmers against the tiles
+    const px = Math.round(s.x * TILE - TILE / 2), py = Math.round(s.y * TILE - TILE * 0.85);
     // camera: the player in the middle, held inside the map when the map is bigger than the view
     const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
     const cx = Math.round(clamp(px + TILE / 2 - W / 2, m.width * TILE, W)), cy = Math.round(clamp(py + TILE / 2 - H / 2, m.height * TILE, H));
@@ -386,12 +406,12 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         const sx = x * TILE - cx, sy = y * TILE - cy;
         drawTile(ctx, s.ground.get(m.ground[y][x]), sx, sy, TILE);
         const node = s.nodes.get(k(x, y));
-        if (node?.gone) { // broken rock: rubble you can walk on
+        if (rubble(node)) { // broken rock: rubble you can walk on
           ctx.fillStyle = "rgba(40, 36, 44, 0.55)";
           for (const [rx, ry] of [[0.25, 0.6], [0.6, 0.35], [0.7, 0.7], [0.4, 0.3]]) ctx.fillRect(sx + TILE * rx, sy + TILE * ry, 5, 4);
           continue;
         }
-        if (node && node.down_for - since > 0) { // a stump while it grows back
+        if (node && !node.gone && node.down_for - since > 0) { // a stump while it grows back
           ctx.fillStyle = "#6b4423";
           ctx.fillRect(sx + TILE * 0.38, sy + TILE * 0.55, TILE * 0.24, TILE * 0.2);
           continue;
@@ -483,8 +503,8 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       ctx.strokeRect(s.hover[0] * TILE - cx + 1, s.hover[1] * TILE - cy + 1, TILE - 2, TILE - 2);
     }
     // the player, and a little arrow for which way they face
-    // the player: the step frames while walking (the leading foot swaps every tile), the swing pose just after an action
-    const frame = now - s.actedAt < 180 ? 3 : walking && t < 0.8 ? (s.steps % 2 ? 1 : 2) : 0;
+    // the player: the step frames while walking (by distance walked), the swing pose just after an action
+    const frame = now - s.actedAt < 180 ? 3 : s.moving ? (Math.floor(s.dist / STRIDE) % 2 ? 1 : 2) : 0;
     actors.push({ y: py / TILE, draw: () => {
       shadow(px - cx, py - cy);
       if (!drawChar(ctx, "player", s.facing, frame, px - cx, py - cy, TILE)) drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
@@ -540,7 +560,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     if (!s.visit || !cv) return null;
     const m = s.visit.map, r = cv.getBoundingClientRect();
     const W = r.width, H = r.height;
-    const px = s.pos[0] * TILE, py = s.pos[1] * TILE; // (the glide is short: aim by where the player is going)
+    const px = Math.round(s.x * TILE - TILE / 2), py = Math.round(s.y * TILE - TILE * 0.85);
     const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
     const cx = clamp(px + TILE / 2 - W / 2, m.width * TILE, W), cy = clamp(py + TILE / 2 - H / 2, m.height * TILE, H);
     const x = Math.floor((e.clientX - r.left + cx) / TILE), y = Math.floor((e.clientY - r.top + cy) / TILE);
@@ -577,11 +597,11 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         {noteShown && <div class={`world-note ${noteShown.bad ? "error-text" : ""} ${noteLeaving ? "fade-out" : "fade-in"}`} onClick={() => setNote(null)}>{noteShown.text}</div>}
         {cave && (
           <div class="world-cave">
-            <div class="row spread"><b>Floor {cave.floor}</b><span class={cave.risk >= 5 ? "error-text" : "muted"}>{cave.warning}</span></div>
+            <div class="row spread"><b>{cave.label}</b><span class={cave.risk >= 5 ? "error-text" : "muted"}>{cave.warning}</span></div>
             <div class="world-pressure"><div style={{ width: `${cave.pressure}%` }} /></div>
             <div class="small">Pressure {Math.round(cave.pressure)} · the roof may fall: <b>{cave.risk}%</b> per tile broken</div>
             <div class="small muted">Pack: {cave.pack.length ? cave.pack.map((i) => `${i.name} ×${i.quantity}`).join(", ") : "empty"}</div>
-            <div class="small muted">Take the ladder up to climb out and keep the pack.</div>
+            <div class="small muted">{g.current.visit?.wild === "cave" ? "Take the ladder up to climb out and keep the pack." : "Bank the pack at the minecart."}</div>
           </div>
         )}
         <ul class="world-log">

@@ -2446,7 +2446,7 @@ class NamedRules(_Data):
 
 
 # ---- the world grid (configs/world.toml, configs/maps/*.json; docs/plans/app-world.md) ------------------------------------------
-WORLD_OPENS = ("farm", "anvil", "bench", "cave", "dock", "exit", "ladder_down", "ladder_up", "npc")  # plus "wild:<kind>"
+WORLD_OPENS = ("farm", "anvil", "bench", "bank", "cave", "dock", "exit", "ladder_down", "ladder_up", "npc")  # plus "wild:<kind>"
 
 
 class TileKind(_Data):
@@ -2534,8 +2534,13 @@ class CaveWild(_Data):
     rows_per_floor: int = Field(ge=1)
 
 
+class Quarry(_Data):
+    breaks_per_row: int = Field(default=4, ge=1)  # tiles broken per row of depth (a hub's quarry digs deeper as you go)
+
+
 class WorldRules(_Data):
     tiles: dict[str, TileKind]
+    quarry: Quarry = Field(default_factory=Quarry)
     cave: CaveWild | None = None
     fishing: WorldFishing = Field(default_factory=WorldFishing)
     rare_bonus: float = Field(default=1.0, ge=0)

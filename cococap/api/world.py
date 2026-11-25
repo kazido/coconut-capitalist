@@ -41,7 +41,7 @@ def map_view(m: HandMap) -> dict:
 def node_view(at: tuple[int, int], node: world.Node, now: float) -> dict:
     hp, max_hp = (node.tree.hp, node.tree.max_hp) if node.tree else (node.hits, node.max_hits) if node.max_hits else (1, 1)
     return {"x": at[0], "y": at[1], "kind": node.kind.id, "rare": node.rare, "hp": hp, "max_hp": max_hp, "gone": node.gone,
-            "down_for": max(0.0, node.down_until - now)}
+            "down_for": -1 if node.down_until == float("inf") else max(0.0, node.down_until - now)}  # (-1: never grows back)
 
 
 def cave_view(v: world.Visit) -> dict | None:
@@ -50,7 +50,8 @@ def cave_view(v: world.Visit) -> dict | None:
     if run is None:
         return None
     risk = run.risk * get_registry().world.cave.risk_scale
-    return {"floor": v.floor + 1, "pressure": round(run.danger, 1), "risk": round(risk * 100, 1), "warning": run.warning.name,
+    return {"label": f"Floor {v.floor + 1}" if v.wild == "cave" else f"Quarry · row {run.depth + 1}",
+            "floor": v.floor + 1, "pressure": round(run.danger, 1), "risk": round(risk * 100, 1), "warning": run.warning.name,
             "pack": stack_views(run.haul)}
 
 

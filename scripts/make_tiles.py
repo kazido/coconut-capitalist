@@ -322,6 +322,26 @@ def person(name: str, shirt: str, hair: str = "#5e3a1e") -> None:
     t.save(name)
 
 
+def minecart(name: str) -> None:
+    """A cart heaped with ore on two wheels: where the quarry's pack is banked."""
+    t = Tile(name)
+    wood = ramp("#4a2e18", "#6b4a2a", "#8f6640", "#b08456")
+    iron = ramp("#2e2e38", "#4a4a55", "#6e6e7c")
+    t.rect(2, 7, 13, 12, wood[2])
+    t.rect(2, 7, 13, 7, wood[3])
+    t.rect(2, 12, 13, 12, wood[0])
+    t.rect(13, 7, 13, 12, wood[1])
+    for x in (2, 7, 13):
+        t.rect(x, 7, x, 12, iron[1])  # iron bands
+    t.ellipse(8, 6, 5.5, 2.6, ramp("#4d4a54", "#6d6a73", "#8a8790", "#aeabb4"))  # the heap
+    for x, y in ((6, 5), (9, 4), (11, 6)):
+        t.put(x, y, hexc("#f2d36b"))
+    for cx in (4.5, 11.5):
+        t.ellipse(cx, 13.5, 1.8, 1.8, [iron[0], iron[1], iron[2], iron[2]])
+    t.outline()
+    t.save(name)
+
+
 def ladder(name: str, up: bool) -> None:
     t = Tile(name)
     r = ramp("#7a5a30", "#d4a15a", "#e8c27a")
@@ -500,6 +520,7 @@ def main() -> None:
     dock("dock")
     person("npc", "#c0504d")
     person("player", "#3f8fd6", hair="#e3b04a")
+    minecart("minecart")
     ladder("ladder_down", up=False)
     ladder("ladder_up", up=True)
     for who, look in PEOPLE.items():
