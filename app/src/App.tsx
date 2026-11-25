@@ -6,6 +6,7 @@ import { Feed } from "./Feed";
 import { Login } from "./Login";
 import { DevPage } from "./pages/Dev";
 import { MapEditor } from "./pages/MapEditor";
+import { World } from "./pages/World";
 import { Fishing } from "./pages/Fishing";
 import { Inventory } from "./pages/Inventory";
 import { MapHub } from "./pages/Map";
@@ -97,6 +98,7 @@ export function App() {
       {problem && <div class="banner error">{problem}</div>}
       <main class="body" ref={pageRef} key={route.page}>
         {route.page === "map" && <MapHub me={me} />}
+        {route.page === "world" && <World onBanked={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "inventory" && <Inventory selected={route.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}

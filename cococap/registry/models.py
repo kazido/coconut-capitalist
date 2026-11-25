@@ -2446,7 +2446,7 @@ class NamedRules(_Data):
 
 
 # ---- the world grid (configs/world.toml, configs/maps/*.json; docs/plans/app-world.md) ------------------------------------------
-WORLD_OPENS = ("farm", "anvil", "bench", "cave", "dock", "ladder_down", "ladder_up", "npc")  # plus "wild:<kind>"
+WORLD_OPENS = ("farm", "anvil", "bench", "cave", "dock", "exit", "ladder_down", "ladder_up", "npc")  # plus "wild:<kind>"
 
 
 class TileKind(_Data):
@@ -2500,8 +2500,23 @@ class HandMap(_Data):
         return self.objects[y][x]
 
 
+class ForestWild(_Data):
+    """A generated forest (services/world_gen.py): densities are the share of open tiles."""
+
+    name: str
+    width: int = Field(ge=12, le=120)
+    height: int = Field(ge=12, le=120)
+    tree: float = Field(ge=0, le=0.6)
+    bush: float = Field(ge=0, le=0.3)
+    flowers: float = Field(default=0.0, ge=0, le=0.3)
+    tall_grass: float = Field(default=0.0, ge=0, le=1)
+    clearings: int = Field(default=3, ge=0, le=12)
+
+
 class WorldRules(_Data):
     tiles: dict[str, TileKind]
+    rare_bonus: float = Field(default=1.0, ge=0)
+    forest: ForestWild | None = None
     npcs: dict[str, Npc] = Field(default_factory=dict)
     maps: dict[str, HandMap] = Field(default_factory=dict)
 

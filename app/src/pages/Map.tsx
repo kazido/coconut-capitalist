@@ -23,7 +23,10 @@ export function MapHub({ me }: { me: Me | null }) {
     doors.current?.querySelectorAll(".door").forEach((el, i) => popIn(el, i * 50));
   }, [me?.area.id]);
 
-  useKeys("Map", all.filter((d) => d.page).map((d) => ({ keys: [d.key], label: `Go to ${d.name}`, run: () => go(d.page!) })));
+  useKeys("Map", [
+    { keys: ["enter"], label: "Explore the island", run: () => go("world") },
+    ...all.filter((d) => d.page).map((d) => ({ keys: [d.key], label: `Go to ${d.name}`, run: () => go(d.page!) })),
+  ]);
 
   if (!me) return <div class="card muted">Finding where you are…</div>;
   const level = (id: string) => me.skills.find((s) => s.skill === id)?.level ?? 1;
@@ -36,6 +39,7 @@ export function MapHub({ me }: { me: Me | null }) {
           <div class="eyebrow">You are in</div>
           <h1 class="display">{me.area.name}</h1>
           <p class="lead">{me.area.description}</p>
+          <button class="primary big" onClick={() => go("world")}>Explore the island <Key k="enter" /></button>
         </div>
       </section>
 

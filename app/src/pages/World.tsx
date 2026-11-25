@@ -1,0 +1,413 @@
+// The World: walk an island's tile grid and do every skill on its tiles (docs/plans/app-world.md). The server owns the area (its map,
+// every node's hp and regrowth) and checks every action; the page moves the player itself (no round trip per step) and sends, with
+// each action, the tile it stands on and the tile it acts on.
+//
+// Drawn on a plain 2D canvas, not Phaser: the map IS the game, so it must show with Low effects on too. Low effects only drops the
+// step glide, the glow pulse, the hit shake and the floating numbers (the loot log on the page says it all anyway).
+import { useEffect, useRef, useState } from "preact/hooks";
+import { GameError, LoggedOut, post } from "../api";
+import { go } from "../router";
+import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
+import { useSettings } from "../settings";
+import { KeyButton, useKeys } from "../ui/keys";
+import { byCode, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
+
+interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number }
+interface VisitView { map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string> }
+interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
+interface ActView {
+  kind: "hit" | "open" | "nothing"; at: [number, number]; opens: string; damage: number; node: NodeView | null;
+  reward: Reward | null; npc: { id: string; name: string; lines: string[] } | null;
+}
+
+const TILE = 48; // 16px art at 3x
+const STEP_MS = 140; // one tile's glide
+const ACT_GAP_MS = 160; // holding Space chops this often at most
+const DIRS: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const KEYS: SceneKey[] = [
+  { k: "w", label: "Move (or arrows)" },
+  { k: "space", label: "Use / chop what you face" },
+  { k: "e", label: "Use (same as Space)" },
+];
+const HOW_TO = (
+  <>
+    <p>Walk the island and find things to do. Trees, bushes, the shore, the forge: walk up to them and act.</p>
+    <p><b>WASD</b> or the arrows move one tile. <b>Space</b> (or <b>E</b>) acts on the tile you face: chop a tree (it takes a few hits),
+      talk to someone, use a station. Hold it to keep chopping.</p>
+    <p>Or use the mouse: click a tile to walk there, click a tree or a person to walk up and act.</p>
+    <p>A <b>glowing</b> tree pays double. The trail north goes into woods that are different every time.</p>
+  </>
+);
+
+interface Pop { x: number; y: number; text: string; color: string; at: number }
+
+/** Everything the frame loop reads and writes, kept out of Preact state so moving never re-renders the page. */
+interface Game {
+  visit: VisitView | null;
+  ground: Map<string, TileKind>;
+  objects: Map<string, TileKind>;
+  nodes: Map<string, NodeView>;
+  nodesAt: number; // when `nodes` was read (down_for counts from then)
+  pos: [number, number];
+  from: [number, number];
+  movedAt: number;
+  facing: [number, number];
+  held: string[]; // directions held, newest last
+  path: [number, number][];
+  then: [number, number] | null; // act on this when the path ends
+  busy: boolean;
+  lastAct: number;
+  pops: Pop[];
+  shake: { x: number; y: number; at: number } | null;
+  hover: [number, number] | null;
+}
+
+const k = (x: number, y: number) => `${x},${y}`;
+
+export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLoggedOut: () => void }) {
+  const { lowEffects } = useSettings();
+  const [legend, setLegend] = useState<Legend | null>(null);
+  const [title, setTitle] = useState("Exploring");
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [log, setLog] = useState<{ id: number; text: string; rare?: boolean }[]>([]);
+  const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number } | null>(null);
+  const [soon, setSoon] = useState<string | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const host = useRef<HTMLDivElement>(null);
+  const low = useRef(lowEffects);
+  low.current = lowEffects;
+  const g = useRef<Game>({
+    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], from: [0, 0], movedAt: 0,
+    facing: [0, 1], held: [], path: [], then: null, busy: false, lastAct: 0, pops: [], shake: null, hover: null,
+  });
+  const logId = useRef(0);
+  const modal = useRef(false); // a talk or station card is open (read by the frame loop, which keeps the first render's closures)
+  modal.current = !!talk || !!soon;
+
+  const fail = (e: unknown) => {
+    if (e instanceof LoggedOut) return onLoggedOut();
+    setNote({ text: (e as Error).message, bad: true });
+  };
+  const addLog = (text: string, rare = false) => setLog((l) => [{ id: ++logId.current, text, rare }, ...l].slice(0, 6));
+
+  const show = (v: VisitView) => {
+    const s = g.current;
+    s.visit = v;
+    s.nodes = new Map(v.nodes.map((n) => [k(n.x, n.y), n]));
+    s.nodesAt = performance.now();
+    s.pos = [...v.spawn];
+    s.from = [...v.spawn];
+    s.path = [];
+    s.then = null;
+    s.facing = [0, 1];
+    setTitle(v.map.name || (v.wild ? "The wilds" : "Exploring"));
+  };
+
+  const enter = (to: string, came_from = "") =>
+    post<VisitView>("/world/enter", { to, came_from }).then((v) => { show(v); setNote(null); }).catch(fail);
+
+  useEffect(() => {
+    loadLegend().then((l) => {
+      g.current.ground = byCode(l, "ground");
+      g.current.objects = byCode(l, "object");
+      setLegend(l);
+      enter("hub");
+    }).catch(fail);
+  }, []);
+
+  // ---- the rules the client needs to walk (the server checks again on every action) ----
+  const inside = (x: number, y: number) => { const m = g.current.visit?.map; return !!m && x >= 0 && y >= 0 && x < m.width && y < m.height; };
+  const walkable = (x: number, y: number) => {
+    const s = g.current;
+    if (!inside(x, y)) return false;
+    const m = s.visit!.map;
+    return !!s.ground.get(m.ground[y][x])?.walk && !!s.objects.get(m.objects[y][x])?.walk;
+  };
+  const actionable = (x: number, y: number) => {
+    const s = g.current;
+    if (!inside(x, y)) return false;
+    const o = s.objects.get(s.visit!.map.objects[y][x]);
+    return !!(o?.opens || o?.skill || s.ground.get(s.visit!.map.ground[y][x])?.fish);
+  };
+
+  /** Shortest walk to `goal` (or, for something you can't stand on, to a tile next to it). */
+  const route = (goal: [number, number]): [number, number][] | null => {
+    const s = g.current;
+    const targets = walkable(...goal) ? [goal] : Object.values(DIRS).map(([dx, dy]) => [goal[0] + dx, goal[1] + dy] as [number, number]).filter((t) => walkable(...t));
+    if (!targets.length) return null;
+    const want = new Set(targets.map((t) => k(...t)));
+    const prev = new Map<string, string | null>([[k(...s.pos), null]]);
+    const queue: [number, number][] = [s.pos];
+    while (queue.length) {
+      const cur = queue.shift()!;
+      if (want.has(k(...cur))) {
+        const out: [number, number][] = [];
+        for (let at: string | null = k(...cur); at && at !== k(...s.pos); at = prev.get(at)!) out.unshift(at.split(",").map(Number) as [number, number]);
+        return out;
+      }
+      for (const [dx, dy] of Object.values(DIRS)) {
+        const n: [number, number] = [cur[0] + dx, cur[1] + dy];
+        if (!prev.has(k(...n)) && walkable(...n)) { prev.set(k(...n), k(...cur)); queue.push(n); }
+      }
+    }
+    return null;
+  };
+
+  // ---- acting ----
+  const act = async (target: [number, number]) => {
+    const s = g.current;
+    const now = performance.now();
+    if (s.busy || now - s.lastAct < ACT_GAP_MS || modal.current) return;
+    s.busy = true;
+    s.lastAct = now;
+    try {
+      const r = await post<ActView>("/world/act", { pos: s.pos, target });
+      if (r.node) {
+        s.nodes.set(k(r.node.x, r.node.y), r.node);
+        s.nodesAt = performance.now();
+      }
+      if (r.kind === "hit") {
+        s.shake = { x: target[0], y: target[1], at: performance.now() };
+        if (r.damage) s.pops.push({ x: target[0], y: target[1], text: `-${r.damage}`, color: "#fff", at: performance.now() });
+      }
+      if (r.reward) reward(r.reward, target);
+      if (r.kind === "open") opened(r);
+    } catch (e) {
+      if (e instanceof GameError) setNote({ text: e.message, bad: true });
+      else fail(e);
+    } finally {
+      s.busy = false;
+    }
+  };
+
+  const reward = (r: Reward, at: [number, number]) => {
+    const parts = r.items.map((i) => `${i.name} ×${i.quantity}`);
+    if (r.bits) parts.push(`${r.bits} bits`);
+    addLog(`${parts.join(", ") || "Nothing"}  ·  +${r.xp} xp`);
+    r.notes.forEach((n) => addLog(n, true));
+    r.items.slice(0, 3).forEach((i, n) =>
+      g.current.pops.push({ x: at[0], y: at[1], text: `+${i.quantity} ${i.name}`, color: "#f2d36b", at: performance.now() + n * 180 }));
+    onBanked();
+  };
+
+  const opened = (r: ActView) => {
+    const v = g.current.visit!;
+    if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0 });
+    else if (r.opens === "dock") go("map");
+    else if (r.opens.startsWith("wild:")) enter(r.opens);
+    else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
+    else setSoon(r.opens);
+  };
+
+  const faced = (): [number, number] => [g.current.pos[0] + g.current.facing[0], g.current.pos[1] + g.current.facing[1]];
+
+  // ---- keys ----
+  const hold = (dir: string) => ({
+    run: () => { const s = g.current; s.held = [...s.held.filter((d) => d !== dir), dir]; s.path = []; s.then = null; },
+    up: () => { g.current.held = g.current.held.filter((d) => d !== dir); },
+  });
+  useKeys("World", [
+    { keys: ["w", "arrowup"], label: "Move up", ...hold("up") },
+    { keys: ["s", "arrowdown"], label: "Move down", ...hold("down") },
+    { keys: ["a", "arrowleft"], label: "Move left", ...hold("left") },
+    { keys: ["d", "arrowright"], label: "Move right", ...hold("right") },
+    { keys: ["space", "e"], label: "Use / chop", repeat: true, run: () => act(faced()) },
+  ], { active: !talk && !soon });
+
+  useKeys("Talking", [
+    { keys: ["space", "enter", "e"], label: "Next", run: () => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null)) },
+    { keys: ["escape"], label: "Stop talking", run: () => setTalk(null) },
+  ], { modal: true, active: !!talk });
+  useKeys("Station", [{ keys: ["space", "enter", "escape", "e"], label: "Close", run: () => setSoon(null) }], { modal: true, active: !!soon });
+
+  // ---- the frame loop: move, then draw ----
+  useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const s = g.current;
+      const cv = canvas.current;
+      if (!s.visit || !cv || !host.current) return;
+      const now = performance.now();
+      const step = low.current ? 0 : STEP_MS;
+      // move: a new step only once the last glide has finished
+      if (now - s.movedAt >= step) {
+        let next: [number, number] | null = null;
+        if (s.path.length) next = s.path.shift()!;
+        else if (s.held.length) {
+          const [dx, dy] = DIRS[s.held[s.held.length - 1]];
+          s.facing = [dx, dy];
+          next = walkable(s.pos[0] + dx, s.pos[1] + dy) ? [s.pos[0] + dx, s.pos[1] + dy] : null;
+        }
+        if (next) {
+          s.facing = [Math.sign(next[0] - s.pos[0]), Math.sign(next[1] - s.pos[1])];
+          s.from = s.pos;
+          s.pos = next;
+          s.movedAt = now;
+        } else if (s.then && !s.path.length) {
+          const t = s.then;
+          s.then = null;
+          s.facing = [Math.sign(t[0] - s.pos[0]), Math.sign(t[1] - s.pos[1])];
+          act(t);
+        }
+      }
+      draw(cv, host.current, s, now, step);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const draw = (cv: HTMLCanvasElement, box: HTMLDivElement, s: Game, now: number, step: number) => {
+    const m = s.visit!.map;
+    const W = box.clientWidth, H = box.clientHeight;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const ctx = cv.getContext("2d")!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, W, H);
+    const t = step ? Math.min(1, (now - s.movedAt) / step) : 1;
+    const px = (s.from[0] + (s.pos[0] - s.from[0]) * t) * TILE, py = (s.from[1] + (s.pos[1] - s.from[1]) * t) * TILE;
+    // camera: the player in the middle, held inside the map when the map is bigger than the view
+    const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
+    const cx = Math.round(clamp(px + TILE / 2 - W / 2, m.width * TILE, W)), cy = Math.round(clamp(py + TILE / 2 - H / 2, m.height * TILE, H));
+    const x0 = Math.max(0, Math.floor(cx / TILE)), y0 = Math.max(0, Math.floor(cy / TILE));
+    const x1 = Math.min(m.width - 1, Math.ceil((cx + W) / TILE)), y1 = Math.min(m.height - 1, Math.ceil((cy + H) / TILE));
+    const since = (now - s.nodesAt) / 1000;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const sx = x * TILE - cx, sy = y * TILE - cy;
+        drawTile(ctx, s.ground.get(m.ground[y][x]), sx, sy, TILE);
+        const node = s.nodes.get(k(x, y));
+        if (node && node.down_for - since > 0) { // a stump while it grows back
+          ctx.fillStyle = "#6b4423";
+          ctx.fillRect(sx + TILE * 0.38, sy + TILE * 0.55, TILE * 0.24, TILE * 0.2);
+          continue;
+        }
+        let ox = 0;
+        if (s.shake && s.shake.x === x && s.shake.y === y && !low.current && now - s.shake.at < 160) ox = Math.sin((now - s.shake.at) / 18) * 3;
+        if (node?.rare) {
+          const pulse = low.current ? 0.6 : 0.45 + 0.25 * Math.sin(now / 300);
+          ctx.fillStyle = `rgba(255, 220, 90, ${pulse})`;
+          ctx.beginPath();
+          ctx.arc(sx + TILE / 2, sy + TILE / 2, TILE * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        drawTile(ctx, s.objects.get(m.objects[y][x]), sx + ox, sy, TILE);
+        if (node && node.hp < node.max_hp) { // hp bar
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillRect(sx + 6, sy - 4, TILE - 12, 6);
+          ctx.fillStyle = node.rare ? "#f2d36b" : "#7cc65e";
+          ctx.fillRect(sx + 7, sy - 3, (TILE - 14) * (node.hp / node.max_hp), 4);
+        }
+      }
+    }
+    // people's names
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "center";
+    for (const [key, name] of Object.entries(s.visit!.people)) {
+      const [x, y] = key.split(",").map(Number);
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const w = ctx.measureText(name).width + 8;
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(x * TILE - cx + TILE / 2 - w / 2, y * TILE - cy - 16, w, 15);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(name, x * TILE - cx + TILE / 2, y * TILE - cy - 4);
+    }
+    // the faced tile, when there is something to do there; the hovered tile
+    const [fx, fy] = [s.pos[0] + s.facing[0], s.pos[1] + s.facing[1]];
+    if (actionable(fx, fy)) {
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(fx * TILE - cx + 2, fy * TILE - cy + 2, TILE - 4, TILE - 4);
+    }
+    if (s.hover) {
+      ctx.strokeStyle = "rgba(242,183,5,0.6)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(s.hover[0] * TILE - cx + 1, s.hover[1] * TILE - cy + 1, TILE - 2, TILE - 2);
+    }
+    // the player, and a little arrow for which way they face
+    drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
+    ctx.fillStyle = "#f2b705";
+    const ax = px - cx + TILE / 2 + s.facing[0] * TILE * 0.42, ay = py - cy + TILE / 2 + s.facing[1] * TILE * 0.42;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    // floating numbers
+    if (!low.current) {
+      ctx.font = "bold 14px sans-serif";
+      s.pops = s.pops.filter((p) => now - p.at < 900);
+      for (const p of s.pops) {
+        const age = (now - p.at) / 900;
+        if (age < 0) continue;
+        ctx.globalAlpha = 1 - age;
+        ctx.fillStyle = "rgba(0,0,0,0.7)";
+        ctx.fillText(p.text, p.x * TILE - cx + TILE / 2 + 1, p.y * TILE - cy - age * 28 + 1);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x * TILE - cx + TILE / 2, p.y * TILE - cy - age * 28);
+        ctx.globalAlpha = 1;
+      }
+    } else s.pops = [];
+  };
+
+  // ---- the mouse: click to walk, click a thing to walk up and act ----
+  const tileAt = (e: MouseEvent): [number, number] | null => {
+    const s = g.current, cv = canvas.current;
+    if (!s.visit || !cv) return null;
+    const m = s.visit.map, r = cv.getBoundingClientRect();
+    const W = cv.width, H = cv.height;
+    const px = s.pos[0] * TILE, py = s.pos[1] * TILE; // (the glide is short: aim by where the player is going)
+    const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
+    const cx = clamp(px + TILE / 2 - W / 2, m.width * TILE, W), cy = clamp(py + TILE / 2 - H / 2, m.height * TILE, H);
+    const x = Math.floor((e.clientX - r.left + cx) / TILE), y = Math.floor((e.clientY - r.top + cy) / TILE);
+    return inside(x, y) ? [x, y] : null;
+  };
+  const click = (e: MouseEvent) => {
+    const t = tileAt(e);
+    const s = g.current;
+    if (!t || modal.current) return;
+    const next = Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1;
+    if (next && actionable(...t)) {
+      s.facing = [t[0] - s.pos[0], t[1] - s.pos[1]];
+      s.path = [];
+      act(t);
+      return;
+    }
+    const path = route(t);
+    if (!path) return setNote({ text: "You can't get there from here.", bad: true });
+    s.path = path;
+    s.held = [];
+    s.then = actionable(...t) ? t : null;
+  };
+
+  if (!legend) return <div class="page-pad"><div class="card muted">{note?.text ?? "Walking ashore…"}</div></div>;
+
+  return (
+    <SceneFrame id="world" title={title} howTo={HOW_TO} keys={KEYS} class="world">
+      <div class="world-view" ref={host}>
+        <canvas ref={canvas} onClick={click} onMouseMove={(e) => { g.current.hover = tileAt(e); }} onMouseLeave={() => { g.current.hover = null; }} />
+      </div>
+      <div class="world-hud">
+        <div class="world-title display">{title}</div>
+        {note && <div class={`world-note ${note.bad ? "error-text" : ""}`} onClick={() => setNote(null)}>{note.text}</div>}
+        <ul class="world-log">
+          {log.map((l) => <li key={l.id} class={l.rare ? "rare" : ""}>{l.text}</li>)}
+        </ul>
+      </div>
+      {talk && (
+        <div class="world-talk card" onClick={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))}>
+          <div class="world-talk-name display">{talk.name}</div>
+          <p>{talk.lines[talk.i]}</p>
+          <div class="muted small"><KeyButton k="space" class="small">{talk.i + 1 < talk.lines.length ? "Next" : "Goodbye"}</KeyButton></div>
+        </div>
+      )}
+      {soon && (
+        <div class="world-talk card">
+          <div class="world-talk-name display">{SOON[soon] ?? soon}</div>
+          <p>This opens here soon (the world is being built a piece at a time).</p>
+          <KeyButton k="space" class="small" onClick={() => setSoon(null)}>Close</KeyButton>
+        </div>
+      )}
+    </SceneFrame>
+  );
+}
+
+const SOON: Record<string, string> = { farm: "Your farm", anvil: "The anvil", bench: "The workbench", cave: "The cave" };

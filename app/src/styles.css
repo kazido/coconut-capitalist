@@ -348,3 +348,17 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .map-swatch { padding: 2px; aspect-ratio: 1; }
 .map-swatch img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
 .map-swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+/* ---- World (pages/World.tsx) ---- */
+.scene-frame.world .scene-body { position: relative; padding: 0; height: calc(100vh - 58px); overflow: hidden; }
+.world-view { position: absolute; inset: 0; overflow: hidden; background: #10141a; }
+.world-view canvas { display: block; image-rendering: pixelated; cursor: pointer; }
+.world-hud { position: absolute; left: var(--s3); top: var(--s3); display: flex; flex-direction: column; gap: var(--s2); pointer-events: none; max-width: 420px; }
+.world-title { font-size: var(--t-lg); text-shadow: 0 2px 0 rgba(0,0,0,0.6); }
+.world-note { pointer-events: auto; background: rgba(0,0,0,0.7); padding: 6px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.world-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.world-log li { background: rgba(0,0,0,0.6); padding: 4px 10px; border-radius: var(--r-sm); font-size: var(--t-sm); }
+.world-log li.rare { color: var(--accent); }
+.world-talk { position: absolute; left: 50%; bottom: var(--s4); transform: translateX(-50%); width: min(640px, 90%); cursor: pointer; }
+.world-talk-name { color: var(--accent); font-size: var(--t-md); margin-bottom: var(--s1); }
+.world-talk p { font-size: var(--t-md); margin: 0 0 var(--s2); }

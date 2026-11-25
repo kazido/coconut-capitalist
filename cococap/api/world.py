@@ -1,26 +1,75 @@
-"""The world grid: the tile legend, the hand-made maps, and (next) walking an area and acting on its tiles (services/world.py)."""
+"""The world grid over HTTP (services/world.py has the rules): the tile legend, the hand-made maps, walking into an area and acting on
+its tiles. The client moves the player itself; every action sends where it stands and what it acts on, and the server checks both."""
+
+import asyncio
+import random
+import time
+from collections import defaultdict
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
+from cococap.api import live
 from cococap.api.auth import Player, current_user
+from cococap.api.views import plain_text, stack_views
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.models import HandMap
+from cococap.services import accessories, pets, smithing, world
 
 router = APIRouter(prefix="/world", tags=["world"])
+
+_now = time.time  # (tests stand in a clock)
+_locks: defaultdict[int, asyncio.Lock] = defaultdict(asyncio.Lock)  # one action at a time per player (a held key must not double-pay)
 
 
 def legend_view() -> dict:
     """Every tile kind (the client draws them, the editor paints with them) and the people a map can place."""
-    world = get_registry().world
+    w = get_registry().world
     return {
-        "tiles": [t.model_dump() for t in world.tiles.values()],
-        "npcs": [{"id": n.id, "name": n.name} for n in world.npcs.values()],
+        "tiles": [t.model_dump() for t in w.tiles.values()],
+        "npcs": [{"id": n.id, "name": n.name} for n in w.npcs.values()],
     }
 
 
 def map_view(m: HandMap) -> dict:
     return m.model_dump()
+
+
+def node_view(at: tuple[int, int], node: world.Node, now: float) -> dict:
+    hp, max_hp = (node.tree.hp, node.tree.max_hp) if node.tree else (1, 1)
+    return {"x": at[0], "y": at[1], "kind": node.kind.id, "rare": node.rare, "hp": hp, "max_hp": max_hp,
+            "down_for": max(0.0, node.down_until - now)}
+
+
+def visit_view(v: world.Visit, now: float) -> dict:
+    npcs = get_registry().world.npcs
+    return {
+        "map": map_view(v.map), "wild": v.wild, "spawn": list(v.spawn),
+        "nodes": [node_view(at, n, now) for at, n in v.nodes.items()],
+        "people": {k: npcs[i].name for k, i in v.map.npcs.items() if i in npcs},
+    }
+
+
+def _reward_view(r) -> dict:
+    notes = []
+    if r.part is not None:
+        notes.append(plain_text(smithing.part_line(r.part)))
+    if r.accessory is not None:
+        notes.append(plain_text(accessories.accessory_line(r.accessory)))
+    if r.wild_pet is not None:
+        notes.append(plain_text(pets.wild_banner(r.wild_pet)))
+    return {"items": stack_views(r.drops), "bits": r.bits, "xp": r.xp, "notes": notes}
+
+
+class Enter(BaseModel):
+    to: str = "hub"  # "hub" or "wild:forest"
+    came_from: str = ""  # what you walked out of ("wild:forest"): you arrive next to it
+
+
+class Act(BaseModel):
+    pos: tuple[int, int]
+    target: tuple[int, int]
 
 
 @router.get("/legend")
@@ -34,3 +83,40 @@ async def hand_map(map_id: str, player: Player = Depends(current_user)) -> dict:
     if m is None:
         raise GameRuleError("No such map.")
     return map_view(m)
+
+
+@router.post("/enter")
+async def enter(body: Enter, player: Player = Depends(current_user)) -> dict:
+    async with _locks[player.user.id]:
+        v = await world.enter(player.user, body.to, random.Random(), came_from=body.came_from)
+        return visit_view(v, _now())
+
+
+@router.get("/visit")
+async def visit(player: Player = Depends(current_user)) -> dict:
+    v = world.visit_of(player.user.id)
+    world.regrow(v, _now(), random.Random())
+    return visit_view(v, _now())
+
+
+@router.post("/act")
+async def act(body: Act, player: Player = Depends(current_user)) -> dict:
+    async with _locks[player.user.id]:
+        now = _now()
+        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now)
+        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "node": None, "reward": None, "npc": None}
+        if r.node is not None:
+            out["node"] = node_view(r.at, r.node, now)
+        if r.npc:
+            npc = get_registry().world.npcs.get(r.npc)
+            out["npc"] = {"id": npc.id, "name": npc.name, "lines": npc.lines} if npc else None
+        if r.reward is not None:
+            out["reward"] = _reward_view(r.reward)
+            await live.announce_drops(player.username, out["reward"]["items"])
+        return out
+
+
+@router.post("/leave")
+async def leave(player: Player = Depends(current_user)) -> dict:
+    world.leave(player.user.id)
+    return {"ok": True}

@@ -12,6 +12,20 @@
 # Ground `fish = true`: face it to cast a line.
 # `color` is the map editor's fallback swatch; the art is app/public/art/tiles/<id>.png (scripts/make_tiles.py).
 
+[rules]
+rare_bonus = 1.0  # a glowing node pays this much more (+100%) until its own minigame is built. TODO(balance)
+
+# Generated wilds (services/world_gen.py): a fresh layout every time you walk in. Densities are the share of open tiles. TODO(balance)
+[wild.forest]
+name = "Deep Woods"
+width = 36
+height = 28
+tree = 0.26
+bush = 0.06
+flowers = 0.03
+tall_grass = 0.3
+clearings = 4
+
 [tile.grass]
 name = "Grass"
 layer = "ground"
@@ -206,6 +220,14 @@ code = "N"
 walk = false
 opens = "npc"
 color = "#f2d0a4"
+
+[tile.exit]
+name = "Way back"
+layer = "object"
+code = "E"
+walk = false
+opens = "exit"
+color = "#b8946a"
 
 [tile.ladder_down]
 name = "Ladder down"

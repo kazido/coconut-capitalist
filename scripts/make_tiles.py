@@ -304,6 +304,7 @@ def main() -> None:
     farm_sign("farm")
     cave("cave")
     forest_path("forest_path")
+    forest_path("exit")  # the way back out of a wild (the same trail, for now)
     dock("dock")
     person("npc", "#c0504d")
     person("player", "#3f8fd6", hair="#e3b04a")

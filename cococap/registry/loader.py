@@ -682,7 +682,12 @@ def _load_world(config_dir: Path) -> WorldRules:
             maps.append(HandMap(**{"id": path.stem, **data}))
         except (ValueError, ValidationError) as e:
             raise RegistryError(f"maps/{path.name}: {e}") from e
-    return WorldRules(tiles={t.id: t for t in tiles}, npcs={n.id: n for n in npcs}, maps={m.id: m for m in maps})
+    rules = raw.get("rules", {})
+    try:
+        return WorldRules(tiles={t.id: t for t in tiles}, npcs={n.id: n for n in npcs}, maps={m.id: m for m in maps},
+                          forest=raw.get("wild", {}).get("forest"), **rules)
+    except ValidationError as e:
+        raise RegistryError(f"world.toml: {e}") from e
 
 
 def _name_waters(rules: FishingRules, locations: dict[str, list[Location]]) -> FishingRules:
