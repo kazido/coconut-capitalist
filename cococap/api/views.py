@@ -19,12 +19,29 @@ def icon(emoji: str | None) -> dict:
     return {"url": None, "text": emoji or None}
 
 
+def art_names(item: Item) -> list[str]:
+    """The bundled art files this item may use, best first (the same names as the bot's emoji, see `cococap.emojis`): its own,
+    then its base item's (a starred variant), then the shared quest-item icon. The client shows the first one it has in
+    app/public/art and falls back to `icon` (Discord's CDN or the plain emoji)."""
+    names = [item.id]
+    if item.star_of:
+        names.append(item.star_of)
+    if item.is_quest:
+        names.append("ui_quest_item")
+    return names
+
+
 def item_view(item: Item, quantity: int | None = None) -> dict:
     view = {"id": item.id, "name": item.name, "rarity": item.rarity, "category": item.category, "icon": icon(item.emoji),
-            "rare": flair.level(item)}
+            "art": art_names(item), "rare": flair.level(item), "stars": item.stars, "skill": item.skill}
     if quantity is not None:
         view["quantity"] = quantity
     return view
+
+
+def plain_text(text: str) -> str:
+    """Config text without Discord's custom-emoji tokens (the app draws its own art)."""
+    return " ".join(_TOKEN.sub("", text or "").split())
 
 
 def stack_views(stacks: Mapping[str, int]) -> list[dict]:
