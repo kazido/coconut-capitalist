@@ -29,14 +29,22 @@ export function Feed({ me, open, onClose, onUnread, onLoggedOut }: {
   useEffect(() => {
     let stopped = false;
     let retry: ReturnType<typeof setTimeout>;
+    let wasOpen = false;
     const connect = () => {
       const ws = new WebSocket(liveUrl());
       socket.current = ws;
-      ws.onopen = () => setConnected(true);
+      ws.onopen = () => {
+        // Dev hot reload: ./play restarts the game server on every edit to cococap/ or configs/. The socket coming back after a drop
+        // means a fresh server (new rules, new maps), but pages fetched their data from the old one: reload the page so it all
+        // refetches (the route is in the hash and the log-in in localStorage, so you land where you were).
+        if (wasOpen && import.meta.env.DEV) return location.reload();
+        wasOpen = true;
+        setConnected(true);
+      };
       ws.onclose = (e) => {
         setConnected(false);
         if (e.code === 4401) return onLoggedOut();
-        if (!stopped) retry = setTimeout(connect, 3000);
+        if (!stopped) retry = setTimeout(connect, import.meta.env.DEV ? 1000 : 3000);
       };
       ws.onmessage = (m) => {
         const event = JSON.parse(m.data) as LiveEvent;
