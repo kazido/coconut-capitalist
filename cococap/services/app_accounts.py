@@ -9,6 +9,7 @@ database cannot log anyone in. Plan: docs/plans/standalone-app.md.
 """
 
 import hashlib
+import os
 import re
 import secrets
 import time
@@ -99,6 +100,10 @@ async def log_in(username: str, password: str, now: float | None = None) -> str:
         try:
             if account is None:
                 raise VerificationError
+            # Dev only: ./play sets APP_SKIP_PASSWORD=1 so the owner can log in with any password while testing.
+            # Never set on a hosted server. The username must still exist.
+            if os.getenv("APP_SKIP_PASSWORD", "").strip() == "1":
+                return await _new_session(session, account.discord_id, now)
             _hasher.verify(account.password_hash, password)
         except (VerificationError, InvalidHashError):
             raise AccountError("Wrong username or password.") from None

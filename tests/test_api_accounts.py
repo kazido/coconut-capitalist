@@ -62,6 +62,17 @@ async def test_log_in_checks_the_password_and_never_says_which_half_was_wrong(db
             await acc.log_in(username, password)
 
 
+async def test_the_dev_switch_lets_any_password_in_but_never_an_unknown_name(db, monkeypatch):
+    await acc.sign_up("bry", PASSWORD, await acc.make_link_code(111))
+    monkeypatch.setenv("APP_SKIP_PASSWORD", "1")
+    assert await acc.session_user(await acc.log_in("bry", "anything")) == 111
+    with pytest.raises(AccountError, match="^Wrong username or password.$"):
+        await acc.log_in("nobody", "anything")
+    monkeypatch.setenv("APP_SKIP_PASSWORD", "0")
+    with pytest.raises(AccountError, match="^Wrong username or password.$"):
+        await acc.log_in("bry", "anything")
+
+
 async def test_sessions_expire_and_log_out_ends_one(db):
     token = await acc.sign_up("bry", PASSWORD, await acc.make_link_code(111), now=1000)
     assert await acc.session_user(token, now=1000 + acc.SESSION_SECONDS - 1) == 111

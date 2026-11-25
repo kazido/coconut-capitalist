@@ -19,6 +19,7 @@ export API_PORT="${API_PORT:-8766}"
 export APP_PORT="${APP_PORT:-5175}"
 export VITE_API_URL="http://127.0.0.1:$API_PORT"
 export API_CORS_ORIGINS="http://localhost:$APP_PORT,http://127.0.0.1:$APP_PORT"
+export APP_SKIP_PASSWORD="${APP_SKIP_PASSWORD:-1}"   # dev only: any password logs in (the username must exist). 0 = real check.
 MODE="${1:-app}"
 
 # Stop whatever THIS folder left running on our ports (never touches other checkouts' servers).
