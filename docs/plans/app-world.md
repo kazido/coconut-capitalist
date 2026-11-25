@@ -1,4 +1,5 @@
-Status: BUILDING. Steps 1-5 built (2026-11-25), plus polish, 16x24 characters, free movement, a one-screen Slime Hill with a quarry,
+Status: PAUSED (2026-11-25): the main game moved to painted island scenes (`app-islands.md`); this grid is kept for dungeons later.
+Was: BUILDING. Steps 1-5 built (2026-11-25), plus polish, 16x24 characters, free movement, a one-screen Slime Hill with a quarry,
 and "the world is home". Next: the list at the bottom.
 
 ## Decisions since the plan (owner, 2026-11-25)
