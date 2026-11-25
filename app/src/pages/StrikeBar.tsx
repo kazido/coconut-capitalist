@@ -7,24 +7,20 @@ export function landing(quality: number): { word: string; kind: "perfect" | "goo
   return { word: "Miss", kind: "miss" };
 }
 
-/** Quick-time strikes: only some digs open a window. Inside it the bar zooms in and the marker slows down, and every press
- *  counts as a strike. Outside it, a press is a plain dig (quality 0). Nothing is ever dropped. */
-export const QTE_CHANCE = 0.2; // the share of digs that open a window
-export const QTE_MS = 1200; // how long the window stays open
-export const QTE_SLOW = 2.5; // the marker moves this many times slower inside the window
+/** Every dig plays the bar: the marker sweeps all the time (this many times slower than the server's base sweep, so it is playable)
+ *  and each press is judged where the marker is. Nothing is ever dropped. */
+export const BAR_SLOW = 2;
 
 const FLASH_MS = 450; // how long each press's word stays at the marker
 const COLOURS = { perfect: "#f2b705", good: "#5cc56a", miss: "#e2574c" };
 
-/** What the Mine page drives: `press` returns the quality of a press (0 when no window is open), `open` starts a window. */
+/** What the Mine page drives: `press` returns the quality of a press (0 when it misses). */
 export interface StrikeControl {
   press: () => number;
-  open: () => void;
 }
 
 /**
- * The strike bar. It is hidden most of the time. When a window opens, the bar zooms in over a gold sweet spot and a marker
- * sweeps back and forth slowly; each press flashes how it landed (Perfect / Good / Miss) at the marker and the marker keeps
+ * The strike bar. It is always showing: a marker sweeps back and forth over a gold sweet spot (which moves after every press); each press flashes how it landed (Perfect / Good / Miss) at the marker and the marker keeps
  * going, so rapid presses all count. The numbers come from the server (configs/mining.toml [descent] strike_*); the server
  * decides what a strike is worth (the skill-check rule: the client only reports the quality, 0..1).
  */
@@ -44,33 +40,26 @@ export function StrikeBar({ spot: width, seconds, control, paused = false }: {
     let centre = newSpot();
     let phase = 0; // 0..2: there (0..1) and back (1..2)
     let last = performance.now();
-    let windowUntil = 0; // the window is open until this clock time (0: none)
     let flash: { at: number; quality: number; until: number } | null = null;
     let frame = 0;
 
     const position = () => (phase < 1 ? phase : 2 - phase);
     const quality = (x: number) => Math.max(0, 1 - Math.abs(x - centre) / half);
 
-    control.open = () => {
-      if (windowUntil > performance.now()) return; // already open: let it play out
-      windowUntil = performance.now() + QTE_MS;
-      centre = newSpot();
-    };
-
     control.press = () => {
-      // (by the clock, not the frame loop: a hidden window draws no frames)
-      if (windowUntil <= performance.now() || pausedRef.current) return 0;
+      if (pausedRef.current) return 0;
       const x = position();
       const q = quality(x);
       flash = { at: x, quality: q, until: performance.now() + FLASH_MS };
+      centre = newSpot(); // a fresh spot each swing, so a chain takes eyes, not rhythm
       return q;
     };
 
     const draw = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
-      const open = windowUntil > now;
-      if (!pausedRef.current) phase = (phase + dt / (seconds * (open ? QTE_SLOW : 1))) % 2;
+      const open = true;
+      if (!pausedRef.current) phase = (phase + dt / (seconds * BAR_SLOW)) % 2;
 
       const c = canvas.current;
       c?.classList.toggle("open", open);
@@ -121,5 +110,5 @@ export function StrikeBar({ spot: width, seconds, control, paused = false }: {
     return () => cancelAnimationFrame(frame);
   }, [width, seconds]);
 
-  return <canvas ref={canvas} class="strike-bar" aria-label="Quick strike: press Space while the marker is in the gold" />;
+  return <canvas ref={canvas} class="strike-bar" aria-label="Strike: press Space while the marker is in the gold" />;
 }

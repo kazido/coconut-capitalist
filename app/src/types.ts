@@ -108,7 +108,7 @@ export interface Run {
   haul: Item[];
   finished: boolean;
   outcome: "left" | "collapse" | "wyrmhole" | "floor" | null;
-  strike: { shave: number; window: number; seconds: number };
+  strike: { shave: number; window: number; seconds: number; chain_window: number; chain_cap: number };
 }
 
 export interface MineEvent {
@@ -124,6 +124,8 @@ export interface MineEvent {
   milestone?: number | null;
   second_wind?: boolean;
   lifeline?: boolean;
+  chain?: number;
+  crit?: boolean;
 }
 
 export interface Summary {

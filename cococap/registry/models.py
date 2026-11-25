@@ -803,6 +803,13 @@ class DescentRules(_Data):
     strike_shave: float = Field(default=0.3, ge=0, le=1)
     strike_window: float = Field(default=0.2, gt=0, le=1)  # the sweet spot's width, as a share of the bar
     strike_seconds: float = Field(default=1.2, gt=0)  # how long the marker takes to cross the bar once
+    # Chains: good/perfect strikes that follow each other within `chain_window` seconds build a chain. Each link adds `chain_yield_per_link`
+    # to the dig's ore and `chain_crit_per_link` to the chance of a crit (the dig's ore x `chain_crit_mult`). A miss or a pause breaks it.
+    chain_window: float = Field(default=2.5, gt=0)
+    chain_cap: int = Field(default=10, ge=1)
+    chain_yield_per_link: float = Field(default=0.05, ge=0)
+    chain_crit_per_link: float = Field(default=0.02, ge=0, le=1)
+    chain_crit_mult: float = Field(default=2.0, ge=1)
 
     @model_validator(mode="after")
     def _milestones_fit(self):

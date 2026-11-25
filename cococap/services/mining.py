@@ -124,6 +124,8 @@ class DigResult:
     milestone_haul: Counter[str] = field(default_factory=Counter)  # the ore it gave
     lifeline: bool = False  # the Lifeline capstone held the tunnel on this dig (a collapse would have ended the mine)
     lifeline_lost: Counter[str] = field(default_factory=Counter)  # what saving you cost
+    chain: int = 0  # the strike chain after this dig
+    crit: bool = False  # a chain crit paid extra
 
 
 @dataclass
@@ -210,6 +212,9 @@ class MineRun:
         self.lifeline, self.gold_rush, self.geode = lifeline, gold_rush, geode  # Mastery capstones (0: none): a second chance from a collapse, every Nth cell pays triple, geodes with gems
         self.rare_reroll = rare_reroll  # a Fox: a cell that rolled nothing rare has this chance of one free second roll
         self.cells_mined = 0
+        self.chain = 0  # consecutive good/perfect strikes inside the chain window (the server owns it; the client only sends quality)
+        self.last_strike_at = 0.0
+        self.clock = time.monotonic  # (tests swap it)
         self.auto_counter = 0  # rows dug since the last Auto-Bomb
         self.bombs_used = 0
         self.vents_dug = self.braces_used = self.magnet_rows = 0  # for the Mining stats page (settle_run banks them)
@@ -490,12 +495,37 @@ class MineRun:
                 del self.haul[item_id]
         return +lost
 
+    def _advance_chain(self, strike: float) -> None:
+        """A good or perfect strike inside the window extends the chain (to the cap); a miss, or waiting too long, breaks it."""
+        d, now = self.rules.descent, self.clock()
+        if strike <= 0:
+            self.chain = 0
+            return
+        if self.chain and now - self.last_strike_at > d.chain_window:
+            self.chain = 0
+        self.chain = min(d.chain_cap, self.chain + 1)
+        self.last_strike_at = now
+
+    def _chain_pay(self, found: Counter[str]) -> bool:
+        """The chain's bonus on this dig's ore (more of each, rounded at random, and a crit chance). Returns whether it crit."""
+        d = self.rules.descent
+        if self.chain < 2:  # one strike alone is no chain
+            return False
+        links = self.chain - 1
+        crit = self.rng.random() < d.chain_crit_per_link * links
+        factor = (1 + d.chain_yield_per_link * links) * (d.chain_crit_mult if crit else 1)
+        for item in list(found):
+            exact = found[item] * factor
+            found[item] = int(exact) + (1 if self.rng.random() < exact - int(exact) else 0)
+        return crit
+
     def dig(self, strike: float = 0.0) -> DigResult:
         """Dig the row under the cursors. `strike` is the app's timing quality, 0 (a miss, and every Discord dig) to 1 (perfect): it takes up to
         `descent.strike_shave` off this dig's pressure. It is clamped here, so a client can never send more than a perfect strike."""
         self._require_live()
         d = self.rules.descent
         strike = min(1.0, max(0.0, float(strike)))
+        self._advance_chain(strike)
         self.row(self.depth)
         if any(col in self._holes[self.depth] for col in self.cursors):
             self.outcome = "wyrmhole"  # you broke into a wyrmhole: the mine ends and the haul is yours
@@ -537,8 +567,9 @@ class MineRun:
         # the echoed tile pays its loot but adds no pressure: take its hardness back off
         hardness -= sum(self.hardness(self._rows[self.depth][c]) * self.site.hardness_mult for c in echo)
         self.auto_counter += 1
+        crit = self._chain_pay(found)
         vault = self._descend((d.creak + hardness) * (1 - d.strike_shave * strike), vents)
-        return DigResult(found, vented=vents, caches=caches, vault=vault, multi=tuple(extra), echo=tuple(echo), milestone=self.passed,
+        return DigResult(found, chain=self.chain, crit=crit, vented=vents, caches=caches, vault=vault, multi=tuple(extra), echo=tuple(echo), milestone=self.passed,
                          milestone_haul=self.passed_haul, lifeline=saved is not None, lifeline_lost=saved or Counter())
 
     def bomb(self) -> DigResult:

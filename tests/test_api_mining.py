@@ -66,7 +66,8 @@ async def test_a_whole_mine_from_the_app_is_banked_like_one_from_discord(db):
         state = (await c.post("/mining/start", json={"location": sites[0]["id"]}, headers=auth)).json()
         run = state["run"]
         assert run["depth"] == 0 and run["floor"] == RULES.descent.floor and len(run["ahead"]) == RULES.descent.lookahead
-        assert run["strike"] == {"shave": RULES.descent.strike_shave, "window": RULES.descent.strike_window, "seconds": RULES.descent.strike_seconds}
+        assert run["strike"] == {"shave": RULES.descent.strike_shave, "window": RULES.descent.strike_window, "seconds": RULES.descent.strike_seconds,
+                                "chain_window": RULES.descent.chain_window, "chain_cap": RULES.descent.chain_cap}
         before = run["cursors"]
         moved = (await c.post("/mining/move", json={"step": 1}, headers=auth)).json()["run"]["cursors"]
         assert moved == sorted((col + 1) % run["columns"] for col in before)
@@ -128,3 +129,37 @@ async def test_a_player_whose_area_has_no_mine_is_told_where_mining_opens(db):
         listing = (await c.get("/mining/sites", headers=auth)).json()
     assert listing["sites"] == []
     assert listing["hint"]  # e.g. "Mining opens when you reach Rust Belt."
+
+
+def _clocked(start=100.0):
+    run = m.MineRun(RULES, REG, Random(7), cursors=[2])
+    now = [start]
+    run.clock = lambda: now[0]
+    return run, now
+
+
+def test_good_strikes_inside_the_window_build_a_chain_up_to_the_cap():
+    d = RULES.descent
+    run, now = _clocked()
+    for i in range(d.chain_cap + 3):
+        if run.finished:
+            break
+        now[0] += d.chain_window / 2
+        run.dig(strike=0.6)
+        assert run.chain == min(d.chain_cap, i + 1)
+
+
+def test_a_miss_or_a_pause_breaks_the_chain():
+    d = RULES.descent
+    run, now = _clocked()
+    run.dig(strike=0.9)
+    now[0] += 1
+    run.dig(strike=0.9)
+    assert run.chain == 2
+    now[0] += 1
+    run.dig(strike=0.0)
+    assert run.chain == 0
+    run.dig(strike=0.9)
+    now[0] += d.chain_window + 1
+    run.dig(strike=0.9)
+    assert run.chain == 1  # the pause restarted it

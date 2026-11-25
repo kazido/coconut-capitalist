@@ -10,7 +10,7 @@ import type { AheadCell, DugCell, Item, MineEvent, MineState, Run, Site, Summary
 import { ItemChip, ItemIcon } from "../ui/Icon";
 import { KeyButton, useKeys } from "../ui/keys";
 import { floatUp, shake } from "../ui/motion";
-import { QTE_CHANCE, StrikeBar, type StrikeControl } from "./StrikeBar";
+import { landing, StrikeBar, type StrikeControl } from "./StrikeBar";
 
 const MAX_QUEUED = 8; // presses waiting for the server; a spammer's extra presses wait their turn instead of vanishing
 
@@ -56,8 +56,8 @@ const HOW_TO = (
   <>
     <p>Dig down row by row and bring ore back up. Harder rock holds better ore but adds more <b>pressure</b>; pressure means a
       collapse, and a collapse loses what you carry. Leave before it caves in, or push on for the vault at the bottom.</p>
-    <p>Now and then a dig opens a <b>quick strike</b>: the bar zooms in and slows down for a second. Keep pressing <b>Space</b>; each
-      press digs, and a press while the marker is in the gold is a strike. A Perfect strike adds the least pressure.</p>
+    <p>Every swing plays the <b>strike bar</b>: press <b>Space</b> while the marker is in the gold. A Perfect strike adds the least
+      pressure. Good and Perfect strikes in a row build a <b>chain</b>: more ore and a chance to crit. A miss or a pause breaks it.</p>
   </>
 );
 
@@ -79,7 +79,9 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const busy = useRef(false);
-  const strike = useRef<StrikeControl>({ press: () => 0, open: () => {} });
+  const strike = useRef<StrikeControl>({ press: () => 0 });
+  const [chain, setChain] = useState(0);
+  const chainTimer = useRef(0);
   const digs = useRef<number[]>([]); // the qualities of presses still waiting to go to the server
   const bridge = useRef<Record<string, number>>({ danger: 0, lanternX: 0.5, lanternY: 0.35 });
   const live = useRef<HTMLDivElement>(null);
@@ -107,6 +109,13 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
   const settle = (next: MineState, picked: Element | null | undefined) => {
     setState(next);
     const event = next.event;
+    if (event?.kind === "dig") {
+      // the chain is the server's; the page just shows it, and lets it lapse on screen when the window runs out
+      setChain(event.chain ?? 0);
+      clearTimeout(chainTimer.current);
+      chainTimer.current = window.setTimeout(() => setChain(0), (next.run?.strike.chain_window ?? 2.5) * 1000);
+      if (picked && !lowEffects) hitEffects(picked, event);
+    }
     if (event) {
       toast(describe(event));
       // "+2 Iron Ore" rises from the tile you dug
@@ -158,7 +167,12 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
   const dig = () => {
     // The press is judged now, against the marker as it is, so a quick strike counts from the moment of the press.
     const quality = strike.current.press();
-    if (Math.random() < QTE_CHANCE) strike.current.open(); // this press is a plain dig; the window is for the next ones
+    const tile = live.current?.querySelector(".shaft-row.current .tile.picked");
+    if (tile) {
+      const { word, kind } = landing(quality);
+      floatUp(word, tile, { color: kind === "perfect" ? "#f2b705" : kind === "good" ? "#5cc56a" : "#e2574c", big: kind === "perfect" });
+      if (!lowEffects) shake(tile, kind === "miss" ? 2 : 5);
+    }
     digs.current.push(quality);
     if (digs.current.length > MAX_QUEUED) digs.current.shift();
     void drain();
@@ -203,6 +217,7 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
             <aside class="mine-side">
               <MineHeader run={run} />
               <Gauge run={run} />
+              <ChainBadge chain={chain} cap={run.strike.chain_cap} />
               <Strike run={run} control={strike.current} />
               <div class="controls">
                 <KeyButton k="a" onClick={() => move(-1)}>◀</KeyButton>
@@ -240,6 +255,31 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
       </div>
     </SceneFrame>
   );
+}
+
+/** The big chain counter: it grows with the chain, and sits quiet at zero so the layout does not jump. */
+function ChainBadge({ chain, cap }: { chain: number; cap: number }) {
+  return (
+    <div class="chain" style={{ textAlign: "center", minHeight: 44, opacity: chain > 1 ? 1 : 0.25, fontSize: 20 + Math.min(chain, cap) * 2 }}>
+      <b>{chain > 1 ? `x${chain}` : "x1"}</b> <span class="muted small">{chain >= cap ? "chain (max)" : "chain"}</span>
+    </div>
+  );
+}
+
+/** A burst of sparks off the tile that was struck, plus a bigger pop for a crit. Skipped on Low effects by the caller. */
+function hitEffects(tile: Element, event: MineEvent) {
+  const box = tile.getBoundingClientRect();
+  const n = event.crit ? 14 : (event.chain ?? 0) > 1 ? 8 : 4;
+  for (let i = 0; i < n; i++) {
+    const spark = document.createElement("div");
+    spark.style.cssText = `position:fixed;z-index:60;pointer-events:none;width:5px;height:5px;background:${event.crit ? "#f2b705" : "#ffe278"};` +
+      `left:${box.left + box.width / 2}px;top:${box.top + box.height / 2}px`;
+    document.body.appendChild(spark);
+    const a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 36;
+    spark.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px)`, opacity: 0 }],
+      { duration: 450, easing: "ease-out" }).onfinish = () => spark.remove();
+  }
+  if (event.crit) floatUp("CRIT!", tile, { color: "#f2b705", big: true });
 }
 
 /** The strike bar, paused with the scene. */

@@ -119,7 +119,8 @@ def run_view(run: MineRun) -> dict:
         "haul": stack_views(run.haul),
         "finished": run.finished,
         "outcome": run.outcome,
-        "strike": {"shave": d.strike_shave, "window": d.strike_window, "seconds": d.strike_seconds},
+        "strike": {"shave": d.strike_shave, "window": d.strike_window, "seconds": d.strike_seconds,
+                   "chain_window": d.chain_window, "chain_cap": d.chain_cap},
     }
 
 
@@ -137,4 +138,6 @@ def dig_view(result) -> dict:
         "milestone": result.milestone.row if result.milestone else None,
         "second_wind": result.second_wind,
         "lifeline": result.lifeline,
+        "chain": result.chain,
+        "crit": result.crit,
     }
