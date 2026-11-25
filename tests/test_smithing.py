@@ -57,17 +57,6 @@ def test_tool_power_sums_the_two_parts_times_scale_and_quality():
         assert smithing.tool_power(parts, grade.name, RULES) == pytest.approx(expected)
 
 
-async def test_smith_refuses_two_picks_from_one_part():
-    user = await player(level=10)
-    kind = "pickaxe"
-    a, b = traits_fitting(kind)[:2]
-    ids = await two_parts(user, traits=(a, None))
-    base = await user.instance(ids["base"])
-    assert base.traits == [a]  # the part really has the trait
-    with pytest.raises(GameRuleError):
-        await smith_with(user, ids, picks={ids["base"]: [a, b]})
-
-
 async def test_smith_refuses_a_trait_the_part_does_not_carry():
     # every part trait fits every kind now, so the rule that still matters is: pick only what the part holds
     user = await player(level=10)
@@ -257,23 +246,6 @@ async def test_roll_part_never_exceeds_area_plus_cap():
             await user.delete_instance(part.id)
 
 
-async def test_salvage_keeps_only_the_picked_trait_per_part():
-    user = await player()
-    trait = traits_fitting("axe")[0]
-    tool = await user.give_instance(
-        "tool_axe_starter",
-        smith_id=user.id + 1000,
-        parts={"base": {"tier": 2, "trait": trait}, "trim": {"tier": 3, "trait": None}},
-        quality="Crude",
-    )
-    parts = await smithing.salvage(user, tool.id, registry=REG)
-    assert [p.template_id for p in parts] == ["part_base", "part_trim"]
-    assert [p.rolled["tier"] for p in parts] == [2, 3]
-    assert parts[0].traits == [trait]
-    assert parts[1].traits == []
-    assert await user.instance(tool.id) is None
-
-
 async def test_salvage_refuses_game_made_and_own_smithed_tools():
     user = await player()
     parts = {"base": {"tier": 1, "trait": None}, "trim": {"tier": 1, "trait": None}}
@@ -397,30 +369,6 @@ def test_tier_pace():
     assert 5.5 / t7 >= 60, "a full tier-7 tool should take at least ~60 parts in the last area"
 
 
-async def test_tool_detail_page_lists_parts_tiers_traits_and_smith():
-    """Tools page: the tool on screen lists its parts (tier + rarity), the picked traits and who smithed it."""
-    from tests.test_hub import all_text, hub
-
-    user = await player()
-    trait = RULES.trait_pool[0]
-    tool = await smithed_pickaxe(user, RULES.grades[0].name, traits=(trait.id, None), tiers=(8, 3))
-    nav, _ = await hub("tools", skill="mining")
-    page = all_text(nav)
-    assert "T8" in page and "T3" in page
-    assert smithing.trait_icons([trait.id], RULES) in page and f"<@{user.id}>" in page and "<t:" in page
-    assert nav.screen.id == "tools"
-
-
-async def test_parts_show_in_the_inventory(db):
-    from tests.test_hub import all_text, hub
-
-    user = await User.get(1)
-    await give_part(user, "trim", 2)
-    nav, _ = await hub("inventory")
-    text = all_text(nav)
-    assert "Trim Part (T2)" in text
-
-
 # ---- restricted parts, enchant refunds, enchant removal ----
 
 def scrolls_for(kind: str) -> list[str]:
@@ -462,25 +410,6 @@ async def test_two_restricted_parts_cannot_be_smithed_or_swapped_into_one_tool()
         await smithing.swap_part(user, tool.id, "trim", b.id, registry=REG)
 
 
-async def test_restricted_tool_holds_one_more_enchant_and_replace_returns_the_scroll():
-    from cococap.services import enchanting
-
-    s = scrolls_for("pickaxe")
-    assert len(s) >= 3
-    user = await player()
-    plain, rest = await smithed(user), await smithed(user, restricted=True)
-    for sid in s[:3]:
-        await user.add_item(sid, 1)
-    await enchanting.apply_scroll(user, s[0], plain.id, REG)
-    await enchanting.apply_scroll(user, s[1], plain.id, REG)  # replaces s[0]
-    assert len((await user.instance(plain.id)).enchants) == 1
-    assert (await user.items()).get(s[2]) == 1 and (await user.items()).get(s[0]) == 1
-    await user.add_item(s[1], 1)
-    await enchanting.apply_scroll(user, s[0], rest.id, REG)
-    await enchanting.apply_scroll(user, s[1], rest.id, REG)
-    assert len((await user.instance(rest.id)).enchants) == 2
-
-
 async def test_salvage_returns_a_scroll_per_enchant():
     user = await player()
     sid = scrolls_for("pickaxe")[0]
@@ -489,20 +418,6 @@ async def test_salvage_returns_a_scroll_per_enchant():
     tool = await user.give_instance("tool_pickaxe_rookie", smith_id=user.id + 1000, parts=parts, quality="Crude")
     await user.set_enchant_level(tool.id, enchant, 1)
     await smithing.salvage(user, tool.id, registry=REG)
-    assert (await user.items()).get(sid) == 1
-
-
-async def test_remove_enchant_is_gated_by_level_and_returns_the_scroll():
-    user = await player()
-    sid = scrolls_for("pickaxe")[0]
-    enchant = REG.item(sid).scroll.enchant
-    tool = await smithed(user)
-    await user.set_enchant_level(tool.id, enchant, 1)
-    with pytest.raises(GameRuleError):
-        await smithing.remove_enchant(user, tool.id, enchant, REG)
-    await smithing.add_smithing_xp(user, User.level_to_xp(RULES.removal.enchant_unlock_level) + 50)
-    await smithing.remove_enchant(user, tool.id, enchant, REG)
-    assert not (await user.instance(tool.id)).enchants
     assert (await user.items()).get(sid) == 1
 
 

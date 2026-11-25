@@ -271,7 +271,7 @@ def haul_skill(house: Pethouse, pet: Pet, skill_xp: dict[str, int]) -> str | Non
 
 def haul_drop_pool(skill: str, registry: Registry) -> list[Item]:
     """The items an idle haul can find: the skill's COMMON drops (materials of rarity 3 or less that are not rare finds)."""
-    from cococap.ui import flair
+    from cococap import flair
 
     return [i for i in registry.items_for_skill(skill) if i.category == "material" and i.drop and i.rarity <= 3 and flair.level(i) == 0]
 

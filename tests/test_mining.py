@@ -116,12 +116,6 @@ async def player(level=1, **items):
     return user
 
 
-
-
-
-
-
-
 async def test_magnet_deposits(db):
     gold, iron = m.magnet_value("material_gold_ore", REG), m.magnet_value("material_iron_ore", REG)
     user = await player(level=5, material_gold_ore=3, material_iron_ore=2, crop_apple=1)
@@ -578,15 +572,6 @@ def test_a_charged_magnet_marks_the_richest_cell_of_the_next_row():
     assert make_run(magnet=False).best_columns() == frozenset()
 
 
-def test_the_magnet_mark_shows_on_the_map():
-    from cococap.screens.mine import _magnet, render_shaft
-
-    run = make_run(magnet=True)
-    run.cursors = [2]
-    force_row(run, [GOLD, None, None, None, None])  # (the cursor is on column 2, so mark another)
-    assert _magnet() in render_shaft(run).splitlines()[0]
-
-
 def test_auto_aim_puts_the_cursor_on_the_richest_column_while_the_magnet_has_fuel():
     run = make_run(magnet=True, cursors=[0])
     force_row(run, [COPPER, None, GOLD, None, ("material_copper_ore", 1)])
@@ -619,18 +604,6 @@ def test_auto_aim_follows_the_magnet_down_the_shaft_and_the_player_can_still_mov
     before = run.cursors[0]
     run.move(1)
     assert run.cursors[0] == (before + 1) % RULES.columns  # the arrows still work
-
-
-def test_the_magnet_marks_vents_but_never_aims_at_them():
-    run = make_run(magnet=True, cursors=[0])
-    force_row(run, [COPPER, None, GOLD, None, None], kinds=["ore", "vent", "ore", "vent", "ore"])
-    assert run.vent_columns() == frozenset({1, 3})
-    run.aim()
-    assert run.cursors == [2]
-    assert make_run(magnet=False).vent_columns() == frozenset()
-    from cococap.screens.mine import _vent, render_shaft
-
-    assert _vent() in render_shaft(run).splitlines()[0]
 
 
 def test_a_brace_and_the_magnet_drain_read_the_configured_numbers():
@@ -928,30 +901,6 @@ async def test_settling_an_unfinished_run_is_refused_and_abandoning_climbs_out_s
     assert run.outcome == "left" and await user.items() == dict(run.haul)
 
 
-def test_the_row_you_just_dug_is_not_shown_only_the_rows_ahead():
-    from cococap.screens.mine import _cursor, render_shaft
-
-    run = make_run(rules=rules_with(vent_chance=0.0, rich_chance=1.0, cache_chance=0.0))
-    run.cursors, run.rng = [0], Rig(0.99)
-    run.dig()
-    shaft = render_shaft(run).splitlines()
-    assert len(shaft) == 1 + D.lookahead  # the cursor line and the rows ahead: the view does not jump after a dig
-    assert _cursor() in shaft[0]
-
-
-def test_the_map_shows_three_rows_ahead_and_a_vent_looks_like_any_other_soft_rock():
-    from cococap.screens.mine import _soft, render_shaft
-
-    run = make_run(rules=rules_with(rich_chance=0.0, vent_chance=1.0, cache_chance=0.0))
-    shaft = render_shaft(run).splitlines()
-    assert len(shaft) == 1 + D.lookahead
-    assert all(line.startswith(_soft() * RULES.columns) for line in shaft[1:])  # vents everywhere, all of it just soft rock: nothing gives them away
-    from cococap.screens.mine import _rich
-
-    rich = make_run(rules=rules_with(rich_chance=1.0, vent_chance=0.0, cache_chance=0.0))
-    assert render_shaft(rich).splitlines()[1].startswith(_rich() * RULES.columns)  # a rich lode still stands out
-
-
 def test_every_cell_feels_soft_firm_or_hard_by_how_much_pressure_it_costs_and_rich_lodes_and_holes_stand_out():
     run = make_run(rules=rules_with(rich_chance=0.0, vent_chance=0.0, cache_chance=0.0))
     force_row(run, [None, COPPER, ("material_iron_ore", 1), GOLD, ("material_hardwood", 1)])
@@ -990,17 +939,6 @@ def test_the_shown_risk_is_the_real_chance_of_collapse_for_that_dig():
             shown = run.risk
             collapses += run.dig().collapsed
         assert abs(collapses / trials - shown) < 0.012, (pressure, shown, collapses / trials)
-
-
-def test_the_risk_label_never_says_zero_unless_it_is_zero():
-    from cococap.screens.mine import risk_text
-
-    assert risk_text(0.0) == "0%" and risk_text(0.001) == "<1%" and risk_text(0.0049) == "<1%"
-    assert risk_text(0.03) == "3%" and risk_text(0.256) == "26%"
-    run = make_run()
-    for pressure in range(0, 101):
-        run.danger = pressure
-        assert (risk_text(run.risk) == "0%") == (run.risk == 0.0)
 
 
 def test_zero_risk_really_cannot_collapse():
@@ -1104,23 +1042,6 @@ def test_milestone_rows_must_sit_in_order_above_the_floor_and_below_it():
     for bad in ([{"row": 10}, {"row": 10}], [{"row": 20}, {"row": 10}], [{"row": D.floor}], [{"row": 0}]):
         with pytest.raises(ValidationError):
             D.model_validate({**D.model_dump(), "milestones": bad})
-
-
-def test_the_screen_marks_the_landmarks_and_the_vault_and_says_what_you_are_digging_toward():
-    from cococap.screens import mine
-
-    run = calm_run()
-    assert "checkpoint at row 10 (10 to go)" in mine.next_landmark(run)
-    run.depth = 9
-    assert mine.row_mark(run, 9) == f"  {mine._milestone()} checkpoint" and mine.row_mark(run, 8) == ""
-    assert mine.row_mark(run, D.floor - 1) == f"  {mine._vault()} vault"
-    run.depth = 25
-    assert mine.next_landmark(run).startswith(mine._vault()) and "5 to go" in mine.next_landmark(run)
-    run.depth = 8  # three rows ahead are shown: rows 9, 10 and 11, and row 10 carries the flag
-    shaft = mine.render_shaft(run).split("\n")
-    assert any(mine._milestone() in line for line in shaft) and not any(mine._vault() in line for line in shaft)
-    run.depth = D.floor - 2
-    assert any(mine._vault() in line for line in mine.render_shaft(run).split("\n"))
 
 
 def test_a_plain_checkpoint_gives_no_ore_and_one_with_a_vault_share_gives_that_share():

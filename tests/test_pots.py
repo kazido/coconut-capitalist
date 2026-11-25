@@ -10,7 +10,6 @@ from cococap.services import fishing as f
 from cococap.services import areas, pets, pots
 from cococap.user import User
 from tests.conftest import reach_area, set_columns
-from tests.test_hub import all_text, choose, click, find_button, hub, select_named
 
 REG = get_registry()
 RULES = REG.fishing
@@ -298,74 +297,5 @@ async def test_moving_a_pot_needs_an_open_water_and_nothing_waiting(db):
 
 
 # ---- the screen ----------------------------------------------------------------------------------------------------------------------------
-@pytest.fixture
-def clock(monkeypatch):
-    from cococap.screens import fish as fish_screen
 
-    now = [T0]
-    monkeypatch.setattr(fish_screen, "now", lambda: now[0])
-    return now
-
-
-@pytest.mark.world
-async def test_the_pots_page_is_locked_until_the_area_and_linked_from_fishing(db):
-    nav, _ = await hub("fish")
-    assert find_button(nav, "Crab pots").disabled
-    nav, _ = await hub("fishpots")
-    assert "Twilight Desert" in all_text(nav)
-    await reach_area(await angler(2), "twilight_desert")
-    nav, inter = await hub("fish", user_id=2)
-    await click(nav, inter, "Crab pots")
-    assert nav.screen.id == "fishpots" and "no pots yet" in all_text(nav)
-
-
-async def test_crafting_loading_and_collecting_on_the_screen(db, clock):
-    user = await angler(1, materials={**P.craft_items, "bait_worm": 10})
-    nav, inter = await hub("fishpots")
-    await click(nav, inter, "Craft a pot")
-    assert "crafted a crab pot" in all_text(nav) and "Pot 1" in all_text(nav) and "no bait" in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Load bait"), "bait_worm")
-    modal = inter.response.send_modal.await_args.args[0]
-    await modal._handler(inter, "all")
-    assert "Loaded 6" in all_text(nav) and "Worm ×6" in all_text(nav)
-    assert find_button(nav, "Collect all").disabled  # nothing caught yet
-    step = step_of((await user.skill("fishing")).pots[0])
-    clock[0] = T0 + 3 * step + 1
-    await nav.screen.nav.refresh(inter)
-    assert "3/6" in all_text(nav) and not find_button(nav, "Collect all").disabled
-    await click(nav, inter, "Collect all")
-    assert nav.screen.id == "result" and "pots are emptied" in all_text(nav) and "xp" in all_text(nav)
-    await click(nav, inter, "Back to the pots")
-    assert nav.screen.id == "fishpots" and "Worm ×3" in all_text(nav)  # three baits went into the three catches
-    assert (await user.skill("fishing")).stats.fish_caught == 0  # pots don't count as casting yourself
-
-
-async def test_the_pots_page_shows_upgrade_costs_and_what_a_pot_is_worth(db):
-    await angler(1, materials=P.craft_items)
-    nav, inter = await hub("fishpots")
-    await click(nav, inter, "Craft a pot")
-    page = all_text(nav)
-    assert find_button(nav, "Upgrade pot 1") and "level 2" in page and "an hour" in page and "Fishing yourself earns far more" in page
-
-
-async def test_crafting_shows_what_you_have_against_what_you_need(db):
-    user = await angler(1, materials={"material_hardwood": 4, "material_plant_fiber": P.craft_items["material_plant_fiber"]})
-    nav, _ = await hub("fishpots")
-    page = all_text(nav)
-    assert "Craft a pot" in page and "Hardwood" in page
-    assert f"**4/{P.craft_items['material_hardwood']}**" in page and "❌" in page  # not enough hardwood yet
-    assert f"**{P.craft_items['material_plant_fiber']}/{P.craft_items['material_plant_fiber']}**" in page and "✅" in page
-    await user.add_item("material_hardwood", 100)
-    await user.add_item("material_coral_shard", 100)
-    nav, _ = await hub("fishpots")
-    assert "❌" not in all_text(nav).split("Craft a pot")[1].split("-#")[0]  # every requirement is ticked
-
-
-async def test_upgrading_shows_bits_and_materials_too(db):
-    await angler(1, materials=P.craft_items)
-    nav, inter = await hub("fishpots")
-    await click(nav, inter, "Craft a pot")
-    page = all_text(nav)
-    assert "Upgrade pot 1 to level 2" in page and f"**0/{P.levels[1].upgrade_items['material_hardwood']}**" in page
-    assert "(you have" in page
 

@@ -10,8 +10,7 @@ from cococap.services import party_boss as pb
 from cococap.services.equipment import equip
 from cococap.services.party import Party
 from cococap.user import User
-from tests.test_fishing import T0, clock, open_fishing, player, reel_in  # noqa: F401
-from tests.test_hub import all_text, buttons, click, find_button, hub
+from tests.test_fishing import T0, player
 
 REG = get_registry()
 RULES = REG.fishing
@@ -134,81 +133,5 @@ def test_everyone_reels_their_own_set_of_arrows_of_the_same_boss():
 
 
 # ---- on the screens --------------------------------------------------------------------------------------------------------------------------
-async def hook_a_boss(nav, inter, clock, name="Old Whiskers"):
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    f.make_boss(cast, name, RULES, Random(5))
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    return cast
 
 
-async def test_hooking_a_boss_in_a_party_opens_a_fight_the_others_can_join_from_their_fishing_page(db, clock):
-    users = await team(2)
-    nav, inter = await hub("fish")
-    cast = await hook_a_boss(nav, inter, clock)
-    assert cast.party_fight == 1 and "Party fight" in all_text(nav) and "party can join" in all_text(nav)
-    mate, mate_inter = await hub("fish", user_id=2)
-    assert "Old Whiskers" in all_text(mate) and find_button(mate, "Join the fight")
-    assert mate.screen.refresh_every  # the page keeps itself fresh while a fight is open
-    await click(mate, mate_inter, "Join the fight")
-    their = mate.screen.cast
-    assert their.boss == "Old Whiskers" and their.party_fight == 1 and their is not cast and their.hooked
-    assert users
-
-
-async def test_a_solo_player_hooking_a_boss_gets_the_ordinary_fight(db, clock):
-    await player(1)
-    nav, inter = await hub("fish")
-    cast = await hook_a_boss(nav, inter, clock)
-    assert cast.party_fight is None and "Party fight" not in all_text(nav)
-    await reel_in(nav, inter, cast)
-    assert "You beat Old Whiskers" in all_text(nav)  # paid straight away, as before
-
-
-async def test_the_whole_party_fight_end_to_end_each_reels_their_own_and_both_are_paid_with_the_bonus(db, clock):
-    await team(2)
-    nav, inter = await hub("fish")
-    cast = await hook_a_boss(nav, inter, clock)
-    mate, mate_inter = await hub("fish", user_id=2)
-    await click(mate, mate_inter, "Join the fight")
-    mate_cast = mate.screen.cast
-    await reel_in(nav, inter, cast)  # the starter lands theirs first: the fight is still open
-    assert nav.screen.id == "result" and "landed your part" in all_text(nav) and "reels are all in" in all_text(nav)
-    await click(nav, inter, "Back to fishing")
-    assert "still reeling" in all_text(nav) and (await User.get(1)).purse == 1000  # not paid yet: a teammate is still reeling
-    await reel_in(mate, mate_inter, mate_cast)  # the second lands theirs: the fight is over, and they are paid on the spot
-    assert mate.screen.id == "result" and "beaten" in all_text(mate) and "team bonus" in all_text(mate)
-    await nav.screen.nav.refresh(inter)
-    assert nav.screen.id == "result" and "beaten" in all_text(nav)  # the starter collects theirs when they look
-    assert (await User.get(1)).purse > 1000 and (await User.get(2)).purse > 1000
-
-
-async def test_letting_the_boss_go_or_slipping_ends_only_your_part(db, clock):
-    users = await team(2)
-    nav, inter = await hub("fish")
-    await hook_a_boss(nav, inter, clock)
-    mate, mate_inter = await hub("fish", user_id=2)
-    await click(mate, mate_inter, "Join the fight")
-    await click(nav, inter, "Let it go")  # the starter gives up
-    view = await pb.view(users[1], clock[0], REG)
-    assert view.is_open and view.failed == 1 and view.reeling == 1  # the teammate's fight carries on
-    await reel_in(mate, mate_inter, mate.screen.cast)
-    assert (await pb.view(users[1], clock[0] + 1, REG)).status == "won"  # and is won by the one who landed theirs
-
-
-async def test_a_boss_opened_to_everyone_can_be_joined_by_a_player_with_no_party(db, clock):
-    await player(1)
-    await player(2)
-    nav, inter = await hub("fish")
-    cast = await hook_a_boss(nav, inter, clock)
-    assert cast.party_fight is None and find_button(nav, "Open to others")
-    other, other_inter = await hub("fish", user_id=2)
-    assert "Join the fight" not in all_text(other)  # nobody can see it yet
-    await click(nav, inter, "Open to others")
-    assert cast.public and cast.party_fight == 1
-    other, other_inter = await hub("fish", user_id=2)
-    assert "Old Whiskers" in all_text(other) and find_button(other, "Join the fight")
-    await click(other, other_inter, "Join the fight")
-    assert other.screen.cast.boss == "Old Whiskers" and other.screen.cast.party_fight == 1

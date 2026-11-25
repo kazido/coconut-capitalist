@@ -5,7 +5,6 @@ from random import Random
 import pytest
 
 from cococap.registry import get_registry
-from cococap.screens import fish as fish_screen
 from cococap.services import areas
 from cococap.services import fishing as f
 from cococap.services import mining
@@ -14,7 +13,6 @@ from cococap.services.equipment import EffectiveStats, effective_stats, equip
 from cococap.services.party import Party
 from cococap.user import User
 from tests.conftest import set_columns
-from tests.test_hub import all_text, buttons, click, find_button, hub
 
 REG = get_registry()
 RULES = REG.fishing
@@ -246,117 +244,12 @@ async def test_you_cannot_mine_without_a_pickaxe(db):
     assert (await mining.start_run(user, Random(1))).depth == 0
 
 
-@pytest.mark.bare_hands
-async def test_the_mining_page_asks_for_a_pickaxe_and_locks_the_door(db):
-    nav, _ = await hub("mining")
-    assert "need a pickaxe" in all_text(nav)
-    assert find_button(nav, "Enter the mines").disabled
-
-
 # ---- the screen -------------------------------------------------------------------------------------------------
 class NoLuck(Random):
     """Ordinary dice, except no 1-in-N chance ever hits: no hallucinations, chests or surprise drops to flake a test."""
 
     def randint(self, a, b):
         return b
-
-
-@pytest.fixture(autouse=True)
-def steady_dice(monkeypatch):
-    monkeypatch.setattr(fish_screen, "new_rng", lambda: NoLuck(1))  # (tests that want luck set their own)
-
-
-async def reel_in_rest(nav, inter, cast):
-    for step in list(cast.truth or cast.pattern)[cast.progress:]:
-        await click(nav, inter, {f.LEFT: "Left", f.RIGHT: "Right", f.REEL: "Reel"}[step])
-
-
-async def reel_in(nav, inter, cast):
-    """Press every step the reel asks for (arrows, and Reel for a 🌀), seeing through any ❓."""
-    for step in list(cast.truth or cast.pattern):
-        await click(nav, inter, {f.LEFT: "Left", f.RIGHT: "Right", f.REEL: "Reel"}[step])
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    now = [T0]
-    monkeypatch.setattr(fish_screen, "now", lambda: now[0])
-    return now
-
-
-async def open_fishing(user_id=1, power_item="tool_rod_starter"):
-    user = await player(user_id, power_item)
-    nav, inter = await hub("fish", user_id=user_id)
-    return user, nav, inter
-
-
-async def test_without_a_rod_the_fishing_page_says_how_to_get_one(db):
-    nav, _ = await hub("fish")
-    assert "need a rod" in all_text(nav) and find_button(nav, "Cast").disabled
-
-
-async def test_casting_waits_then_a_bite_then_reeling_lands_the_fish(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    assert nav.screen.refresh_every is None  # nothing in the water: no self-refresh
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    assert "in the water" in all_text(nav) and nav.screen.refresh_every
-    assert [b.label for b in buttons(nav) if b.label in ("Left", "Right")] == []
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    assert "A bite!" in all_text(nav)
-    assert [b.label for b in buttons(nav) if b.label in ("Left", "Right")] == []  # reeling hasn't started
-    await click(nav, inter, "Pull up the line")
-    assert "is on the line" in all_text(nav)
-    await reel_in(nav, inter, cast)
-    assert nav.screen.id == "result" and "You caught a" in all_text(nav) and nav.screen.origin.cast is None
-    assert "Cod" in all_text(nav) and "Common" in all_text(nav) and "cm" in all_text(nav)  # a page of its own, with what she got
-    assert find_button(nav, "Cast again") and find_button(nav, "Continue")
-    await click(nav, inter, "Continue")
-    assert nav.screen.id == "fish" and nav.screen.cast is None and nav.screen.refresh_every is None
-    assert await user.item_quantity("fish_cod") == 1 and (await user.skill("fishing")).xp > 0
-    assert not any(b.label == "Sell fish" for b in buttons(nav))  # selling is only done in the Shop
-
-
-async def test_a_wrong_arrow_on_the_screen_loses_the_fish_and_a_stale_click_is_harmless(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    wrong = "Right" if nav.screen.cast.next_arrow == f.LEFT else "Left"
-    stale = find_button(nav, wrong)
-    await click(nav, inter, wrong)
-    assert nav.screen.id == "result" and nav.screen.origin.cast is None and "slipped off" in all_text(nav)
-    await stale.callback(inter)  # a click that was already on its way: the result stays on screen
-    assert nav.screen.id == "result" and nav.screen.origin.cast is None and await user.item_quantity("fish_cod") == 0
-
-
-async def test_a_fish_that_bites_while_you_are_away_gets_away(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.expires_at + 5
-    await nav.screen.nav.refresh(inter)
-    assert nav.screen.id == "result" and "too slow" in all_text(nav).lower()
-    await click(nav, inter, "Continue")
-    assert nav.screen.cast is None and not find_button(nav, "Cast").disabled
-
-
-async def test_pulling_up_the_line_costs_nothing(db, clock):
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    await click(nav, inter, "Cancel cast")
-    assert nav.screen.cast is None and "reel the line back in" in all_text(nav)
-    assert await user.get_bits() == user.purse
-
-
-async def test_a_better_rod_shows_how_many_slips_it_forgives(db):
-    user = await player(1, "tool_rod_starter_smithed")
-    nav, _ = await hub("fish")
-    assert "forgives" in all_text(nav)
 
 
 # ---- quests -----------------------------------------------------------------------------------------------------
@@ -461,42 +354,6 @@ async def test_quest_xp_is_added_on_top_of_the_catch(db):
         got = await catch(user, weekly.fish.id, DAY0)
     gained = (await user.skill("fishing")).xp - before
     assert got.finished and gained >= weekly.count * RULES.xp_per_catch + weekly.xp
-
-
-async def test_the_quests_page_and_the_catch_message(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_pufferfish"))
-    clock[0] = DAY0 + 100
-    user, nav, inter = await open_fishing()
-    assert not find_button(nav, "Collection").disabled and "Quests:" in all_text(nav)  # (quests are open from the start)
-    await level_up(user)
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    cast = nav.screen.cast
-    await click(nav, inter, "Pull up the line")
-    await reel_in(nav, inter, cast)
-    assert "You caught a" in all_text(nav)
-    await click(nav, inter, "Continue")
-    assert not find_button(nav, "Collection").disabled
-    await click(nav, inter, "Collection")  # opens on Quests
-    assert nav.screen.id == "fishlog" and nav.screen.tab == "quests" and "Daily" in all_text(nav) and "Weekly" in all_text(nav)
-    await click(nav, inter, "Back to fishing")
-    assert nav.screen.id == "fish"
-
-
-async def test_a_bite_you_ignore_gets_away_once_the_window_and_the_quiet_grace_are_over(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + RULES.bite.window - 1
-    await nav.screen.nav.refresh(inter)
-    assert "A bite!" in all_text(nav)
-    clock[0] = nav.screen.cast.bite_at + RULES.bite.window + RULES.bite.grace - 0.5  # past the six seconds, in the grace
-    await nav.screen.nav.refresh(inter)
-    assert "A bite!" in all_text(nav) and nav.screen.cast is not None  # still hers: the connection may be slow
-    clock[0] = nav.screen.cast.bite_at + RULES.bite.window + RULES.bite.grace + 1
-    await nav.screen.nav.refresh(inter)
-    assert nav.screen.id == "result" and nav.screen.origin.cast is None and "too slow" in all_text(nav).lower()
 
 
 # ---- more fish ---------------------------------------------------------------------------------------------------
@@ -654,39 +511,6 @@ async def test_the_book_stops_at_its_top_level(db):
         await f.complete_book(user, REG)
 
 
-async def test_the_book_screen_turns_fish_in_and_finishes_the_book(db):
-    user = await book_player(fish={i.id: 2 for i in f.book_fish(REG)})
-    nav, inter = await hub("fishlog", tab="book")
-    text_now = all_text(nav)
-    assert "Book level 1" in text_now and "0/1" in text_now
-    from tests.test_hub import choose, select_named
-
-    for item in f.book_fish(REG):
-        menu = select_named(nav, "Turn in")
-        await choose(nav, inter, menu, item.id)
-    assert "✅" in all_text(nav) and not find_button(nav, "Finish the book").disabled
-    await click(nav, inter, "Finish the book")
-    assert "Book complete" in all_text(nav) and "Book level 2" in all_text(nav)
-    assert find_button(nav, "Finish the book").disabled
-
-
-@pytest.mark.world
-async def test_the_fishing_page_opens_the_collection_page_and_the_book_waits_for_the_twilight_desert(db):
-    user = await player()
-    nav, _ = await hub("fish")
-    assert not find_button(nav, "Collection").disabled  # (the quests are there from the start)
-    nav, _ = await hub("fishlog", tab="book")
-    assert "Twilight Desert" in all_text(nav)
-    from tests.conftest import reach_area
-
-    await reach_area(user, "twilight_desert")
-    nav, inter = await hub("fish")
-    await click(nav, inter, "Collection")
-    nav.screen.tab = "book"
-    await nav.refresh(inter)
-    assert nav.screen.id == "fishlog" and nav.screen.tab == "book"
-
-
 async def test_a_stale_second_click_gets_its_fish_back_when_the_page_filled_in_the_meantime(db, monkeypatch):
     user = await book_player(fish={"fish_cod": 5})
     stale = await f.book(user, REG)  # what the second click saw before the first one landed
@@ -829,56 +653,6 @@ async def test_the_numbers_cannot_be_guessed_after_they_are_used_up(db):
     assert gone.sunk and not gone.opened
 
 
-async def test_the_screen_flashes_the_numbers_then_hides_them_and_the_chest_opens_with_them(db, clock, monkeypatch):
-    monkeypatch.setattr(fish_screen, "new_rng", lambda: LuckyButNoBoss(1))
-    clock[0] = T0
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    cast = nav.screen.cast
-    await reel_in(nav, inter, cast)
-    code = (await user.skill("fishing")).treasure.code
-    assert nav.screen.id == "result"
-    assert code and "   ".join(code) in all_text(nav) and "Remember them" in all_text(nav)  # the numbers flash on the result page
-    assert nav.screen.refresh_every  # keeps redrawing so the numbers can fade by themselves
-    assert "Pufferfish" in all_text(nav) and "Super Rare" in all_text(nav)  # the catch says how rare it was (the pond's rarest fish)
-    clock[0] += T.flash_seconds + 1
-    await nav.screen.nav.refresh(inter)
-    assert "   ".join(code) not in all_text(nav) and "slip away" in all_text(nav) and nav.screen.origin.flash is None
-    assert nav.screen.refresh_every is None
-    while nav.screen.id == "result":  # (a rare find on the line gets its own page first)
-        await click(nav, inter, "Continue")
-    assert "hallucination lingers" in all_text(nav) and nav.screen.refresh_every is None
-    await click(nav, inter, "Cast")  # armed: with these dice the next cast is a chest
-    assert nav.screen.cast.chest
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    assert "A bite!" in all_text(nav) and "chest" not in all_text(nav).lower()
-    await click(nav, inter, "Pull up the line")
-    assert "treasure chest" in all_text(nav)
-    await click(nav, inter, "Enter the numbers")
-    modal = inter.response.send_modal.await_args.args[0]
-    await modal._handler(inter, "0000")
-    assert "Wrong numbers" in all_text(nav) and f"**{T.attempts - 1}** tries left" in all_text(nav)
-    await click(nav, inter, "Enter the numbers")
-    await inter.response.send_modal.await_args.args[0]._handler(inter, code)
-    assert nav.screen.id == "result" and "lock clicks open" in all_text(nav) and nav.screen.origin.cast is None
-    assert (await user.skill("fishing")).stats.treasures_found == 1
-
-
-async def test_a_catch_names_its_rarity(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_salmon"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    await reel_in(nav, inter, nav.screen.cast)
-    assert "You caught a" in all_text(nav) and "Salmon" in all_text(nav) and "**Rare**" in all_text(nav)
-
-
 async def test_the_second_book_asks_for_more_common_fish_than_rare_ones(db):
     user = await book_player(fish={i.id: 10 for i in f.book_fish(REG)})
     for item in f.book_fish(REG):
@@ -957,74 +731,6 @@ def clicked(inter, at):
     inter.created_at = datetime.datetime.fromtimestamp(at, datetime.timezone.utc)
 
 
-async def test_the_screen_uses_when_you_clicked_not_when_the_bot_noticed(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    # the bot is slow: it only gets round to the click long after the window shut, but Discord stamped it in time
-    clock[0] = cast.bite_at + RULES.bite.window + RULES.bite.grace + 30
-    clicked(inter, cast.bite_at + 2)
-    await nav.screen.nav.refresh(inter)  # the redraw notices the fish got away
-    assert nav.screen.id == "result" and nav.screen.origin.cast is None and nav.screen.origin.missed is cast
-    await nav.screen.nav.refresh(inter)
-    await nav.screen.nav.show(inter, "fish", push=False)
-    # (a fresh screen has no memory of it, as it should: salvage only covers the screen the click was made on)
-    assert nav.screen.missed is None
-
-
-async def test_a_click_made_in_time_but_delivered_late_saves_the_fish_on_the_same_screen(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    pull_up = None
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    pull_up = find_button(nav, "Pull up the line")  # the button she clicked
-    clock[0] = cast.bite_at + RULES.bite.window + RULES.bite.grace + 5  # ...but the click only reaches us now
-    await nav.screen.nav.refresh(inter)
-    assert nav.screen.id == "result" and "too slow" in all_text(nav).lower()
-    clicked(inter, cast.bite_at + 3)  # Discord's stamp: she clicked three seconds after the bite
-    await pull_up.callback(inter)
-    assert nav.screen.id == "fish" and nav.screen.cast is cast and cast.hooked and "just in time" in all_text(nav) and "is on the line" in all_text(nav)
-    await reel_in(nav, inter, cast)
-    assert await user.item_quantity("fish_cod") == 1
-
-
-async def test_a_click_that_really_was_too_late_stays_too_late(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    pull_up = find_button(nav, "Pull up the line")
-    clock[0] = cast.bite_at + 60
-    await nav.screen.nav.refresh(inter)
-    clicked(inter, cast.bite_at + 30)  # clicked long after it got away
-    await pull_up.callback(inter)
-    assert nav.screen.id == "result" and nav.screen.origin.cast is None and await user.item_quantity("fish_cod") == 0
-
-
-async def test_a_double_pressed_arrow_on_the_screen_does_not_cost_the_fish(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    cast = nav.screen.cast
-    first = cast.pattern[0]
-    await click(nav, inter, "Left" if first == f.LEFT else "Right")
-    stale = find_button(nav, "Left" if first == f.LEFT else "Right")  # she presses the same button again (the panel lagged)
-    if cast.pattern[1] != first:
-        await stale.callback(inter)
-        assert nav.screen.cast is cast and not cast.escaped and cast.progress == 1
-
-
 # ---- record fish ------------------------------------------------------------------------------------------------------
 def test_every_fish_has_a_size_range_and_catches_vary_within_it():
     for fish in f.fish_pool(REG):
@@ -1090,34 +796,6 @@ async def test_the_biggest_fish_on_the_server_is_a_record_that_pays_and_names_th
     assert not tie.server_record  # you have to beat it, not match it
 
 
-async def test_a_catch_says_its_size_and_a_record_and_the_records_page_lists_them(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_salmon"))
-    user, nav, inter = await open_fishing()
-    await user.set_name("Ahna")
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    size = nav.screen.cast.size
-    await reel_in(nav, inter, nav.screen.cast)
-    text_now = all_text(nav)
-    assert f"{size:g} cm" in text_now and "NEW SERVER RECORD" in text_now
-    nav2, inter2 = await hub("fishlog", tab="records")
-    page = all_text(nav2)
-    assert "Salmon" in page and f"{size:g} cm" in page and "Ahna" in page and "👑" in page and "fish nobody has caught yet" in page  # unseen fish stay hidden, in one line
-
-
-async def test_the_records_page_is_reachable_from_the_book_and_the_community(db):
-    user = await User.get(1)
-    await user.add_xp("fishing", User.level_to_xp(1) + 1)
-    for tab in ("book", "community"):
-        nav, inter = await hub("fishlog", tab=tab)
-        await click(nav, inter, "Records")
-        assert nav.screen.id == "fishlog" and nav.screen.tab == "records"
-        await click(nav, inter, "Back to fishing")
-        assert nav.screen.id == "fish"
-
-
 # ---- bosses ---------------------------------------------------------------------------------------------------------
 BOSS = RULES.boss
 
@@ -1175,35 +853,6 @@ async def test_a_real_fish_is_not_a_boss(db):
         await f.defeat_boss(user, cast_of(), Lucky(1), REG)
 
 
-async def test_beating_a_boss_on_the_screen_pays_and_losing_it_costs_only_the_boss(db, clock, monkeypatch):
-    monkeypatch.setattr(fish_screen, "new_rng", lambda: Lucky(5))  # Lucky: this cast is a boss
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    assert cast.boss
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    assert "A bite!" in all_text(nav) and cast.boss not in all_text(nav)  # no spoilers
-    await click(nav, inter, "Pull up the line")
-    assert cast.boss in all_text(nav) and "15 arrows" in all_text(nav)
-    await reel_in(nav, inter, cast)
-    assert f"You beat {cast.boss}" in all_text(nav) and "You got" in all_text(nav)
-    assert nav.screen.id == "result" and nav.screen.origin.cast is None and (await user.skill("fishing")).stats.bosses_beaten == 1
-
-
-async def test_slipping_on_a_boss_loses_it(db, clock, monkeypatch):
-    monkeypatch.setattr(fish_screen, "new_rng", lambda: Lucky(5))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    wrong = "Right" if cast.next_arrow == f.LEFT else "Left"
-    await click(nav, inter, wrong)
-    assert "slipped off the hook" in all_text(nav) and (await user.skill("fishing")).stats.bosses_beaten == 0
-
-
 # ---- waters -----------------------------------------------------------------------------------------------------------
 WATERS = RULES.waters
 
@@ -1216,20 +865,6 @@ def test_waters_open_in_order_and_every_fish_has_a_home():
     assert [w.wait_multiplier for w in WATERS] == sorted(w.wait_multiplier for w in WATERS)
     in_some_water = {fish_id for w in WATERS for fish_id in w.fish}
     assert in_some_water == {i.id for i in f.fish_pool(REG)}  # nothing is uncatchable, nothing is homeless
-
-
-@pytest.mark.world
-async def test_the_first_water_is_open_to_everyone_and_levels_and_areas_open_the_next(db, monkeypatch):
-    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
-    user, _, _ = await open_fishing()
-    assert [w.id for w in await f.open_waters(user, REG)] == ["pond"]
-    assert (await f.require_water(user, "pond", REG)).id == "pond"
-    await user.add_xp("fishing", User.level_to_xp(f.water_level(REG, "reef")) + 1)
-    assert [w.id for w in await f.open_waters(user, REG)] == ["pond", "river"]  # the reef is in area 2: the ship has to get you there
-    with pytest.raises(f.FishingError, match="haven't opened"):
-        await f.require_water(user, "reef", REG)
-    with pytest.raises(f.FishingError, match="haven't opened"):
-        await f.require_water(user, "deep_sea", REG)
 
 
 def test_each_water_only_gives_its_own_fish_and_rarest_first():
@@ -1265,56 +900,6 @@ def test_quests_and_community_goals_only_ask_for_fish_from_the_first_waters():
     for period in range(400, 460):
         assert all(q[0].id in pool for kind in ("daily", "weekly") for q in f._chosen(kind, 1, period, REG))
         assert next(g for g in c.goals(period, REG) if g.slot.kind == "fish").fish.id in pool
-
-
-@pytest.mark.world
-async def test_the_page_defaults_to_your_best_water_lets_you_pick_and_hints_at_the_next(db, clock, monkeypatch):
-    seen = []
-
-    def spy(rng, reg=None, water=None, rare_luck=0.0):
-        seen.append(water.id)
-        return REG.item("fish_cod")
-
-    monkeypatch.setattr(f, "roll_fish", spy)
-    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
-    user, nav, inter = await open_fishing()
-    assert "Slime Pond" in all_text(nav) and f"Needs level {f.water_level(REG, WATERS[1].id)} fishing" in all_text(nav)
-    assert not [s for s in nav.walk_children() if isinstance(s, __import__("discord").ui.Select)]  # nothing to choose yet
-    await user.add_xp("fishing", User.level_to_xp(f.water_level(REG, WATERS[1].id)) + 1)
-    nav, inter = await hub("fish")
-    assert "Slimeflow River" in all_text(nav)  # a new water is where you head next
-    await click(nav, inter, "Cast")
-    assert seen == ["river"]
-    await click(nav, inter, "Cancel cast")
-    from tests.test_hub import choose, select_named
-
-    await choose(nav, inter, select_named(nav, "Where to fish"), "pond")
-    assert "Slime Pond" in all_text(nav)
-    await click(nav, inter, "Cast")
-    assert seen == ["river", "pond"]
-
-
-async def test_a_locked_water_falls_back_to_the_newest_open_one_even_with_a_stale_menu(db):
-    user, nav, inter = await open_fishing()
-    nav.screen.water = "deep_sea"  # (e.g. picked, then the level somehow dropped)
-    await click(nav, inter, "Cast")
-    assert nav.screen.cast.water.id == "pond"
-
-
-async def test_the_records_page_is_one_click_from_the_fishing_page_and_shows_server_records_for_every_fish(db):
-    from cococap.services import community
-
-    await community.update(f.RECORDS_KEY, {}, lambda r: r.update({"fish_tuna": {"size": 188.5, "uid": 7, "name": "Ahna"}}))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Collection")  # at level 1 it opens on the Book
-    nav.screen.tab = "records"
-    await nav.refresh(inter)
-    assert nav.screen.id == "fishlog" and nav.screen.tab == "records"
-    page = all_text(nav)
-    assert "Tuna" in page and "188.5 cm (Ahna)" in page and "you: not caught yet" in page  # someone's record, not hers yet
-    assert "fish nobody has caught yet" in page and "???" not in page  # fish nobody has caught stay a mystery (one line, not one each)
-    await click(nav, inter, "Back to fishing")
-    assert nav.screen.id == "fish"
 
 
 # ---- a reel with more to it: breaks and mystery arrows --------------------------------------------------------------------
@@ -1489,43 +1074,6 @@ async def test_a_fish_that_got_away_still_teaches_you_and_the_notes_stay_short(d
     assert len((await user.skill("fishing")).notes["fish_moray_eel"]) == f.NOTES_KEPT
 
 
-async def test_the_screen_has_a_reel_button_shows_breaks_and_mysteries_and_the_result_says_what_the_mystery_was(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_moray_eel"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    assert f.MYSTERY in cast.pattern and f.REEL in cast.pattern
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    page = all_text(nav)
-    assert find_button(nav, "Reel") and f.MYSTERY in page and f.REEL in page and "press **Reel**" in page.replace("**Reel**", "**Reel**")
-    await reel_in(nav, inter, cast)
-    assert nav.screen.id == "result" and "The ❓ was" in all_text(nav) and "field notes" in all_text(nav)
-    assert (await user.skill("fishing")).notes["fish_moray_eel"]
-    nav2, inter2 = await hub("fish")
-    await click(nav2, inter2, "Collection")  # the fishing page's Collection button
-    nav2.screen.tab = "notes"
-    await nav2.refresh(inter2)
-    assert nav2.screen.id == "fishlog" and nav2.screen.tab == "notes" and "Moray Eel" in all_text(nav2) and "after ◄" not in all_text(nav2)  # (nothing is confirmed from one ❓)
-
-
-async def test_losing_at_a_mystery_still_shows_it_on_the_result_page(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_moray_eel"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    while cast.progress < len(cast.pattern) and cast.pattern[cast.progress] != f.MYSTERY and not cast.escaped:
-        await click(nav, inter, {f.LEFT: "Left", f.RIGHT: "Right", f.REEL: "Reel"}[cast.wanted(cast.progress)])
-    wrong = "Right" if cast.wanted(cast.progress) == f.LEFT else "Left"
-    await click(nav, inter, wrong)
-    assert nav.screen.id == "result" and "slipped off" in all_text(nav) and "The ❓ was" in all_text(nav)
-    assert (await user.skill("fishing")).notes["fish_moray_eel"]
-
-
 async def test_a_chests_xp_grows_with_your_level_but_never_drops_below_the_floor(db):
     async def open_one(user_id, level):
         user = await player(user_id)
@@ -1582,37 +1130,6 @@ def test_every_reel_in_a_real_cast_has_a_decoy_arrow_and_pressing_the_decoy_is_w
         cast.press(step, cast.bite_at + 2)
 
 
-def test_you_only_see_the_next_few_steps_and_how_many_more_there_are():
-    cast = reel_cast([f.LEFT, f.RIGHT] * 6)
-    line = fish_screen.pattern_line(cast, RULES)
-    assert line.count(f.LEFT) + line.count(f.RIGHT) == RL.window and "… +7" in line and line.startswith(f"**{f.LEFT}**")
-    cast.progress = 9
-    line = fish_screen.pattern_line(cast, RULES)
-    assert "✅" * 9 in line and "✅×" not in line and "… +" not in line and line.count(f.LEFT) + line.count(f.RIGHT) == 3  # the end is in sight
-
-
-def test_a_fog_shows_only_two_steps_and_a_reverse_boss_is_read_from_the_right():
-    foggy = reel_cast([f.LEFT, f.RIGHT] * 6, modifiers=["fog"])
-    line = fish_screen.pattern_line(foggy, RULES)
-    assert line.count(f.LEFT) + line.count(f.RIGHT) == RL.fog_window
-    backwards = reel_cast([f.LEFT, f.RIGHT, f.RIGHT, f.LEFT, f.RIGHT, f.LEFT, f.LEFT], modifiers=["reverse"])
-    line = fish_screen.pattern_line(backwards, RULES)
-    assert line.rstrip().endswith(f"**{f.LEFT}**") and line.startswith("… +2")  # the NEXT step sits at the right end
-    assert [c for c in line if c in (f.LEFT, f.RIGHT)] == [f.RIGHT, f.LEFT, f.RIGHT, f.RIGHT, f.LEFT]  # (5 steps, last one to press on the right)
-
-
-async def test_the_page_names_the_fish_on_the_line_so_you_can_use_what_you_have_learned(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_moray_eel"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    assert "Moray Eel" not in all_text(nav)  # still a mystery at the bite
-    await click(nav, inter, "Pull up the line")
-    page = all_text(nav)
-    assert "Moray Eel" in page and "Super Rare" in page and "field notes" in page
-
-
 # ---- bosses with a twist ----------------------------------------------------------------------------------------------------------
 def boss_with(modifier):
     entry = next(b for b in BOSS.bosses if modifier in b.modifiers)
@@ -1651,52 +1168,6 @@ def test_a_wild_boss_hides_coin_flip_arrows_and_the_others_do_not():
     assert f.MYSTERY not in plain.pattern and "wild" not in plain.modifiers
 
 
-async def test_a_boss_page_lists_its_twists_and_a_mirror_boss_can_be_beaten_by_pressing_the_opposite(db, clock, monkeypatch):
-    mirror = next(b for b in BOSS.bosses if b.modifiers == ["mirror"])
-
-    class Rigged(Lucky):
-        def choice(self, seq):
-            return mirror if list(seq) == list(BOSS.bosses) else super().choice(seq)
-
-    monkeypatch.setattr(fish_screen, "new_rng", lambda: Rigged(5))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    assert mirror.name in all_text(nav) and "Mirror" in all_text(nav) and "OPPOSITE" in all_text(nav)
-    await reel_in(nav, inter, cast)
-    assert nav.screen.id == "result" and f"You beat {mirror.name}" in all_text(nav)
-
-
-async def test_a_shuffle_boss_moves_the_buttons_around_and_a_normal_fish_never_does(db, clock, monkeypatch):
-    shuffle = next(b for b in BOSS.bosses if b.modifiers == ["shuffle"])
-
-    class Rigged(Lucky):
-        real = Random(3)
-
-        def choice(self, seq):
-            return shuffle if list(seq) == list(BOSS.bosses) else super().choice(seq)
-
-        def shuffle(self, items):  # (the boss comes from the lucky dice; the shuffling itself needs real randomness)
-            self.real.shuffle(items)
-
-    monkeypatch.setattr(fish_screen, "new_rng", lambda: Rigged(5))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    orders = set()
-    for _ in range(40):
-        await nav.screen.nav.refresh(inter)
-        orders.add(tuple(b.label for b in buttons(nav) if b.label in ("Left", "Right", "Reel")))
-    assert len(orders) > 1 and all(set(o) == {"Left", "Right", "Reel"} for o in orders)
-    plain = fish_screen.reel_buttons(reel_cast([f.LEFT]), Random(1), lambda a: None, __import__("discord").ButtonStyle.primary)
-    assert [b.label for b in plain] == ["Left", "Right", "Reel"]
-
-
 # ---- the field notes page -----------------------------------------------------------------------------------------------------------------
 def test_a_pattern_is_only_written_down_once_it_is_confirmed():
     need = f.MIN_NOTES_FOR_VERDICT
@@ -1712,62 +1183,7 @@ def test_a_pattern_is_only_written_down_once_it_is_confirmed():
     assert f.notes_verdict(["◄>►", "►>◄"] * need) is None  # older notes (no first arrow) cannot rule "first" out, so it stays unconfirmed
 
 
-async def test_the_field_notes_page_is_a_button_on_the_fishing_page_even_with_nothing_in_it_yet(db):
-    nav, inter = await hub("fish")
-    await click(nav, inter, "Collection")
-    nav.screen.tab = "notes"
-    await nav.refresh(inter)
-    assert nav.screen.id == "fishlog" and nav.screen.tab == "notes"
-    page = all_text(nav)
-    assert "Field notes" in page and "not caught yet" in page and "FIRST arrow" in page  # it explains itself and shows what is still unknown
-    await click(nav, inter, "Back to fishing")
-    assert nav.screen.id == "fish"
-    nav2, inter2 = await hub("fishlog", tab="records")
-    await click(nav2, inter2, "Field notes")
-    assert nav2.screen.id == "fishlog" and nav2.screen.tab == "notes"
-
-
-async def test_the_page_shows_what_a_caught_fish_has_taught_you_and_what_it_adds_up_to(db):
-    user = await User.get(1)
-    fish = next(i for i in f.fish_pool(REG) if i.rarity >= RL.mystery_from_rarity and i.reel and i.reel.tell == "opposite")
-    await user.update_skill("fishing", lambda s: (s.records.update({fish.id: 30.0}), s.notes.update({fish.id: ["◄>►|◄", "►>◄|►"]})))
-    nav, _ = await hub("fishlog", tab="notes")
-    assert fish.name in all_text(nav) and "**2** ❓ seen" in all_text(nav) and "confirmed:" not in all_text(nav)
-    await user.update_skill("fishing", lambda s: s.notes[fish.id].extend(["◄>►|◄", "►>◄|►"] * f.MIN_NOTES_FOR_VERDICT))
-    nav, _ = await hub("fishlog", tab="notes")
-    assert "confirmed: **the opposite of the last arrow" in all_text(nav)
-    await user.update_skill("fishing", lambda s: s.notes[fish.id].append("◄>◄|◄"))  # a note nothing explains
-    nav, _ = await hub("fishlog", tab="notes")
-    assert "no pattern fits" in all_text(nav) and "confirmed:" not in all_text(nav)
-
-
-async def test_the_field_notes_open_while_reeling_and_the_reel_carries_on_where_it_was(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_moray_eel"))
-    user, nav, inter = await open_fishing()
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    await click(nav, inter, {f.LEFT: "Left", f.RIGHT: "Right", f.REEL: "Reel"}[cast.wanted(cast.progress)])
-    step = cast.progress
-    clock[0] += 600  # a long read: nothing in a reel is timed
-    await click(nav, inter, "Field notes")
-    assert nav.screen.id == "result" and "Field notes" in all_text(nav) and nav.screen.locked
-    await click(nav, inter, "Back to reeling")
-    assert nav.screen.id == "fish" and nav.screen.cast is cast and cast.progress == step and not cast.escaped
-    await reel_in_rest(nav, inter, cast)
-    assert nav.screen.id == "result" and "You caught" in all_text(nav)
-
-
 # ---- a better rod is a noticeably faster rod ----------------------------------------------------------------------------------------------------
-async def test_the_fishing_page_tells_you_how_long_your_rod_takes_to_bite(db):
-    user = await User.get(1)
-    inst = await give_rod(user, "tool_rod_starter_smithed")
-    await equip(user, "fishing", inst.id)
-    nav, _ = await hub("fish")
-    expected = f.typical_wait(effective_stats(inst, REG).power, RULES)  # the smithed rod, not the bare template
-    assert f"bites in ~**{expected:.0f}s**" in all_text(nav)
 
 
 # ---- xp is for the catch, not the fish or the rod ------------------------------------------------------------------------
@@ -1848,33 +1264,6 @@ async def test_a_boss_reel_with_slack_left_pays_a_bonus_on_its_bits(db):
             assert won.slack_bits == round(won.bits * RULES.reel.slack_bonus * 3)
 
 
-async def test_the_catch_page_says_it_was_a_clean_reel_and_the_reel_page_says_slack_pays(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user, nav, inter = await open_fishing(power_item="tool_rod_starter_smithed")  # power 8: forgives a wrong arrow
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    assert "each one unused pays a bonus" in all_text(nav)
-    await reel_in(nav, inter, cast)
-    assert "Clean reel" in all_text(nav) and "slack unused" in all_text(nav)
-
-
-async def test_casting_tells_you_how_long_the_bite_should_take_and_a_better_rod_shortens_it(db, clock, monkeypatch):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    waits = {}
-    for uid, item in ((1, "tool_rod_starter"), (2, "tool_rod_starter_smithed")):
-        user, nav, inter = await open_fishing(uid, item)
-        await click(nav, inter, "Cast")
-        line = next(l for l in all_text(nav).split("\n") if "A bite in about" in l)
-        waits[item] = (int(line.split("**")[1].rstrip("s")), "starter rod" in line)
-    assert waits["tool_rod_starter"][1] is False  # (a starter rod's own line does not compare itself with itself)
-    assert waits["tool_rod_starter_smithed"][0] < waits["tool_rod_starter"][0] and waits["tool_rod_starter_smithed"][1] is True
-    starter_wait = round(f.typical_wait(REG.item("tool_rod_starter").tool.power, RULES) * f.water_by_id(REG, nav.screen.water).wait_multiplier)
-    assert waits["tool_rod_starter"][0] == starter_wait
-
-
 # ---- rod abilities: the Angler's Auto-Reel and the Treasure Hunter's Bycatch -----------------------------------------------------------
 def test_auto_reel_presses_the_first_plain_arrows_when_you_pull_up_the_line():
     cast = cast_of("fish_cod", pattern=[f.LEFT, f.RIGHT, f.LEFT, f.RIGHT, f.LEFT], hooked=False)
@@ -1921,20 +1310,6 @@ async def test_bycatch_brings_a_second_different_fish_and_counts_it(db):
     assert (await f.land(user, none, REG, rng=Random(3))).bycatch is None
 
 
-async def test_the_catch_page_mentions_the_bycatch(db, clock, monkeypatch):
-    fish = iter([REG.item("fish_cod"), REG.item("fish_bass")])  # the cast brings a cod; the bycatch roll brings a bass
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: next(fish))
-    user, nav, inter = await open_fishing(power_item="tool_rod_starter_smithed")
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    cast.bycatch = 1.0
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    await reel_in(nav, inter, cast)
-    assert "Bycatch" in all_text(nav) and await user.item_quantity("fish_bass") == 1
-
-
 async def test_bycatch_is_never_a_second_helping_of_the_same_fish(db, monkeypatch):
     monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))  # the water only ever gives cod
     user = await player(1)
@@ -1953,14 +1328,6 @@ def test_big_accomplishments_pay_well_in_xp():
     assert all(goal.xp >= 1500 for goal in RULES.community.monthly)
     assert RULES.quests.xp_per_rarity >= 60
     assert RULES.boss.bits_max > 0 and RULES.book.completion_bits > 0  # (and they still pay bits too: bits are not being removed)
-
-
-async def test_the_wait_estimate_can_be_turned_off_in_settings(db):
-    user = await User.get(1)
-    await equip(user, "fishing", (await give_rod(user, "tool_rod_starter_smithed")).id)
-    await user.set_setting("fishing_estimate", False)
-    nav, _ = await hub("fish")
-    assert "bites in" not in all_text(nav) and "Rod **" in all_text(nav)
 
 
 # ---- Mastery capstones: Hot Streak, Salvage, Chum Slick ------------------------------------------------------------------------------------------
@@ -2094,84 +1461,6 @@ def test_double_hook_is_worth_about_a_tenth_more_fish_per_cast_from_each_source(
     assert from_enchant + from_node <= DH.cap  # even both together are not clipped
 
 
-async def hook_screen(db, clock, monkeypatch, *, enchant=3, mastery=()):
-    monkeypatch.setattr(f, "roll_fish", lambda rng, reg=None, water=None, rare_luck=0.0: REG.item("fish_cod"))
-    user = await player()
-    if enchant:
-        await user.set_enchant_level((await user.equipped_instance("fishing")).id, "double_hook", enchant)
-    if mastery:
-        await user.update_skill("fishing", lambda s: s.mastery.extend(mastery))
-    nav, inter = await hub("fish")
-    nav.screen.rng = Always(1)
-    return user, nav, inter
-
-
-async def land_one(nav, inter, clock):
-    await click(nav, inter, "Cast")
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    await reel_in(nav, inter, nav.screen.cast)
-
-
-async def test_a_landing_can_offer_a_quick_cast_and_taking_it_pays_a_second_catch_that_cannot_chain(db, clock, monkeypatch):
-    clock[0] = T0
-    user, nav, inter = await hook_screen(db, clock, monkeypatch)
-    await land_one(nav, inter, clock)
-    assert nav.screen.id == "result" and "Quick cast" in all_text(nav) and find_button(nav, "Quick cast!")
-    assert nav.screen.refresh_every  # the countdown ticks
-    await click(nav, inter, "Quick cast!")
-    cast = nav.screen.cast
-    assert nav.screen.id == "fish" and cast.quick and cast.bite_at == clock[0] and cast.water is not None
-    assert cast.status(clock[0]) == "bite"  # already biting: no wait
-    await click(nav, inter, "Pull up the line")
-    await reel_in(nav, inter, cast)
-    assert nav.screen.id == "result" and "You caught a" in all_text(nav)
-    assert "Quick cast" not in all_text(nav)  # a Quick cast never offers another
-    assert await user.item_quantity("fish_cod") >= 2
-
-
-async def test_without_the_stat_nothing_is_offered(db, clock, monkeypatch):
-    clock[0] = T0
-    _, nav, inter = await hook_screen(db, clock, monkeypatch, enchant=0)
-    await land_one(nav, inter, clock)
-    assert nav.screen.id == "result" and "Quick cast" not in all_text(nav)
-
-
-async def test_the_mastery_node_offers_too(db, clock, monkeypatch):
-    clock[0] = T0
-    _, nav, inter = await hook_screen(db, clock, monkeypatch, enchant=0, mastery=["double_hook"])
-    await land_one(nav, inter, clock)
-    assert find_button(nav, "Quick cast!")
-
-
-async def test_ignoring_or_missing_the_offer_costs_nothing_and_keeps_hot_streak(db, clock, monkeypatch):
-    clock[0] = T0
-    user, nav, inter = await hook_screen(db, clock, monkeypatch, mastery=["hot_streak"])
-    await land_one(nav, inter, clock)
-    assert (await user.skill("fishing")).streak == 1
-    await click(nav, inter, "Continue")  # ignored
-    assert nav.screen.id == "fish" and nav.screen.cast is None and (await user.skill("fishing")).streak == 1
-    await land_one(nav, inter, clock)
-    clock[0] += DH.window_seconds + RULES.bite.grace + 5  # too late
-    await click(nav, inter, "Quick cast!")
-    assert nav.screen.id == "fish" and nav.screen.cast is None and (await user.skill("fishing")).streak == 2
-    assert "passed" in all_text(nav)
-
-
-async def test_a_boss_landing_never_offers_a_quick_cast(db, clock, monkeypatch):
-    clock[0] = T0
-    user, nav, inter = await hook_screen(db, clock, monkeypatch)
-    await click(nav, inter, "Cast")
-    cast = nav.screen.cast
-    f.make_boss(cast, REG.fishing.boss.bosses[0].name, RULES, Random(3))
-    clock[0] = cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    await reel_in(nav, inter, cast)
-    assert nav.screen.id == "result" and "Quick cast" not in all_text(nav) and nav.screen.origin.offer is None
-
-
 async def test_a_quick_cast_is_always_a_plain_fish_in_the_same_water(db):
     user = await player()
     stats = await f.rod_stats(user)
@@ -2185,71 +1474,6 @@ async def test_a_quick_cast_is_always_a_plain_fish_in_the_same_water(db):
 
 
 # ---- every chest button answers the click ------------------------------------------------------------------------------
-async def chest_page(db_user_id=1):
-    """The hub on a chest that has been pulled up and is waiting for its numbers."""
-    from cococap.models.skills.fishing import TreasureState
-
-    user, nav, inter = await open_fishing(db_user_id)
-    await user.update_skill("fishing", lambda s: setattr(s, "treasure", TreasureState(code="4815", armed_until=T0 + 600)))
-    screen = nav.screen
-    screen.rng = LuckyButNoBoss(1)
-    await click(nav, inter, "Cast")
-    assert screen.cast.chest
-    return user, nav, inter
-
-
-async def click_counting(nav, inter, label) -> int:
-    """Click a button and count how many times Discord was answered (it needs exactly one)."""
-    r = inter.response
-    for m in (r.edit_message, r.send_modal, r.send_message, r.defer):
-        m.reset_mock()
-    await find_button(nav, label).callback(inter)
-    return sum(m.await_count for m in (r.edit_message, r.send_modal, r.send_message, r.defer))
-
-
-async def test_every_chest_button_acknowledges_the_interaction(db, clock):
-    user, nav, inter = await chest_page()
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    assert "treasure chest" in all_text(nav)
-    assert nav.screen.refresh_every is None  # nothing on the page changes by itself: no redraws to swap the buttons under the player
-    for label in ("Enter the numbers", "Leave it"):
-        assert await click_counting(nav, inter, label) == 1, label
-        if label == "Leave it":
-            break
-    # (the chest is gone; start again for the modal answers)
-    user, nav, inter = await chest_page(2)
-    clock[0] = nav.screen.cast.bite_at + 1
-    await nav.screen.nav.refresh(inter)
-    await click(nav, inter, "Pull up the line")
-    for guess in ("0000", "4815"):
-        assert await click_counting(nav, inter, "Enter the numbers") == 1
-        inter.response.edit_message.reset_mock()
-        await inter.response.send_modal.await_args.args[0]._handler(inter, guess)
-        assert inter.response.edit_message.await_count == 1, guess
-
-
-async def test_a_slow_self_refresh_is_never_cancelled_so_the_buttons_it_sent_stay_known(db, clock, monkeypatch):
-    """Cancelling an edit that Discord still applies leaves the message with button ids the bot never stored: every click then fails."""
-    import asyncio
-
-    from cococap.ui import nav as nav_module
-
-    monkeypatch.setattr(nav_module, "TICK_EDIT_TIMEOUT", 0.01)
-    user, nav, inter = await open_fishing()
-    finished = []
-
-    async def slow_edit(**kwargs):
-        await asyncio.sleep(0.05)
-        finished.append(kwargs)
-
-    nav.message = type("M", (), {"edit": staticmethod(slow_edit)})()
-    with pytest.raises(asyncio.TimeoutError):
-        await nav._push()  # we stop waiting...
-    assert await nav._push() is False  # ...a second one waits its turn instead of piling on...
-    await asyncio.sleep(0.1)
-    assert len(finished) == 1  # ...and the slow edit still went through
 
 
 # ---- Megaladegalodon (Ahna's mega shark) -------------------------------------------------------------------------------------------------

@@ -10,7 +10,6 @@ from cococap.registry import get_registry
 from cococap.services import community, market
 from cococap.user import User
 from tests.conftest import set_columns
-from tests.test_hub import all_text, choose, click, hub, select_named
 
 REG = get_registry()
 MERCHANT = REG.market.merchant
@@ -123,19 +122,6 @@ async def test_too_poor_is_refused_and_nothing_changes(db):
     assert not (await market.stock(user, "merchant", NOW))[0].bought
 
 
-async def test_both_market_panes_show_the_offers_and_buy(db):
-    user = await rich()
-    await reach(user, "rust_belt")
-    nav, inter = await hub("shop", tab="merchant")
-    assert "Restocks in" in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Pick a part"), "2")
-    await click(nav, inter, "Buy")
-    assert "Bought" in all_text(nav)
-    assert (await market.stock(user, "merchant", NOW))[2] is not None
-    nav, _ = await hub("shop", tab="black_market")
-    assert "Restocks in" in all_text(nav)  # (the test world opens every shop; the gate is tested above)
-
-
 def test_markets_never_sell_end_game_parts():
     """Owner: tier 7 and 8 parts come from drops only; no shop stocks them."""
     for cfg in (MERCHANT, BLACK):
@@ -162,14 +148,6 @@ async def test_each_area_shop_sells_its_own_tier_with_one_random_trait_at_a_prem
     assert part.template_id == "part_base" and part.rolled["tier"] == 1 and len(part.traits) == rules.traits
     assert tuple(part.traits) == shown  # you get exactly the traits you were shown
     assert before - user.purse == (await market.area_parts(user)).price
-
-
-async def test_the_area_shop_shows_each_parts_traits_before_you_buy(db):
-    user = await rich()
-    await reach(user, REG.areas.areas[1].id)
-    nav, inter = await hub("shop", tab="parts")
-    names = [REG.smithing.trait(t).name for t in await market.area_next(user, "trim")]
-    assert all(n in all_text(nav) for n in names)
 
 
 async def test_wild_drops_never_give_tier_one():

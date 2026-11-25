@@ -10,7 +10,7 @@ import pytest
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.services import combat, community, forge, inventory, named_weapons, quests, smithing
-from cococap.ui import flair
+from cococap import flair
 from cococap.user import User
 from tests.test_forge import stand_in
 

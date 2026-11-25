@@ -11,7 +11,7 @@ from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import PART_TIERS, NamedPart
 from cococap.services import smithing
-from cococap.ui import flair
+from cococap import flair
 from cococap.user import User
 
 

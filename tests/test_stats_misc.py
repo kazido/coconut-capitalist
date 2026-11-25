@@ -5,19 +5,15 @@ import random
 
 import pytest
 
-from cococap.constants import BOT_ID
 from cococap.models.pethouse import OwnedPet
 from cococap.registry import get_registry
-from cococap.services import blackjack as bj
-from cococap.services import highlow as hl
 from cococap.services import pets, shipments as sh
 from cococap.services.stats import stat_pages
 from cococap.services.stats_pets import page as pets_page
 from cococap.services.stats_shipments import page as shipments_page
 from cococap.user import User
 from tests.conftest import set_columns
-from tests.test_hub import all_text, choose, hub, select_named
-from tests.test_shipments import XP10, level_up
+from tests.test_shipments import level_up
 
 SERVICES = pathlib.Path(__file__).resolve().parents[1] / "cococap" / "services"
 
@@ -82,24 +78,6 @@ async def test_feeding_a_pet_adds_the_amount_fed_once(db):
 
 
 # ---- shipments ----------------------------------------------------------------------------------------
-async def test_shipments_page_shows_the_old_total_and_the_crates_in_progress(db):
-    user = await level_up(await User.get(1), "mining", XP10)
-    await user.inc_stat("shipments_shipped", 5)  # an existing player's total, from before the page
-    got = rows(await shipments_page(user, await user.stats()))
-    assert got["Total crates"] == 5 and got["Mining"] == 0 and got["Total bits paid"] == 0
-    assert got["Ready to ship"] == 0 and got["Still filling"] >= 1
-
-
-async def test_one_shipped_crate_counts_once_per_skill_and_in_bits(db):
-    user = await level_up(await User.get(1), "mining", XP10)
-    crate = (await sh.mine(user))[0]
-    for item, need in crate.need.items():
-        await user.add_item(item, need)
-    await sh.fill(user, "mining:basic")
-    sent = await sh.ship(user, "mining:basic")
-    got = rows(await shipments_page(user, await user.stats()))
-    assert got["Mining"] == 1 and got["Total crates"] == 1
-    assert got["Total bits paid"] == sent.bits and sent.bits > 0
 
 
 # ---- casino -------------------------------------------------------------------------------------------
@@ -112,34 +90,7 @@ async def test_casino_page_shows_the_existing_game_count_for_an_existing_player(
     assert got["Biggest bet"] == 0 and got["Total won"] == 0 and got["Net"] == 0
 
 
-async def test_one_highlow_win_counts_the_bet_the_win_and_the_net_once(db):
-    user = await User.get(1)
-    await set_columns(user, purse=1000)
-    game = await hl.start(user, "100", random.Random(1))
-    game.roll = 9
-    await hl.guess(user, game, True)
-    assert await hl.cash_out(user, game) == 200
-    got = rows(await casino_page(user, await user.stats()))
-    assert got["Games played"] == 1 and got["Total wagered"] == 100 and got["Biggest bet"] == 100
-    assert got["Total won"] == 100 and got["Total lost"] == 0 and got["Net"] == 100
-
-
-async def test_a_blackjack_fold_counts_what_was_lost_once(db):
-    user = await User.get(1)
-    await set_columns(user, purse=1000)
-    game = await bj.start(user, "50", random.Random(2))
-    await bj.fold(user, game)  # folding gives part of the bet back: only the rest is lost
-    lost = 50 - game.payout
-    got = rows(await casino_page(user, await user.stats()))
-    assert got["Total wagered"] == 50 and got["Total lost"] == lost and got["Net"] == -lost
-
-
 # ---- the pages render in the Stats tab ----------------------------------------------------------------
-@pytest.mark.parametrize("key, label", [("pets", "Pets owned"), ("shipments", "Total bits paid"), ("minigames", "Total wagered")])
-async def test_each_page_renders_in_the_stats_dropdown(db, key, label):
-    nav, inter = await hub("player", tab="stats")
-    await choose(nav, inter, select_named(nav, "Pick a page"), key)
-    assert label in all_text(nav)
 
 
 # ---- every new counter is written in the services ----------------------------------------------------

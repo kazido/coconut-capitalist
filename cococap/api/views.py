@@ -5,7 +5,7 @@ from collections.abc import Mapping
 
 from cococap.registry import Item, get_registry
 from cococap.services.mining import MineRun
-from cococap.ui import flair
+from cococap import flair
 
 _TOKEN = re.compile(r"<(a?):\w+:(\d+)>")
 

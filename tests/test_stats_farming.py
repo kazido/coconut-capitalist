@@ -6,7 +6,6 @@ from cococap.services import farming as f
 from cococap.services import stats_farming
 from cococap.user import User
 from tests.test_farming import HOUR, MARKET_OPEN, SURE, T0, registry_with, ripe_farm, with_can
-from tests.test_hub import all_text, choose, hub, select_named
 
 REG = get_registry()
 RULES = REG.farming
@@ -76,9 +75,3 @@ def test_every_new_counter_is_written_in_the_services():
         assert name in services, name
 
 
-async def test_the_farming_page_renders_in_the_stats_tab(db):
-    user = await User.get(1)
-    await user.inc_stat("tends", 3)
-    nav, inter = await hub("player", tab="stats")
-    await choose(nav, inter, select_named(nav, "Pick a page"), "farming")
-    assert "Tends: `3`" in all_text(nav)

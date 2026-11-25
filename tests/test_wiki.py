@@ -2,7 +2,6 @@ import pytest
 
 from cococap.registry import get_registry
 from cococap.services import fishing, wiki
-from tests.test_hub import all_text, choose, click, find_button, hub, select_named
 
 REG = get_registry()
 
@@ -93,36 +92,6 @@ def test_every_item_can_be_found_by_browsing_its_skill():
     assert seen == {i for i, item in REG.items.items() if not item.star_of}  # (star variants sit under their base item)
 
 
-async def test_the_wiki_screen_switches_topics_and_looks_items_up(db):
-    nav, inter = await hub("wiki")
-    assert "Two currencies" in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Pick a topic"), "pets")
-    assert "found in the wild" in all_text(nav) and "Wiki: Pets" in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Pick a topic"), "items")
-    await choose(nav, inter, select_named(nav, "Pick a skill"), "fishing")
-    await choose(nav, inter, select_named(nav, "Pick an item"), "fish_cod")
-    page = all_text(nav)
-    assert "Cod" in page and "Rarity" in page
-
-
-async def test_item_lists_longer_than_a_menu_get_pages(db):
-    assert len(wiki.items_for("fishing", REG)) > 25  # (more fish, bait and fishing gear than one menu holds)
-    nav, inter = await hub("wiki", topic="items", skill="fishing")
-    assert find_button(nav, "1/2")
-    first = {o.value for s in nav.walk_children() if getattr(s, "placeholder", "").startswith("Pick an item") for o in s.options}
-    await click(nav, inter, None, "▶️")
-    menu = next(s for s in nav.walk_children() if getattr(s, "placeholder", "").startswith("Pick an item"))
-    assert "(2/2)" in menu.placeholder and not first & {o.value for o in menu.options}  # the second page has the rest
-    assert len(first) + len(menu.options) == len(wiki.items_for("fishing", REG))
-
-
-async def test_the_wiki_is_on_the_more_page_and_the_command_opens_it(db):
-    nav, inter = await hub("more")
-    assert "Wiki" in all_text(nav)
-    opened, _ = await hub("wiki", topic="items", skill="fishing", item="fish_marlin")
-    assert "Blue Marlin" in all_text(opened)
-
-
 def test_the_foraging_page_explains_styles_and_wear_without_giving_the_answers_away():
     page = all_blocks("foraging")
     assert "chop style" in page and "Overhead" in page and "Sidecut" in page and "Undercut" in page and "Grain notes" in page
@@ -168,24 +137,6 @@ def test_the_wiki_tells_you_the_best_water_for_every_fish():
     best, chance = fishing.where_to_catch(eel.id, REG)[0]
     assert all(chance >= c for _, c in fishing.where_to_catch(eel.id, REG)) and f"Max odds in {best.emoji} {best.name}" in page
     assert "casts" in page and "Needs fishing level" in page
-
-
-async def test_looking_up_a_fish_says_where_it_is_caught_not_a_raw_drop_rate(db):
-    from cococap.services import fishing
-
-    nav, inter = await hub("wiki")
-    await choose(nav, inter, select_named(nav, "Pick a topic"), "items")
-    await choose(nav, inter, select_named(nav, "Pick a skill"), "fishing")
-    for fish_id in ("fish_muskie", "fish_cod", "fish_golden_koi"):
-        nav.screen.item = fish_id
-        await nav.screen.nav.refresh(inter)
-        page = all_text(nav)
-        best, chance = fishing.where_to_catch(fish_id, REG)[0]
-        assert "Where to catch it" in page and f"Max odds in {best.emoji} {best.name}" in page and "Drop Rate" not in page, fish_id
-        assert "Size" in page
-    nav.screen.skill, nav.screen.item = "foraging", "food_acorn_mix"
-    await nav.screen.nav.refresh(inter)
-    assert "Drop Rate" in all_text(nav) and "Pet xp" in all_text(nav)  # other things still show their drop rate
 
 
 def test_the_fishing_page_explains_double_hook():

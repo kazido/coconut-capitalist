@@ -1,92 +1,73 @@
 # Coconut Capitalist: guide for Claude
 
-A Discord game bot (discord.py 2.7, Components V2). Skills (mining, fishing, foraging, farming; combat is PAUSED), pets, shipments,
-trading, parties, casino and minigames, one shared economy.
+An economy/adventure game being rebuilt as an app: a Mac app (Tauri; the same build runs in a browser) where each skill is a real-time
+scene, over a Python game server and rules engine. Skills (mining, fishing, foraging, farming; combat is PAUSED), tools and smithing,
+crafting, pets, shipments, quests, one shared economy. The Discord bot was cut from this branch on 2026-11-25 (it lives on `master`);
+it comes back later as a progress/AFK companion.
 
 This file loads every turn, so it stays short. More detail loads only when needed:
-- `.claude/rules/*.md`: path-scoped rules that load when you touch matching files (data model, configs/balance, screens, DB, not-dead-code).
-- `.claude/skills/`: workflows (`delegate`, `add-item`, `ui-tweak`, `balance-check`, `remove-item`, `tidy-docs`, ...).
-- `docs/STATUS.md` (current state, short; read when resuming work), `docs/IDEAS.md` (the user's inbox), `docs/DESIGN.md`
-  (HUGE: never read it whole or at session start; Grep for the system's heading, read only that section).
-- Plans for new work go in `docs/plans/` (one file each, with a `Status:` line). **Staleness rule:** when work merges, in the same commit
-  delete its plan, remove its line from STATUS.md and fix any doc it made wrong. History lives in git, not in docs.
+- `.claude/rules/*.md`: path-scoped rules (data model, configs/balance, DB). `.claude/skills/`: workflows (`add-item`, `remove-item`,
+  `balance-check`, `delegate`, `finish-feature`, `tidy-docs`, ...).
+- `docs/STATUS.md` (what is true now; read when resuming), `docs/IDEAS.md` (the owner's inbox), `docs/DESIGN.md` (the systems, short),
+  `docs/DEVELOPING.md` (setup, run, architecture, DB).
+- Plans go in `docs/plans/` (one file each, `Status:` line first). The direction: `docs/plans/app-first.md`; skill briefs:
+  `docs/plans/app-phase1-briefs.md`. **Staleness rule:** when work merges, in the same commit delete or update its plan, fix STATUS.md
+  and any doc it made wrong. History lives in git, not in docs.
 
-## This folder: the `app` branch (`../coconut-capitalist-next`, a worktree of the main repo)
+## Branches and folders (keep it this simple)
 
-The app is now the main game; the Discord bot becomes a progress/AFK companion. Plan: `docs/plans/app-first.md` (read it first).
-- Client in `app/` (Vite + TS + Preact; Phaser for scenes; Tauri for Mac/Windows; the same build runs in the browser). Server: `cococap/api/`.
-- Python: `/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python` (the venv lives in the master checkout). Rust/cargo:
-  `/opt/homebrew/opt/rustup/bin` (Homebrew rustup; not on PATH by default). Dev save: `data/dev.db` (a copy; NEVER point this folder at
-  the live `../coconut-capitalist/data/cococap.db`). Start both with the `api-dev` and `app` entries in `.claude/launch.json`, then play
-  in the browser pane; screenshots are how work is shown to the owner.
-- This branch is rough development; it merges into `master` only when the owner says the app is ready. Agents work on short
-  `app-<skill>` branches off `app` in their own worktrees (owner approved), merged here by the lead.
-- The Windows paths and `.venv/Scripts` below are from the owner's old Windows setup; on this Mac use the paths above.
+- `app` = the game. Its checkout is `/Users/ellalbrys/Coding/coconut-capitalist-next`: that is where the owner runs `./play`.
+- Work happens on a short branch off `app` (one per task, in its own worktree), merged into `app` with `git merge --no-ff` once the
+  owner says yes. Then the branch is deleted.
+- `master` = the old Discord bot and the live save (`../coconut-capitalist/data/cococap.db`). Do not touch it. `history/pre-ai` is never
+  changed. No other long-lived branches without asking. `app` merges into `master` only when the owner says the app is ready.
 
-## How the lead works (usage is tight)
+## How to work (usage is tight)
 
-- Default model is Sonnet; Opus only for hard design. Do small changes (<= ~3 files) inline: no plan mode, no subagents, no `delegate` skill.
-  Each subagent re-pays the whole baseline context, so delegate (`worker`/`tester`/`writer`, pre-approved) only for large self-contained work,
-  and load the `delegate` skill then.
-- For a new feature, ask the user ONE design question before building. Plan mode only for big features.
-- graphify is the way to find code in big changes; for small ones Grep is enough. Read only the hunks you need, once.
+- Default model is Sonnet; Opus only for hard design. Do small changes (<= ~3 files) inline: no plan mode, no subagents. Delegate
+  (`worker`/`tester`/`writer`) only for large self-contained work, with the `delegate` skill.
+- For a new feature, ask the owner ONE design question before building; plan mode (write the plan, get approval) only for big features.
+- **The owner tests the app themself** (`./play`). Do NOT take screenshots or drive the browser to check app work.
+- Grep to find code; read only the hunks you need, once.
 
-## Hard rules (the user set these; do not break them)
+## Hard rules (the owner set these)
 
-- **Branches (3 total, no others without asking).** `master` = stable and public; its checkout (`C:\Users\Bryson\Documents\Coding\coconut-capitalist`)
-  is the integration point and the ONLY place the bot runs and `data/` lives. `design` (features, systems, balance, configs, services; worktree
-  `..\coconut-capitalist-design`) and `ops` (Discord server upkeep: cleanup, janitor jobs, startup hooks; worktree `..\coconut-capitalist-ops`).
-  ART (emoji, sprites, art pipeline) has no branch: done directly on `master`; the owner approves a sprite before it is committed.
-  One Claude session per folder. `history/pre-ai` is never changed.
-- **Ownership:** art on `master` owns `art/` and emoji files; `ops` owns janitor/cleanup code and its startup hook; `design` owns everything
-  else. `configs/items.toml` is shared: keep edits small and land them soon.
-- **Landing work:** in your worktree `git merge master` often. To land: merge master in, run the targeted tests + ruff (FULL suite only if
-  the user asks or the registry/loader shape changed), show the user the summary, and on their yes run `git merge --no-ff <branch>` in the
-  master checkout. A change that removes/renames item ids or changes the registry shape lands on `master` FIRST and alone, then the other
-  branch syncs. Art may PROPOSE removing items; design decides.
 - **Commit after every commit-worthy change without asking.** Detailed messages, ending with the harness attribution line.
-- **Never push unless the user says so.** Push only `master`: `git push origin master`.
-- **Design before big features** (plan mode: explore, write the plan, get approval, then build). Small fixes: just do them.
-- **Tests, cheaply:** run only the tests the graph links to the change (see the `delegate` skill), as
-  `pytest -q -p no:cacheprovider --tb=line <files>`; backup `python -m scripts.quick_tests`. FULL suite only when the user asks:
-  `python -m scripts.full_tests` with `run_in_background: true`, then read `.full_tests_last.txt` ONCE. Never poll, never paste long output.
-  If something fails on `master` too, say so and do not chase it.
-- Never write secrets (tokens, DB logins) into files, docs or commits.
-- Back up `data/cococap.db` (copy into `data/backups/`) before anything that touches it.
-- Scripted edits: Python string replaces or the Edit tool, not `sed -i`.
+- **Never push unless the owner says so.**
+- **Tests, cheaply:** only the tests for what you changed, `pytest -q -p no:cacheprovider --tb=line <files>`, plus `ruff check .` and
+  `npm --prefix app run check`. The full suite only when the owner asks. Early on, prefer no new tests over many: the game is young.
+- Never write secrets (tokens, logins) into files, docs or commits.
+- Never point anything at the live save. The dev save is `data/dev.db` (a copy); back it up (`data/backups/`) before touching it.
+- Scripted edits: Python string replaces or the Edit tool, not `sed -i`. Scratch files go in the session scratchpad, never the repo.
 
-## Environment
+## Environment (this Mac)
 
-- Python 3.12 in `.venv` (master checkout only): always `.venv/Scripts/python.exe` (system python has no `tomllib`). From a worktree run
-  `C:/Users/Bryson/Documents/Coding/coconut-capitalist/.venv/Scripts/python.exe -m pytest` with the worktree as cwd.
-- Lint: `.venv/Scripts/ruff check .` (must stay clean). Full suite ~55 s, ~1580 tests, all should pass; known noise: none.
-- Scratch files, sims and one-off scripts go in the session scratchpad, never in the repo.
-- Start the bot: `README.md` and `docs/HOSTING.md`. `config.ini`/`.env` hold settings (never commit real tokens).
+- Python: `/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python` (the venv lives in the master checkout; system python has no
+  `tomllib`). Ruff: `.../.venv/bin/ruff`. Rust/cargo: `/opt/homebrew/opt/rustup/bin`. A worktree without `app/node_modules` can link the
+  `app` checkout's (same `package.json`).
+- `./play` (server on 8766 + app on 5175), `./play browser`, `./play stop`. Client edits are live; server edits need `./play` again.
 
-## Architecture (data first, rules without Discord, thin UI)
+## Architecture (data first, rules without UI, thin server, thin client)
 
 ```
 configs/*.toml      balance + content as data (items, tools, fishing, mining, foraging, farming, mastery, pets, shipments, ...)
-cococap/registry/   models.py = pydantic (frozen) models for every config; loader.py builds the Registry (`get_registry()`); validates links
-cococap/services/   the RULES. No discord objects. One module per system (mining, fishing, foraging, farming, shipments, trade, ...). All take a `User`.
-cococap/models/     player state as pydantic documents stored in the DB (skills/*.py per skill, pethouse.py, settings.py, instance.py)
-cococap/db/         SQLAlchemy tables, queries, migration helpers. Alembic migrations in `migrations/versions/`
-cococap/user.py     `User`: the one object every service takes (bits, items, tool instances, skills, settings, stats...)
-cococap/screens/    the hub UI: one `Screen` subclass per page; `screens/__init__.py` lists them all
-cococap/ui/         Navigator/Screen/Page/Result (nav.py), components, modals, tabs.py, flair.py (rare-drop banners)
-cococap/exts/       thin slash-command cogs (most just open a screen)
-utils/              old shared helpers still in use
-scripts/            balance.py (sims), import_mongo.py (one-time old-player migration)
-tests/              real SQLite fixture `db` (tests/conftest.py), no DB mocking; UI helpers in tests/test_hub.py
+cococap/registry/   models.py = pydantic (frozen) models for every config; loader.py builds the Registry (`get_registry()`) and validates links
+cococap/services/   the RULES, one module per system. All take a `User`. Never import the API or the client.
+cococap/models/     player state stored in the DB (skills/*.py per skill, pethouse.py, settings.py, instance.py)
+cococap/db/         SQLAlchemy tables and queries; Alembic migrations in `migrations/versions/`
+cococap/user.py     `User`: bits, items, tool instances, skills, settings, stats
+cococap/api/        FastAPI game server: one router per skill/area, JSON views in views.py, live feed in live.py
+app/                the client: src/pages (one per page), src/scenes (Phaser), src/ui (keys, motion, Icon), src/theme (tokens)
+scripts/            balance.py (sims), test runners. tests/: real SQLite fixture `db`, no DB mocking; API tests use httpx.
 ```
 
-Flow of a click: Discord interaction -> `Screen` handler -> `services.*` function (rules, DB) -> `screen.refresh(interaction, note)` redraws.
-Rules never import discord; screens never contain game rules. Player-facing errors are `GameRuleError`s (`cococap/errors.py`).
+**The skill-check rule:** the server rolls what is on the line when an action starts; the app plays it and reports plain numbers; the
+server clamps them and decides. No client number may mint loot. Player-facing errors are `GameRuleError`s (`cococap/errors.py`).
 
 ## Style
 
-- Plain, readable code and comments that say WHY. Tests read numbers from the registry, never hard-code a configured value.
-  Mutation-check important rules (copy the file, break the rule, see a test fail, restore the copy; NEVER `git checkout` over uncommitted work).
-- Keep screens uncluttered: fewer buttons, detailed dropdowns with emojis for variants, one concept per page. Tiers as TX, no rarity names in item labels
-  ('Base Part (T1)'); an emoji on every dropdown option that has one.
-- Final replies: short, plain language, say what changed and what is not verified. Never say you cannot test in Discord or that the bot needs a restart: the user knows.
+- Plain, readable code; comments say WHY. Tests read numbers from the registry, never hard-code a configured value.
+- App pages: uncluttered, one concept per page, every action has a key (shown on screen), big readable art. Tiers as TX, no rarity names in
+  item labels ('Base Part (T1)'). Use the Phase 0 kit (SceneFrame, PhaserView + bridge, useKeys, Icon, motion, tokens); effects must be
+  skippable with Low effects.
+- Final replies: short, plain language, say what changed and what is not verified.

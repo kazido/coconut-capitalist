@@ -9,8 +9,3 @@ Find a reason to craft more than one of each fuel. Don't want to have to pay fue
 Add more ways to interact with the Reactor. Like depositing ores for temporary boosts. +wyrmhole chances, +special mine chance, +xp, etc.
 
 WOULD LIKE TO AVOID LINEAR SKILLS. I want skills to tie into each other somehow. Maybe Reactor could also give bonuses to fishing and foraging if stronger gems are put into it. Maybe Releaf foundation can give bonuses to other skills when it's filled. Maybe fishing could have something similar too. Not all need to have a direct tie in, but cool ideas like that will go far.
-
-## Testing notes (2026-11-19)
-
-- Art (master): smithing icon; icons for all accessories; a `ui_restricted` icon (restricted parts use the fallback glyph for now).
-

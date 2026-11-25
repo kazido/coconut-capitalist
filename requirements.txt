@@ -1,7 +1,5 @@
 # Direct runtime dependencies only. The source of truth is pyproject.toml:
 #   uv pip install -e ".[dev]"
-discord.py>=2.7,<2.8
-pydis-core>=11.5,<12
 sqlalchemy[asyncio]>=2.0,<3
 aiosqlite>=0.20
 alembic>=1.13,<2
@@ -12,6 +10,3 @@ websockets>=12
 argon2-cffi>=23.1
 httpx>=0.27
 python-dotenv>=1.0
-python-dateutil>=2.9
-pytz>=2024.2
-randfacts>=0.22

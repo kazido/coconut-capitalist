@@ -2,15 +2,14 @@
 
 # 🥥 Coconut Capitalist
 
-### An idle-adventure economy game that lives inside Discord
+### An idle-adventure economy game for the Mac (and the browser)
 
-Mine deep, chop trees, reel in giant fish, grow crops, hatch pets and build a coconut empire,
-all from one clean menu that never floods your chat.
+Mine deep, chop trees, reel in giant fish, grow crops, find pets and build a coconut empire.
 
-![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
-![discord.py](https://img.shields.io/badge/discord.py-2.7-5865F2?logo=discord&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![Preact](https://img.shields.io/badge/client-Preact%20%2B%20Phaser-673AB8)
 ![SQLite](https://img.shields.io/badge/SQLite-SQLAlchemy-003B57?logo=sqlite&logoColor=white)
-![Status](https://img.shields.io/badge/status-in%20active%20development-E6B34A)
+![Status](https://img.shields.io/badge/status-rebuilding%20as%20an%20app-E6B34A)
 
 </div>
 
@@ -18,68 +17,37 @@ all from one clean menu that never floods your chat.
 
 ## ✨ What is it?
 
-**Coconut Capitalist** is a Discord bot that turns your server into a tiny economy. Type `/play` and you get **one
-menu** that links to everything: skills, shop, inventory, pets, trading, parties and more. No wall of commands to
-learn, and no spam: the menu edits itself as you move around.
-
-Everything you earn is yours to spend, trade, craft and show off. Rare finds get their own spotlight screen, and every
-item has a hand-drawn pixel-art icon in a border coloured by its rarity.
+Coconut Capitalist started as a Discord bot and is being rebuilt as a real game: a Mac app (the same build runs in a browser) where every
+skill is a small real-time scene you play with the keyboard. The economy, items, tools, crafting and progression carry over; the way each
+skill plays is being redesigned one at a time. (A Discord companion for progress and AFK comes back later.)
 
 ## 🎮 Skills
 
-| | Skill | What you do |
+| | Skill | In the app |
 |---|---|---|
-| ⛏️ | **Mining** | Dig a 30-row shaft one row at a time. Richer ore is harder to dig and builds pressure, so every click is a risk. Find vaults, mini-wyrmholes and glowing reactor gems. Upgrade your **Reactor** and keep a **magnet** fuelled to chase the richest lode. |
-| 🌳 | **Foraging** | Chop trees across 20 zones. Every grain wants a different chop style, so learn the patterns and build a streak. Tree **species** change what falls. Help fell a **community tree** or start a **party tree** with friends. |
-| 🎣 | **Fishing** | Cast a line, hook the bite and reel it in with a timing mini-game. Chase bosses, crack chests, keep field notes and build your fish records. Land a lucky **double hook** for a second catch. |
-| 🌱 | **Farming** | Plant, water and harvest. The weather helps, a daily **market** pays a bonus, and rare deeds unlock more land. |
+| 🎣 | **Fishing** | Charge a cast (farther reaches rarer fish), hook the splash, then fight it: reel against the tension and steer its runs. |
+| ⛏️ | **Mining** | A push-your-luck descent with a strike bar; the side-on Delve is next. |
+| 🌳 | **Foraging** | Being redesigned: read the grain, chop to the rhythm. |
+| 🌱 | **Farming** | Being redesigned: a small farm you walk, water and harvest. |
 
-Every skill has its own **mastery tree** (build your playstyle with points) and a **tool path** that you upgrade from a
-rusty starter to a late-game masterwork. Enchant tools with **scrolls** you find along the way.
+Around them: tools you smith from dropped parts and upgrade, mastery trees, scrolls and enchants, crafting, pets, shipments, quests and a
+world of seven areas.
 
-## 🐾 And everything around it
+## 🚀 Run it
 
-- 🐾 **Pets**: hatch pets from **Familiar Orbs** in three tiers, feed them, level them and bring them along for bonuses.
-- 🛠️ **Workbench**: craft consumables from the things you gather.
-- 🌱 **The Releaf Foundation**: players donate rare drops together; when the forest blooms, everyone benefits for a while.
-- 📦 **Shipments**: fill crates for bits and xp.
-- 🤝 **Trading & parties**: swap items safely, team up for shared trees and boss casts.
-- 🏅 **Ranks & leaderboards**: climb 16 ranks, compare with friends, track your records.
-- 🎲 **Minigames**: blackjack, high-low and more, when you want to gamble a little.
-- 📚 **A built-in wiki and bestiary**: look up any item, fish or rule without leaving Discord.
+```bash
+./play            # the Mac app (dev mode, live edits)
+./play browser    # the same in your browser
+```
 
-## 🎨 The look
-
-- **One live menu.** Built on Discord's newest message components, so pages feel like an app, not a chat.
-- **Pixel-art everything.** More than 190 item icons in a stone cell whose border changes colour with rarity:
-
-  `Common` ⬜ → `Uncommon` 🟩 → `Rare` 🟦 → `Super Rare` 🟪 → `Legendary` 🟧 → `Premium` 🟥 → `Mythical` 🩷
-
-- **Rare-drop moments.** Super rare finds get a full-screen reveal with the drop rate, and the top rarities gently shine.
-
-## 📸 Screenshots
-
-<!-- Add screenshots to docs/screenshots/ and replace the lines below. -->
-
-| The hub | A mine | The inventory |
-|---|---|---|
-| _coming soon_ | _coming soon_ | _coming soon_ |
-
-| A rare drop | The pet house | Foraging |
-|---|---|---|
-| _coming soon_ | _coming soon_ | _coming soon_ |
+Setup, architecture and the database: **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. How the systems work: **[docs/DESIGN.md](docs/DESIGN.md)**.
 
 ## 🧰 Built with
 
-- **Python 3.11+** and **discord.py** (modern components, no message-content hacks)
-- **SQLite** through SQLAlchemy and Alembic migrations, with atomic updates for every player action
-- **TOML game data**: every balance number lives in `configs/`, checked at startup, so tuning never needs a code change
-- A typed, tested rules engine: game logic is plain Python with no Discord objects, covered by **1,800+ tests**
-
-## 🚀 Running your own
-
-Want to host it? The setup guide, architecture notes and database tips are in
-**[docs/DEVELOPING.md](docs/DEVELOPING.md)**.
+- **Python 3.12**: the rules (`cococap/services/`) and a FastAPI game server (`cococap/api/`)
+- **SQLite** through SQLAlchemy and Alembic, with atomic updates for every player action
+- **TOML game data**: every balance number lives in `configs/`, validated at startup
+- **Vite + TypeScript + Preact**, **Phaser** for scenes, **Tauri** for the Mac app (`app/`)
 
 ## 🙏 Credits
 

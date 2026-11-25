@@ -7,7 +7,6 @@ from random import Random
 from cococap.services import mining
 from cococap.services.stats_mining import page
 from cococap.user import User
-from tests.test_hub import all_text, choose, hub, select_named
 
 NEW_NAMES = (
     "mining_mines_entered", "mining_safe_exits", "mining_collapses", "mining_vault_floors", "mining_wyrmholes_found",
@@ -60,10 +59,3 @@ def test_every_new_counter_is_written_in_the_services():
         assert f'"{name}' in src, name
 
 
-async def test_the_mining_page_renders_in_the_stats_tab(db):
-    user = await User.get(1)
-    await user.update_skill("mining", lambda m: setattr(m.stats, "lodes_mined", 7))
-    nav, inter = await hub("player", tab="stats")
-    await choose(nav, inter, select_named(nav, "Pick a page"), "mining")
-    text = all_text(nav)
-    assert "Lodes mined" in text and "Mines entered" in text

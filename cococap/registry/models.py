@@ -1458,31 +1458,6 @@ class FishingRules(_Data):
     fight: FightRules
 
 
-class MinigamePayout(_Data):
-    flashcard_add: int = Field(ge=0)
-    flashcard_sub: int = Field(ge=0)
-    flashcard_mul: int = Field(ge=0)
-    unscramble_per_letter: float = Field(ge=0)
-    sequence_per_element: int = Field(ge=0)
-    trivia_easy: int = Field(ge=0)
-    trivia_medium: int = Field(ge=0)
-    trivia_hard: int = Field(ge=0)
-
-
-class SequenceDifficulty(_Data):
-    easy: int = Field(ge=1)
-    medium: int = Field(ge=1)
-    hard: int = Field(ge=1)
-
-
-class MinigameRules(_Data):
-    daily_cap: int = Field(ge=0)
-    streak_bonus: float = Field(ge=0)
-    streak_bonus_max_steps: int = Field(ge=0)
-    payout: MinigamePayout
-    sequence_difficulty: SequenceDifficulty
-
-
 class ExchangeRules(_Data):
     bits_per_luckbuck: int = Field(ge=1)
     daily_limit: int = Field(ge=0)
@@ -1566,7 +1541,6 @@ class EconomyRules(_Data):
     party_xp_bonus_by_size: list[float] = Field(min_length=1)  # skill xp bonus for a party of 2, 3, ... (the last applies to bigger ones)
     starting_luckbucks: int = Field(ge=0)
     weekly_luckbucks: int = Field(ge=0)
-    minigames: MinigameRules
     exchange: ExchangeRules
 
 

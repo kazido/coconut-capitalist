@@ -12,7 +12,6 @@ from cococap.registry import get_registry
 from cococap.services import farming as f
 from cococap.user import Cooldowns, User
 from tests.test_farm_fields import skip_zone_gate, work_zone
-from tests.test_hub import all_text, choose, click, hub, select_named
 
 REG = get_registry()
 RULES = REG.farming
@@ -446,22 +445,6 @@ async def test_watering_skips_empty_and_ripe_plots(db):
     assert (await f.water(user, T0, REG)).watered == 0
 
 
-async def test_the_farm_page_waters_and_marks_watered_plots(db):
-    from tests.test_hub import all_text, click, find_button, hub
-
-    user = await User.get(1)
-    await with_can(user)
-    nav, inter = await hub("farm")
-    assert "free seeds" in all_text(nav) or "seeds to start" in all_text(nav)  # the welcome gift
-    assert find_button(nav, "Water").disabled  # nothing is planted yet
-    await click(nav, inter, "1 Plant")
-    assert not find_button(nav, "Water").disabled
-    await click(nav, inter, "Water")
-    assert "You watered 1 plot" in all_text(nav)
-    assert find_button(nav, "Water").disabled and "💧" in all_text(nav)  # watered: wait for the next hour
-    assert user
-
-
 # ---- how long will it take? ---------------------------------------------------------------------------------------------------------------
 def test_the_estimate_says_how_long_a_crop_will_take_and_how_lucky_or_unlucky_it_could_be():
     rules = REG.farming
@@ -495,20 +478,6 @@ def _hours_to_grow(cycles, chance, rng):
         hours += 1
         grown += rng.random() < chance
     return hours
-
-
-async def test_the_farm_page_and_the_seed_menu_show_the_wait_before_you_plant(db):
-    user = await User.get(1)
-    await user.add_item("seed_lemon", 2)
-    nav, inter = await hub("farm")
-    menu = select_named(nav, "Seed to plant")
-    lemon = next(o for o in menu.options if o.value == "seed_lemon")
-    assert f"{REG.item('seed_lemon').seed.cycles} cycles" in lemon.description and "~" in lemon.description  # a short wait in the menu
-    await choose(nav, inter, menu, "seed_lemon")
-    await click(nav, inter, "1 Plant")
-    assert "ready in about" in all_text(nav) and "(" in all_text(nav)  # the full range once, when you plant
-    line = next(l for l in all_text(nav).split("\n") if l.startswith("**1**"))
-    assert "~" in line and "about" not in line and "(" not in line  # the plot's own line stays short
 
 
 # ---- the watering can ---------------------------------------------------------------------------------------------------------------------
@@ -593,77 +562,6 @@ async def many_plots(monkeypatch, plots=18):
     await user.update_skill("farming", lambda m: [setattr(getattr(m.farm, f"plot_{n}"), "unlocked", True) for n in range(1, plots + 1)])
     await with_can(user)
     return user
-
-
-async def test_a_farm_of_one_page_has_no_page_controls(db):
-    nav, _ = await hub("farm")
-    labels = {b.label for b in buttons_of(nav)}
-    assert "Plant all" in labels and not any((l or "").startswith("Page") for l in labels)
-
-
-def buttons_of(nav):
-    from tests.test_hub import buttons
-
-    return buttons(nav)
-
-
-async def test_more_than_nine_plots_make_pages_and_each_page_shows_its_own_plots(db, monkeypatch):
-    await many_plots(monkeypatch)
-    nav, inter = await hub("farm")
-    text = all_text(nav)
-    assert "Plots 1-9" in text
-    labels = [b.label for b in buttons_of(nav)]
-    assert "Page 1/2" in labels and "9 Plant" in labels and "10 Plant" not in labels
-    assert next(b for b in buttons_of(nav) if b.label == "Prev").disabled and not next(b for b in buttons_of(nav) if b.label == "Next").disabled
-    await click(nav, inter, "Next")
-    labels = [b.label for b in buttons_of(nav)]
-    assert "Page 2/2" in labels and "10 Plant" in labels and "18 Plant" in labels and "1 Plant" not in labels
-    assert next(b for b in buttons_of(nav) if b.label == "Next").disabled and "Plots 10-18" in all_text(nav)
-    await click(nav, inter, "Prev")
-    assert "Page 1/2" in [b.label for b in buttons_of(nav)]
-
-
-async def test_plant_page_plants_only_the_plots_on_the_page_you_are_looking_at(db, monkeypatch):
-    user = await many_plots(monkeypatch)
-    await user.add_item("seed_apple", 30)
-    nav, inter = await hub("farm")
-    await click(nav, inter, "Plant page")
-    farm = (await user.skill("farming")).farm
-    assert [bool(getattr(farm, f"plot_{n}").crop_id) for n in range(1, 19)] == [True] * 9 + [False] * 9
-    assert await user.item_quantity("seed_apple") == 30 - 9 + 3  # (and the three starter seeds)
-    await click(nav, inter, "Next")
-    await click(nav, inter, "Plant page")
-    farm = (await user.skill("farming")).farm
-    assert all(getattr(farm, f"plot_{n}").crop_id for n in range(1, 19))
-
-
-async def test_harvest_all_and_water_work_across_every_page(db, monkeypatch):
-    user = await many_plots(monkeypatch)
-    await user.add_item("seed_apple", 30)
-    for number in (2, 14):
-        await f.plant(user, number, "seed_apple", now=T0, registry=REG)
-        await user.update_skill("farming", lambda m, n=number: setattr(getattr(m.farm, f"plot_{n}"), "can_harvest", True))
-    nav, inter = await hub("farm")
-    await click(nav, inter, "Harvest all")
-    farm = (await user.skill("farming")).farm
-    assert not farm.plot_2.can_harvest and not farm.plot_14.can_harvest and "You got" in all_text(nav)
-
-
-async def test_every_plot_of_the_big_farm_can_be_stored(db, monkeypatch):
-    user = await many_plots(monkeypatch, 27)
-    await user.add_item("seed_apple", 1)
-    await f.plant(user, 27, "seed_apple", now=T0, registry=REG)
-    assert (await user.skill("farming")).farm.plot_27.crop_id == "seed_apple"
-    nav, inter = await hub("farm")
-    assert "Page 1/3" in [b.label for b in buttons_of(nav)]
-
-
-async def test_a_page_number_beyond_the_last_page_falls_back_to_the_last_one(db, monkeypatch):
-    await many_plots(monkeypatch)
-    nav, inter = await hub("farm")
-    nav.screen.page = 7  # (say a plot count shrank, or a stale click)
-    await nav.screen.nav.refresh(inter)
-    assert "Page 2/2" in [b.label for b in buttons_of(nav)] and nav.screen.page == 1
 
 
 # ---- Mastery capstones: Evergreen, Heirloom, Haggler -----------------------------------------------------------------------------------------------
@@ -790,22 +688,3 @@ def test_byproducts_are_a_fair_share_of_what_each_crop_earns_an_hour():
     assert RULES.byproduct_rolls[-1] > RULES.byproduct_rolls[0]  # bigger crops, bigger byproducts
 
 
-async def test_the_farm_page_has_a_tend_button_that_wakes_up_when_something_grew(db):
-    nav, inter = await hub("farm")
-    assert find_button_named(nav, "Tend").disabled
-    user = await User.get(1)
-    await with_can(user)
-    await growing(user, cycle=2)
-    nav, inter = await hub("farm")
-    assert not find_button_named(nav, "Tend").disabled
-    await click(nav, inter, "Tend")
-    assert "You tended" in all_text(nav)  # the list page (or the plain note when nothing dropped)
-    if nav.screen.id == "result":
-        await click(nav, inter, "Back to the farm")
-    assert find_button_named(nav, "Tend").disabled
-
-
-def find_button_named(nav, label):
-    from tests.test_hub import find_button
-
-    return find_button(nav, label)

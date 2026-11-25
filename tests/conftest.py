@@ -6,7 +6,6 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import update
 
-from cococap.ui.nav import stop_all_tickers
 from cococap.db import Database, close_database, get_database, init_database
 from cococap.db.tables import UserRow
 from cococap.registry import get_registry
@@ -23,7 +22,6 @@ async def db(tmp_path):
     """A fresh real SQLite database (file in a temp dir) with the production schema."""
     database = await init_database(Database.from_path(tmp_path / "test.db"))
     yield database
-    await stop_all_tickers()  # a panel's self-refresh must not be mid-query when the database closes
     await close_database()
 
 
@@ -61,18 +59,9 @@ def _no_legacy_reset_in_ui_tests(request, monkeypatch):
 @pytest.fixture(autouse=True)
 def _tool_images_in_tmp(tmp_path, monkeypatch):
     """The Tools and Mastery pages cache pictures on disk; tests must not write into the real data/ folder."""
-    from cococap import art_runtime, mastery_art
+    from cococap import art_runtime
 
     monkeypatch.setattr(art_runtime, "CACHE_DIR", tmp_path / "tool_images")
-    monkeypatch.setattr(mastery_art, "CACHE_DIR", tmp_path / "mastery_images")
-
-
-@pytest.fixture(autouse=True)
-def _no_fight_pauses(monkeypatch):
-    """The fight screen sleeps between the steps of a round; tests don't wait."""
-    from cococap.screens import fight
-
-    monkeypatch.setattr(fight, "PAUSE", 0)
 
 
 @pytest.fixture(autouse=True)
@@ -111,11 +100,9 @@ def _free_pickaxe(request, monkeypatch):
             return equipment.EffectiveStats(power=1, requirement=0, stats={"power": 1.0})
         return found
 
-    from cococap.screens import mining as mining_screen
     from cococap.services import mining as mining_service
 
     monkeypatch.setattr(mining_service, "equipped_stats", with_default)
-    monkeypatch.setattr(mining_screen, "equipped_stats", with_default)
 
 
 @pytest.fixture(autouse=True)
@@ -159,21 +146,6 @@ def _open_world(request, monkeypatch):
         return None
 
     monkeypatch.setattr(forge, "imbuer_where_text", wizard_anywhere)  # and so do the wizards
-
-
-@pytest.fixture(autouse=True)
-def _quiet_levelups(request, monkeypatch):
-    """A level-up pays rewards (bits, items, parts) and opens its own Level up! screen (docs/plans/levelup-rewards.md). Most tests are
-    about the click itself, not the level it happens to cross, so by default levels are tracked but nothing is paid or shown.
-    Mark a test ``levelups`` for the real thing."""
-    if request.node.get_closest_marker("levelups"):
-        return
-    from cococap.ui import levelup
-
-    async def nothing(user, seen):
-        return [], [], await levelup.snapshot(user)
-
-    monkeypatch.setattr(levelup, "rewards", nothing)
 
 
 @pytest.fixture(autouse=True)

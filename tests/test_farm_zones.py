@@ -8,7 +8,6 @@ from cococap.registry import get_registry
 from cococap.services import farming as f
 from cococap.user import User
 from tests.test_farm_fields import open_all_zones, work_zone
-from tests.test_hub import all_text, choose, hub, select_named
 
 REG = get_registry()
 RULES = REG.farming
@@ -96,14 +95,3 @@ def test_every_zone_has_its_own_table_and_late_zones_differ_from_early_ones():
         assert all(REG.item(i).skill == "farming" and REG.item(i).drop for i in ids)
 
 
-async def test_the_farm_page_shows_a_zone_dropdown_once_a_second_zone_is_open(db):
-    user = await User.get(1)
-    nav, _ = await hub("farm")
-    assert "Zone 1" in all_text(nav)
-    with pytest.raises(StopIteration):
-        select_named(nav, "Zone to work")
-    await open_all_zones(user)
-    await work_zone(user, 1)
-    nav, inter = await hub("farm")
-    await choose(nav, inter, select_named(nav, "Zone to work"), "2")
-    assert (await user.skill("farming")).zone == 2

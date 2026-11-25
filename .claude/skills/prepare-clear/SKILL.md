@@ -12,7 +12,7 @@ The next chat starts cold: it knows only CLAUDE.md, memory and what you write no
 3. **Add or refresh a `## Built so far` section** (replace the old one, never append a second). Keep it under ~25 lines:
    - Commits per step (short hash) and the branch; say plainly if it is NOT merged to master yet.
    - Decisions the user made in this chat that are not written elsewhere in the plan (one line each).
-   - The key names the next step builds on: functions, config tables, screens, with file paths. Names, not explanations.
+   - The key names the next step builds on: functions, config tables, API routes and app pages, with file paths. Names, not explanations.
    - Test files that cover the work.
    - Open notes: TODO(balance) guesses, missing art, flaky or unverified things, docs not yet written, anything skipped.
    No history, no narration, no pasted code.

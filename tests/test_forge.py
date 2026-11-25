@@ -9,7 +9,6 @@ from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.services import community, forge, smithing
 from cococap.user import User
-from tests.test_hub import all_text, hub
 
 REG = get_registry()
 NIT = REG.smithing.extras.nit
@@ -86,20 +85,3 @@ async def test_the_forge_is_shut_until_its_gate_area_and_works_only_there(db):
     await forge.forge_weapon(user, SPECIAL[0], core.id, binding.id, {}, random.Random(0), REG)
 
 
-@pytest.mark.world
-async def test_the_map_shows_the_forge_only_in_its_area(db):
-    user = await User.get(1)
-    gate = REG.areas.gate("forge")
-    after = REG.areas.areas[REG.areas.area_index(gate.area) + 1].id
-    await stand_in(user, gate.area, highest=after)
-    nav, _ = await hub("map", tab="shops")
-    assert REG.forge.name in all_text(nav)
-    await stand_in(user, after)
-    nav, _ = await hub("map", tab="shops")
-    assert REG.forge.name not in all_text(nav)
-
-
-@pytest.mark.world
-async def test_the_forge_screen_says_why_it_is_shut(db):
-    nav, _ = await hub("forge")
-    assert nav.screen.id == "forge" and REG.areas.areas[REG.areas.area_index(REG.areas.gate("forge").area)].name in all_text(nav)

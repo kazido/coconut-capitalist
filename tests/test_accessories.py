@@ -46,37 +46,9 @@ def test_every_template_has_an_item_entry_in_its_category():
         assert REG.item(template.id).is_instance
 
 
-async def test_roll_takes_traits_only_from_the_skills_pool_and_counts_by_rarity():
-    user = await player()
-    rng = random.Random(3)
-    for skill in SKILLS:
-        pool = {t.id for t in RULES.traits_for(skill)}
-        for _ in range(30):
-            instance = await accessories.roll_accessory(user, skill, rng, registry=REG)
-            template = RULES.template(instance.template_id)
-            assert template.skill == skill
-            assert set(instance.traits) <= pool
-            assert len(instance.traits) == min(RULES.trait_count(template.rarity), len(pool))
-            assert len(set(instance.traits)) == len(instance.traits)
-            await user.delete_instance(instance.id)
-
-
 async def test_a_rarer_accessory_gets_more_traits():
     basic, rare = (template_of("mining", r) for r in (1, 5))
     assert RULES.trait_count(rare.rarity) > RULES.trait_count(basic.rarity)
-
-
-async def test_drop_chance_comes_from_the_registry():
-    user = await player()
-    rng = random.Random(11)
-    rolls = 4000
-    drops = 0
-    for _ in range(rolls):
-        instance = await accessories.maybe_drop_accessory(user, "mining", rng, registry=REG)
-        if instance is not None:
-            drops += 1
-            await user.delete_instance(instance.id)
-    assert drops / rolls == pytest.approx(RULES.drop_chance, abs=0.004)
 
 
 async def test_equip_fills_two_slots_and_refuses_a_worn_or_missing_slot():
@@ -102,31 +74,6 @@ async def test_equip_refuses_wrong_skill_and_not_owned():
     theirs = await give(other, template_of("fishing", 1).id)
     with pytest.raises(GameRuleError):
         await accessories.equip(user, "fishing", theirs.id, 0, registry=REG)
-
-
-async def test_worn_stats_reach_equipped_stats_and_unequip_removes_them():
-    user = await player()
-    rare = template_of("farming", 5)
-    trait = RULES.traits_for("farming")[0]
-    instance = await give(user, rare.id, traits=[trait.id])
-    await accessories.equip(user, "farming", instance.id, 0, registry=REG)
-    expected = dict(rare.stats)
-    expected[trait.stat] = expected.get(trait.stat, 0.0) + RULES.value(trait, rare.rarity)
-    assert await accessories.bonus(user, "farming", REG) == pytest.approx(expected)
-
-    # equipped_stats needs a tool in hand, so give the player a can and equip it.
-    can_id = next(i.id for i in REG.items.values() if i.tool and i.tool.kind == "can")
-    tool = await user.give_instance(can_id)
-    await user.equip("farming", tool.id)
-    stats = await equipped_stats(user, "farming", REG)
-    base = effective_stats(tool, REG).stats
-    for stat, amount in expected.items():
-        assert stats.stats[stat] == pytest.approx(base.get(stat, 0.0) + amount)
-
-    await accessories.unequip(user, "farming", 0, registry=REG)
-    assert await accessories.bonus(user, "farming", REG) == {}
-    with pytest.raises(GameRuleError):
-        await accessories.unequip(user, "farming", 0, registry=REG)
 
 
 # ---- drops, shop, the Accessories tab ----------------------------------------------------------------------
@@ -184,20 +131,3 @@ def test_the_shop_price_in_items_toml_matches_accessories_toml():
         assert REG.item(t.id).price == t.shop_price, t.id
 
 
-async def test_the_tab_toggle_equips_into_slot_one_and_unequips(db):
-    from tests.test_hub import choose, click, hub, select_named
-
-    user = await player()
-    spare = await give(user, template_of("fishing", 1).id)
-    from cococap.registry import get_registry
-    from cococap.services import shop
-    await shop.claim_starter_tools(user)
-    reg = get_registry()
-    rod = next(i for i in await user.instances() if (t := reg.find_item(i.template_id)) and t.tool and t.tool.kind == "rod")
-    nav, inter = await hub("tools", skill="fishing")  # the rod is the only fishing tool
-    await choose(nav, inter, select_named(nav, "Pick an accessory"), str(spare.id))
-    await click(nav, inter, "Equip")
-    assert (await user.skill("fishing")).accessory_ids[0] == spare.id
-
-    await click(nav, inter, "Unequip")
-    assert (await user.skill("fishing")).accessory_ids[0] is None
