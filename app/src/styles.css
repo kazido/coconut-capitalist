@@ -637,3 +637,16 @@ select { padding-right: 30px; background-position: right 8px center; }
 
 .card-sell { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 32px; }
 .card-sell p { margin: 0; }
+
+/* type sheet: one pairing at a time, so the tab never scrolls */
+.type-sheet { display: flex; flex-direction: column; gap: var(--s3); }
+.type-nav { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; text-align: center; }
+/* dev: shorter section heads so the list fits the drawer */
+.dev-head { height: 32px; padding: 0 var(--s2); box-sizing: border-box; }
+.dev-section { margin: 0; }
+.dev-body { gap: var(--s2); }
+.dev-form > * { height: 36px; }
+.dev .dev-section { margin-bottom: 0; }
+.dev { display: flex; flex-direction: column; gap: var(--s1); }
+.tabs-row { display: grid; grid-template-columns: repeat(2, 112px); gap: var(--s2); }
+.tabs-row .tab { width: 100%; height: 43px; }

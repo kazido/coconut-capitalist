@@ -1,18 +1,22 @@
 // The type sheet: every font pairing set on real game text, side by side, so the owner can pick one. "Use this" makes it the
 // game's font (the `fonts` setting); the default is theme/fonts.ts DEFAULT_PAIRING.
+import { useState } from "preact/hooks";
 import { updateSettings, useSettings } from "../settings";
 import { PAIRINGS, type Pairing } from "../theme/fonts";
 import { Icon } from "../ui/Icon";
 
 export function TypeSheet() {
   const s = useSettings();
+  const [i, setI] = useState(Math.max(0, PAIRINGS.findIndex((p) => p.id === s.fonts)));
+  const step = (d: number) => setI((i + d + PAIRINGS.length) % PAIRINGS.length);
   return (
     <div class="type-sheet">
-      <p class="muted">Each card is the same game text in a different pair of fonts: a <b>display</b> font for titles, numbers and buttons,
-        and a <b>body</b> font for everything you read. Pick the one that feels most like the game.</p>
-      <div class="type-grid">
-        {PAIRINGS.map((p) => <Sample p={p} chosen={s.fonts === p.id} />)}
+      <div class="type-nav">
+        <button onClick={() => step(-1)} aria-label="Previous pairing">‹</button>
+        <span class="num">{i + 1} / {PAIRINGS.length}</span>
+        <button onClick={() => step(1)} aria-label="Next pairing">›</button>
       </div>
+      <Sample p={PAIRINGS[i]} chosen={s.fonts === PAIRINGS[i].id} />
     </div>
   );
 }
@@ -27,7 +31,7 @@ function Sample({ p, chosen }: { p: Pairing; chosen: boolean }) {
         {chosen ? <span class="pill good">In use</span> :
           <button class="primary small" style={display} onClick={() => updateSettings({ fonts: p.id })}>Use this</button>}
       </div>
-      <h2 style={{ ...display, fontSize: "2.4rem", margin: "6px 0 2px", lineHeight: 1.05 }}>Slime Hill</h2>
+      <h2 style={{ ...display, fontSize: "2rem", margin: "6px 0 2px", lineHeight: 1.05 }}>Slime Hill</h2>
       <div class="muted small">{p.feel}</div>
       <div class="type-demo">
         <div class="type-item tier-5">
@@ -42,8 +46,7 @@ function Sample({ p, chosen }: { p: Pairing; chosen: boolean }) {
           <span class="muted small">bits</span>
           <span style={{ ...display, fontSize: "1.5rem", color: "var(--good)", marginLeft: "auto" }}>Perfect!</span>
         </div>
-        <p class="small" style={{ margin: 0 }}>Dig row by row. Harder rock holds better ore but adds more pressure, and pressure means
-          collapse. Leave before it caves in, or push for the vault. 0123456789</p>
+        <p class="small" style={{ margin: 0 }}>Dig row by row. Leave before it caves in. 0123456789</p>
         <div class="row">
           <button class="primary" style={display}>Start mining</button>
           <button style={display}>Inventory</button>

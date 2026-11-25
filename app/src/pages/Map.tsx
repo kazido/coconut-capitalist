@@ -40,7 +40,7 @@ export function SeaMap({ onLoggedOut, onSailed }: { onSailed?: () => void; onLog
         {places.map((p, i) => (
           <button class={`menu-row ${p.here ? "here" : ""} ${p.can_travel || p.here ? "" : "locked"}`} onClick={() => void pick(p)}>
             <Icon art={p.art} icon={p.icon} size={40} />
-            <span class="menu-label">{p.name}<small>{p.skills.filter((s) => s !== "combat").map(cap).join(", ")}</small></span>
+            <span class="menu-label">{p.name}<small>{[...new Set(p.skills.filter((s) => s !== "combat"))].map(cap).join(", ")}</small></span>
             <span class="menu-state">{p.here ? "You are here" : p.lock ?? (p.reached ? "Free trip" : "Ready")}</span>
             <Key k={String(i + 1)} />
           </button>
