@@ -111,6 +111,7 @@ interface Game {
   swirls: Set<string>;
   steps: number; // tiles walked (which foot leads)
   actedAt: number; // the last harvest swing (the swing pose)
+  swingAt: [number, number]; // the tile that swing hit (the tool is drawn there)
   swingSkill: string; // the skill that swing was for (picks the tool drawn in hand)
   line: { at: [number, number]; biteAt: number; until: number } | null; // a quick cast in the water (performance.now() times)
 }
@@ -159,7 +160,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, qteUntil: 0, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
     facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
-    swirls: new Set(), line: null, steps: 0, actedAt: 0, swingSkill: "",
+    swirls: new Set(), line: null, steps: 0, actedAt: 0, swingAt: [0, 0], swingSkill: "",
   });
   const logId = useRef(0);
   const fishingRef = useRef<"" | "waiting" | "bite" | "combo">("");
@@ -372,6 +373,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const tFish = !!s.ground.get(s.visit!.map.ground[target[1]][target[0]])?.fish && !!tObj?.walk;
     if ((tNode && !tNode.gone && !(tNode.down_for > 0)) || tFish) {
       s.actedAt = now;
+      s.swingAt = target;
       s.swingSkill = tFish ? "fishing" : tObj?.skill ?? (tNode?.kind === "tree" ? "foraging" : "mining");
     }
     s.lastSent = now;
@@ -776,24 +778,25 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     actors.push({ y: py / TILE, draw: () => {
       shadow(px - cx, py - cy);
       if (!drawChar(ctx, "player", s.facing, frame, px - cx, py - cy, TILE)) drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
-      if (frame === 3) { // the equipped tool for what is being worked, swung out in front
-        const held = toolsRef.current.find((t) => t.skill === s.swingSkill)?.tool;
-        const url = held && artUrl(held.art);
-        if (url) {
-          let img = toolImgs.get(url);
-          if (!img) { img = new Image(); img.src = url; toolImgs.set(url, img); }
-          if (img.complete && img.naturalWidth) {
-            const sz = TILE * 0.7, [fx, fy] = s.facing, t = (now - s.actedAt) / 180;
-            ctx.save();
-            ctx.translate(px - cx + TILE / 2 + fx * TILE * 0.5, py - cy + TILE * 0.35 + fy * TILE * 0.35);
-            ctx.rotate((fx < 0 ? -1 : 1) * (-0.9 + t * 1.8)); // a chop: down through the arc
-            ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
-            ctx.restore();
-          }
-        }
-      }
     } });
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.draw()); // nearer the bottom draws on top
+    // the tool you hold for that skill, striking the node itself (not the player)
+    if (now - s.actedAt < 220) {
+      const held = toolsRef.current.find((t) => t.skill === s.swingSkill)?.tool;
+      const url = held && artUrl(held.art);
+      if (url) {
+        let img = toolImgs.get(url);
+        if (!img) { img = new Image(); img.src = url; toolImgs.set(url, img); }
+        if (img.complete && img.naturalWidth) {
+          const sz = TILE * 0.8, t = (now - s.actedAt) / 220, [fx] = s.facing;
+          ctx.save();
+          ctx.translate(s.swingAt[0] * TILE - cx + TILE / 2 - (fx || 1) * TILE * 0.2, s.swingAt[1] * TILE - cy + TILE * 0.4);
+          ctx.rotate((fx > 0 ? 1 : -1) * (-0.8 + t * 1.6)); // (a chop through the arc, toward the node)
+          ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
+        }
+      }
+    }
     // what you are working (drawn over the people, so the player never hides it): the trunk's spots (foraging) or the timing bar (mining)
     const w = s.work;
     if (w && w.kind !== "fish" && !s.path.length) {
