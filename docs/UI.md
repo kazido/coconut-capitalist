@@ -8,7 +8,9 @@ dropped the wood-brown look; the UI is now the Dark Ages UI pack: charcoal and t
   max-width column; extra window space becomes margin. Never a box that flexes or stretches to fill.
 - **Same dimensions, symmetrical, evenly divided.** Controls in a row are the same height and share the row equally (equal grid
   columns, `repeat(n, 1fr)` of fixed-size units). Same gap everywhere (`--s3` inside groups, `--s5` between).
-- **A page does not resize when its content changes** (a tab, a filter): the page has one fixed size and only inner lists scroll.
+- **A page does not resize when its content changes** (a tab, a filter): the page has one fixed size.
+- **No mouse scrolling, ever** (owner, 2026-11-25). Any list, grid or info that does not fit is paginated: prev/next buttons with
+  keys (`[` `]`) and a page count. No `overflow: auto/scroll` on content.
 
 ## Clutter
 - **Expandables by default.** Secondary info and rarely used options live in collapsible sections, one open at a time.
