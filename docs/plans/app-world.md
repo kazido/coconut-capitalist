@@ -1,4 +1,21 @@
-Status: APPROVED (2026-11-25). Building: step 1 (legend, maps, tileset, Map Editor) built; step 2 next.
+Status: BUILDING. Steps 1-5 built (2026-11-25): legend + Map Editor, walking + foraging + forest, fishing, caves, station panels;
+plus a polish pass (smooth walking, fades, talk box, reel banner, tool strip) and 16x24 characters. Next: "the world is home" (below).
+
+## Decisions since the plan (owner, 2026-11-25)
+- **The world is home.** The walkable island IS the game screen. Inventory, the sea map (sailing), skills and settings become panels that
+  slide over it (keys I, M, K...), not separate pages; the Map hub page goes. Dungeons later reuse the grid for tile-based combat.
+- **Characters are 16x24** (taller than a tile), 4 directions x idle/walk/walk/act, in the Raven/emoji style (plum outline, 4-tone ramps).
+- **UI enters and leaves with fades**; prompts like the bite are a big see-through title plus a bubble over the player's head.
+- **An island with no field or mine of its own still farms field 1 / digs the first mine's rock** (`farming.plant(any_zone)`,
+  `mining.start_run(any_site)`), so Slime Hill tests every skill. Open question for the owner: list farming/mining/foraging in Slime
+  Hill's `skills` in `areas.toml` (reshuffles every skill's locations) or keep the fallbacks.
+
+## Next: the world is home
+1. Default route is the world; the top bar shrinks to a HUD (bits, level-ups, the tool strip already there).
+2. Panels over the world, fading in: Inventory (I), Sea map / sail (M), Skills (K), Settings; the Map page is removed.
+3. Then: the ancient-tree rhythm chop and a crystal-vein rare event; NPC quests; more islands' hubs; walk-cycle art for tiles that move
+   (water, swirls).
+
 
 # The World: explore a tile grid, skills live on the tiles
 

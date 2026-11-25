@@ -9,13 +9,17 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Mining** in the app: the bot's mine rules with keys and a strike bar (the Delve scene is Phase 1 step 2).
 - **Fishing** in the app: charge a cast, hook the bite, tension fight with runs to steer (`docs/plans/app-fishing.md`).
 - **The game server** (`cococap/api/`) over the kept rules (`cococap/services/`).
+- **The world grid** (`docs/plans/app-world.md`, steps 1-5 built): walk Slime Hill's hub (Map -> Explore the island), chop trees and
+  bushes, quick-cast on water (swirls open the fishing fight), the cave (floors, pressure, collapse, bank on the ladder up), the farm,
+  workbench and anvil panels, people with a talk box. A generated forest off the trail. 16x24 characters with a walk cycle
+  (`scripts/make_tiles.py`). Dev: the Map Editor (Dev page). Next: the world becomes home (inventory, sea map, skills as panels over it).
 
 ## Cut (2026-11-25; in git history, tags `v2.0.x`)
 The Discord bot (screens, cogs, UI, emoji upload, channel janitor), the minigames and casino (to be redesigned), the one-time Mongo import,
 and the Discord-era plans and design log.
 
 ## Plans (`docs/plans/`)
-- `app-first.md`: the direction and build order. `app-phase1-briefs.md`: one brief per skill (next: mining, foraging, farming, smithing;
+- `app-world.md`: the world grid (building; decisions recorded there). `app-first.md`: the direction and build order. `app-phase1-briefs.md`: one brief per skill (next: mining, foraging, farming, smithing;
   combat is paused). `app-fishing.md`: built; owner play-test and `[fight]` tuning next.
 
 - App dev tools: `./play` runs with `APP_DEV=1`, so the log-in page has a Dev account button (save `devplayer`, id 900000000000000001) and a Dev page (`cococap/api/dev.py`, `app/src/pages/Dev.tsx`): bits/tokens/luckbucks, any item, tools, skill levels, jump to any area, reset cooldowns, empty bag. Cheats refuse every save but the dev one.

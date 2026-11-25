@@ -35,9 +35,16 @@ design log (2025-2026) is in git history: `git show master:docs/DESIGN.md`.
 - **Bestiary** (`services/bestiary.py`) and **wiki** (`services/wiki.py`): written from the registry, so they never go out of date.
 - **News** (`services/news.py`, `configs/notices.toml`, `configs/changelog.toml`): notices shown once per player, and the changelog.
 
+- **The world grid** (`services/world.py`, `world_gen.py`, `configs/world.toml`, `configs/maps/*.json`, `api/world.py`, `api/stations.py`,
+  `app/src/pages/World.tsx`): each island is a top-down tile grid you walk, a hand-made hub (drawn in the dev Map Editor) plus generated
+  wilds (a forest, cave floors). Skills are done on tiles: trees and bushes take hits (real foraging Trees), water takes a quick cast (a tap
+  on the bite, no fight), the cave is a mine run broken a tile at a time (pressure, collapse, climb out to bank), the farm sign, workbench
+  and anvil open panels. Glowing tiles are rare events (a swirl opens the fishing fight). The client walks; every action is checked by the
+  server. Plan and decisions: `docs/plans/app-world.md`.
+
 ## Skills (the play is being redesigned; the data stays)
 - **Mining** (`services/mining.py`, `configs/mining.toml`): a push-your-luck descent; rock hardness, pressure, braces, bombs, checkpoints, the
-  vault, mine types, wyrmholes, the reactor and magnet. The app's Delve is next (`app-phase1-briefs.md` section 2).
+  vault, mine types, wyrmholes, the reactor and magnet. In the world it is the cave (`MineRun.break_tile`); the old Mine page stays until caves are OK'd.
 - **Fishing** (`services/fishing.py`, `fishing_fight.py`, `fishing_community.py`, `configs/fishing.toml`): 14 waters with their own fish
   tables, record sizes, daily/weekly quests, books, the radar, crab pots, Double Hook. The app's cast/bite/fight: `docs/plans/app-fishing.md`.
 - **Foraging** (`services/foraging.py`, `party_tree.py`, `releaf.py`, `configs/foraging.toml`): trees with species and grains, spots that wear,
