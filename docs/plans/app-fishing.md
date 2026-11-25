@@ -1,4 +1,9 @@
-Status: AWAITING APPROVAL (2026-11-25). Phase 1 fishing agent's design note (brief: `app-phase1-briefs.md` section 1). Nothing built yet.
+Status: APPROVED, BUILDING (2026-11-25). Phase 1 fishing agent's design note (brief: `app-phase1-briefs.md` section 1).
+
+**Owner's answers (2026-11-25):** far casts only ADD rarer fish (never drop commons); A/D steering yes (first drafts are fine, they
+will change later); a catch stays ~15-20 s and must be engaging, not waiting (so the app's bite wait is short and the fight carries
+the time); bosses later (the app rolls no bosses and, for now, no chests); Book, Records and Radar setup stay in the bot; the bot's
+fishing is left as it is.
 
 # App fishing: cast, bite, fight
 
@@ -52,10 +57,9 @@ tension bar (only the rod's bend and a creak cue are left, both plain sprites, n
 
 ## Range (power = distance)
 Each fish in a water gets a **distance** from its place in that water's odds table (commonest nearest, rarest farthest, spread 0..1),
-unless `[fight.distance]` sets it. A cast at power `p` reaches every fish with distance <= `p + reach` (reach ~0.15) and loses the
-commonest ones below `p - near_cut` (~0.5), so a far cast trades commons for a shot at the rare end and a longer, harder fight; a short
-cast is quick commons. The commonest fish still in range is the catch-all. Odds inside the range keep the table's 1-in-N. The income
-guard (`tests/test_economy_guard.py`) runs at the average player's cast (TODO(balance) after play).
+A cast at power `p` reaches every fish with distance <= `p + reach` (`[fight] reach`). Far only ADDS the rarer fish: the commonest
+is always in range and is the catch-all, odds keep the table's 1-in-N, and a full cast is exactly today's table (so the bot's balance
+and the income guard are unchanged at full power).
 
 ## Service changes (`cococap/services/fishing.py` and a new `fishing_fight.py`)
 - `in_range(water, power, rules)` and `roll_fish(..., power=None)` (None = today's whole table, so the bot is unchanged).

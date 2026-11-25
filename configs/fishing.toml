@@ -172,6 +172,46 @@ server_bits_multiplier = 2.0      # a new server record pays this x the fish's s
 # Bosses. Now and then (`odds`) what bites is not a fish but a boss: it bites like anything else, but once you pull up
 # the line it takes a long reel (`length` arrows, with your rod's usual forgiveness). Win, and there is no fish to keep:
 # you are paid a big pile of bits, xp and loot instead.  TODO(balance): all of it
+# The app's fishing (cococap/services/fishing_fight.py): charge a cast, hook the bite, then a tension fight with runs to steer.
+# The server rolls the fish and its runs at the cast; the app reports plain numbers that the server clamps (the skill-check rule).
+[fight]                          # TODO(balance): first drafts, tuned by play
+reach = 0.15                     # a cast at power p (0..1) reaches every fish whose distance (its place in the water's table, commonest 0, rarest 1) is <= p + this
+wait_factor = 0.3                # the app's bite wait is this share of the bot's (a starter rod: ~5 s), so the time goes into the fight, not waiting
+reel_base = 5.0                  # seconds of steady reeling to land a rarity-1 fish...
+reel_per_rarity = 1.5            # ...plus this per rarity point above 1 (a rarity-7 fish: 14 s)
+run_seconds = 1.3                # each run (a reel step) lasts this long: steer with A/D before it ends, or it counts as a wrong arrow
+min_share = 0.7                  # a fight reported shorter than this share of its reel time is a snap (no instant fights)
+default = "sulker"               # the behaviour of a fish not listed below
+
+[fight.kinds]                    # tension per second (0..1 is the bar): rise while you reel, fall while you let go, extra pull while a run goes unsteered...
+darter = { rise = 0.55, fall = 0.9, run_pull = 0.9, run_back = 0.0 }   # quick and jumpy: short spikes, eases fast
+sulker = { rise = 0.4, fall = 0.45, run_pull = 0.5, run_back = 0.0 }   # heavy and slow: the bar creeps and is slow to fall
+runner = { rise = 0.45, fall = 0.7, run_pull = 0.6, run_back = 0.08 }  # ...and run_back: reel progress a runner takes back per second of an unsteered run
+
+[fight.fish]
+fish_cod = "sulker"
+fish_herring = "darter"
+fish_sardine = "darter"
+fish_bass = "sulker"
+fish_trout = "darter"
+fish_perch = "darter"
+fish_catfish = "sulker"
+fish_salmon = "runner"
+fish_pufferfish = "darter"
+fish_pike = "darter"
+fish_muskie = "runner"
+fish_tuna = "runner"
+fish_moray_eel = "darter"
+fish_swordfish = "runner"
+fish_giant_squid = "sulker"
+fish_marlin = "runner"
+fish_sturgeon = "sulker"
+fish_megaladegalodon = "sulker"
+fish_abyssal_angler = "sulker"
+fish_oarfish = "runner"
+fish_golden_koi = "darter"
+fish_leviathan_pup = "runner"
+
 [net]                            # Net Cast (rod enchant): a net hauls this many of the water's commonest fish at once
 fish = 3
 cooldown_seconds = 1800  # TODO(balance): 30 minutes between nets
