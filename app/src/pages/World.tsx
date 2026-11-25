@@ -477,7 +477,8 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const s = g.current;
     if (s.combo) return comboPress(dir < 0 ? "left" : "right");
     if (s.work?.kind !== "tree") return;
-    const next = Math.max(0, Math.min(s.rules.spots.count - 1, s.spot + dir));
+    const n = s.rules.spots.count;
+    const next = (s.spot + dir + n) % n; // wraps, so the carousel always has a spot either side
     if (next !== s.spot) { s.spot = next; s.spotUntil = performance.now() + 220; s.queue = []; }
   };
   const barPos = (now: number) => { // the marker: across and back, 0..1 (held where it landed while frozen on a strike)
@@ -762,9 +763,8 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         };
         drawSpot(s.spot, mid - span / 2, span, 14);
         const small = TILE * 0.5, gap = 10;
-        for (const d of [-1, 1]) {
-          const i = s.spot + d;
-          if (i < 0 || i >= n) continue;
+        for (const d of n > 1 ? [-1, 1] : []) { // always the two neighbours (wrapping), so three bars show at all times
+          const i = (s.spot + d + n) % n;
           drawSpot(i, d < 0 ? mid - span / 2 - gap - small : mid + span / 2 + gap, small, 8);
         }
         hint("A ◂  SPACE chop  ▸ D", nx + TILE / 2, ny + TILE + 46);
