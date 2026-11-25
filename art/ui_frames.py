@@ -18,97 +18,94 @@ S = 24  # source size
 K = 8  # slice
 
 
-def _new() -> tuple[Image.Image, ImageDraw.ImageDraw]:
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    return im, ImageDraw.Draw(im)
-
-
-def _box(d, x0, y0, x1, y1, c):
-    d.rectangle([x0, y0, x1, y1], fill=c)
-
-
-def _notched(d, x0, y0, x1, y1, c, notch=1):
-    """A filled rectangle with its four corner pixels cut (the pixel-art 'rounded' corner)."""
-    _box(d, x0 + notch, y0, x1 - notch, y1, c)
-    _box(d, x0, y0 + notch, x1, y1 - notch, c)
-
-
-def _frame(d, outer, hi, mid, lo, inner, fill):
-    """The shared chunky frame: 1px outline, a 2px bevel (lit top/left, shaded bottom/right), 1px inner outline, fill."""
-    _notched(d, 0, 0, S - 1, S - 1, outer)
-    _notched(d, 1, 1, S - 2, S - 2, mid)
-    d.line([(2, 1), (S - 3, 1)], fill=hi); d.line([(2, 2), (S - 3, 2)], fill=hi)
-    d.line([(1, 2), (1, S - 3)], fill=hi); d.line([(2, 2), (2, S - 3)], fill=hi)
-    d.line([(2, S - 2), (S - 2, S - 2)], fill=lo); d.line([(3, S - 3), (S - 3, S - 3)], fill=lo)
-    d.line([(S - 2, 2), (S - 2, S - 2)], fill=lo); d.line([(S - 3, 3), (S - 3, S - 3)], fill=lo)
-    _notched(d, 3, 3, S - 4, S - 4, inner)
-    _notched(d, 4, 4, S - 5, S - 5, fill)
-
-
-def _stud(d, ox, oy, c_hi, c, c_lo):
-    """A 5x5 diamond-ish corner stud, lit from the top-left."""
-    pts = {(2, 0): c_hi, (1, 1): c_hi, (2, 1): c, (3, 1): c, (0, 2): c_hi, (1, 2): c, (2, 2): c, (3, 2): c, (4, 2): c_lo,
-           (1, 3): c, (2, 3): c_lo, (3, 3): c_lo, (2, 4): c_lo}
-    for (x, y), col in pts.items():
-        d.point((ox + x, oy + y), fill=col)
-        d.point((ox + x, oy + y), fill=col)
-
-
-def panel(ornate: bool) -> Image.Image:
-    im, d = _new()
-    _frame(d, C[0], C[5], C[3], C[1], C[0], C[2])
-    if ornate:
-        for ox, oy in ((0, 0), (S - 5, 0), (0, S - 5), (S - 5, S - 5)):  # a brass nail in each corner
-            _stud(d, ox, oy, C[15], C[6], C[4])  # a brass nail
-        # the frame behind the stud is cut so it reads as an overlay
-    return im
-
-
-def button(kind: str) -> Image.Image:
-    """kind: 'raised', 'pressed', 'primary' (gold)."""
-    im, d = _new()
-    if kind == "raised":
-        _frame(d, C[0], C[6], C[4], C[2], C[3], C[4])
-    elif kind == "primary":
-        _frame(d, C[0], C[15], C[8], C[9], C[9], C[8])
-    else:  # pressed: the bevel flips, so it looks pushed in
-        _frame(d, C[0], C[2], C[2], C[5], C[0], C[1])
-    return im
-
-
 def _shade(hexcol: str, k: float) -> str:
     r, g, b = (int(hexcol[i:i + 2], 16) for i in (1, 3, 5))
-    return "#%02x%02x%02x" % (int(r * k), int(g * k), int(b * k))
+    return "#%02x%02x%02x" % (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b * k)))
 
 
-def tile(tier: int) -> Image.Image:
-    """An item slot in its tier's colour: a dark well inside a bevelled frame (lit top/left, shaded bottom/right) of that colour."""
-    t = TIER[tier - 1]
-    im, d = _new()
-    _frame(d, C[0], _shade(t, 1.0), _shade(t, 0.75), _shade(t, 0.45), C[0], C[2])
+def wood_frame(size: int, band: int, wood: str, fill: str, radius: int = 4, nails: bool = True, lip: str | None = C[1]) -> Image.Image:
+    """A wooden plank frame drawn pixel by pixel: a dark outline, a `band`-px plank of flat wood with grain lines (a 1px highlight on
+    the top/left, a 1px shade on the bottom/right, no mitred bevel), then an inner lip (`lip` colour, 2px; None = no lip) and the fill.
+    Corners are stair-stepped (a rounded plank) with a brass nail in each. Grain runs along each edge, so the slices stretch cleanly."""
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    px = im.load()
+    hi, grain, shade = _shade(wood, 1.3), _shade(wood, 0.84), _shade(wood, 0.62)
+    last = size - 1
+    rgb = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+    for y in range(size):
+        for x in range(size):
+            dx = max(radius - x, x - (last - radius), 0)
+            dy = max(radius - y, y - (last - radius), 0)
+            if dx or dy:
+                d = radius - ((dx * dx + dy * dy) ** 0.5)
+                d = int(d + 0.5) if d >= 0 else -1
+            else:
+                d = min(x, y, last - x, last - y)
+            if d < 0:
+                continue
+            on_lit = (x + y) < last
+            if d == 0:
+                col = C[0]
+            elif d <= band:
+                col = wood
+                if d == 1 and on_lit:
+                    col = hi
+                elif d == band and not on_lit:
+                    col = shade
+                elif d in (3, 5) and band >= 5 and d != band:
+                    col = grain
+            elif lip is not None and d == band + 1:
+                col = C[0]
+            elif lip is not None and d == band + 2:
+                col = lip
+            else:
+                col = fill
+            px[x, y] = rgb(col)
+    if nails:  # 3x3 brass nail heads in the corners, with a lit top-left pixel
+        n = band // 2
+        for cx, cy in ((n, n), (last - n - 2, n), (n, last - n - 2), (last - n - 2, last - n - 2)):
+            for ox in range(3):
+                for oy in range(3):
+                    if (ox, oy) in ((0, 0), (2, 0), (0, 2), (2, 2)):
+                        continue
+                    px[cx + ox, cy + oy] = rgb(C[15] if (ox, oy) == (1, 0) or (ox, oy) == (0, 1) else C[6] if (ox, oy) != (2, 1) and (ox, oy) != (1, 2) else C[4])
+            px[cx + 1, cy + 1] = rgb(C[6])
     return im
 
 
-def menu() -> Image.Image:
-    """A pop-up menu / expandable header: a lighter bevel with a palm-green top rule."""
-    im, d = _new()
-    _frame(d, C[0], C[6], C[5], C[2], C[0], C[3])
-    d.line([(4, 4), (S - 5, 4)], fill=C[11]); d.line([(5, 5), (S - 6, 5)], fill=C[8])
-    return im
+# each: (image, slice). Panels/menus/tiles are thick (slice 12); buttons and inputs thin (slice 8).
+def panel(ornate: bool = False):
+    return wood_frame(32, 6, C[3], C[2], nails=ornate), 12
 
 
-def nine_slice(src: Image.Image, w: int, h: int) -> Image.Image:
-    """Build a w x h frame (each at least 2K) from the 24x24 source: corners as drawn, edges and centre stretched."""
+def menu():
+    return wood_frame(32, 6, C[4], C[3], nails=False, lip=C[11]), 12  # a palm-green lip
+
+
+def tile(tier: int):
+    return wood_frame(32, 5, C[3], C[2], radius=3, nails=False, lip=TIER[tier - 1]), 12  # a wood slot with a tier-coloured lip
+
+
+def button(kind: str):
+    if kind == "primary":
+        return wood_frame(24, 4, C[8], C[8], radius=3, nails=False, lip=None), 8
+    if kind == "pressed":
+        return wood_frame(24, 4, C[2], C[1], radius=3, nails=False, lip=None), 8
+    return wood_frame(24, 4, C[4], C[4], radius=3, nails=False, lip=None), 8
+
+
+def nine_slice(src_k: tuple[Image.Image, int], w: int, h: int) -> Image.Image:
+    """Build a w x h frame from the source: corners as drawn, edges and centre stretched."""
+    src, k = src_k
+    sz = src.width
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    xs, ys = [0, K, S - K, S], [0, K, h - K + (S - K) - (S - K), 0]
-    cols = [(0, K, 0, K), (K, S - K, K, w - K), (S - K, S, w - K, w)]  # (src0, src1, dst0, dst1)
-    rows = [(0, K, 0, K), (K, S - K, K, h - K), (S - K, S, h - K, h)]
+    cols = [(0, k, 0, k), (k, sz - k, k, w - k), (sz - k, sz, w - k, w)]
+    rows = [(0, k, 0, k), (k, sz - k, k, h - k), (sz - k, sz, h - k, h)]
     for sy0, sy1, dy0, dy1 in rows:
         for sx0, sx1, dx0, dx1 in cols:
             if dx1 <= dx0 or dy1 <= dy0:
-                continue  # a frame exactly 2K wide or tall has no stretch part
-            piece = src.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.NEAREST)
-            out.paste(piece, (dx0, dy0))
+                continue
+            out.paste(src.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.NEAREST), (dx0, dy0))
     return out
 
 
@@ -150,7 +147,7 @@ def export(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     frames = {"panel": panel(False), "panel_ornate": panel(True), "button": button("raised"), "button_pressed": button("pressed"),
               "button_primary": button("primary"), "menu": menu(), **{f"tile_{t}": tile(t) for t in range(1, 8)}}
-    for name, im in frames.items():
+    for name, (im, _k) in frames.items():
         im.save(out / f"{name}.png")
     print("exported", len(frames), "frames to", out)
 
