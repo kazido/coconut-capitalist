@@ -52,6 +52,30 @@ export function tileImage(id: string, onLoad?: () => void): HTMLImageElement {
   return img;
 }
 
+/** A character's sheet (app/public/art/chars/<name>.png, scripts/make_tiles.py): 16x24 frames, rows down/left/right/up, columns
+ * idle, walk1, walk2, act. */
+export const CHAR_W = 16, CHAR_H = 24;
+export const CHAR_ROW: Record<string, number> = { "0,1": 0, "-1,0": 1, "1,0": 2, "0,-1": 3 };
+const sheets = new Map<string, HTMLImageElement>();
+export function charSheet(name: string): HTMLImageElement {
+  let img = sheets.get(name);
+  if (!img) {
+    img = new Image();
+    img.src = `${import.meta.env.BASE_URL}art/chars/${name}.png`;
+    sheets.set(name, img);
+  }
+  return img;
+}
+
+/** Draw one frame of a character with its feet on the tile at (x, y) (it stands taller than the tile). False if the art isn't there. */
+export function drawChar(ctx: CanvasRenderingContext2D, name: string, facing: [number, number], frame: number, x: number, y: number, tile: number): boolean {
+  const img = charSheet(name);
+  if (!img.complete || !img.naturalWidth) return false;
+  const scale = tile / CHAR_W, row = CHAR_ROW[`${facing[0]},${facing[1]}`] ?? 0;
+  ctx.drawImage(img, frame * CHAR_W, row * CHAR_H, CHAR_W, CHAR_H, x, y + tile - CHAR_H * scale, tile, CHAR_H * scale);
+  return true;
+}
+
 /** code -> tile kind, per layer. */
 export function byCode(legend: Legend, layer: "ground" | "object"): Map<string, TileKind> {
   return new Map(legend.tiles.filter((t) => t.layer === layer).map((t) => [t.code, t]));

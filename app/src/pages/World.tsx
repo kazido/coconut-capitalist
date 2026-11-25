@@ -12,7 +12,7 @@ import { useSettings } from "../settings";
 import { KeyButton, useKeys } from "../ui/keys";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
-import { byCode, drawTile, type HandMap, type Legend, loadLegend, type TileKind, tileUrl } from "../world/tiles";
+import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind, tileUrl } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean }
 interface Stack { id: string; name: string; quantity: number }
@@ -77,6 +77,8 @@ interface Game {
   shake: { x: number; y: number; at: number } | null;
   hover: [number, number] | null;
   swirls: Set<string>;
+  steps: number; // tiles walked (which foot leads)
+  actedAt: number; // the last action (the swing pose)
   line: { at: [number, number]; biteAt: number; until: number } | null; // a quick cast in the water (performance.now() times)
 }
 
@@ -107,7 +109,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const g = useRef<Game>({
     visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], from: [0, 0], movedAt: 0,
     facing: [0, 1], held: [], path: [], then: null, busy: false, lastAct: 0, pops: [], shake: null, hover: null,
-    swirls: new Set(), line: null,
+    swirls: new Set(), line: null, steps: 0, actedAt: 0,
   });
   const logId = useRef(0);
   const fishingRef = useRef<"" | "waiting" | "bite">("");
@@ -224,6 +226,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     if (s.busy || now - s.lastAct < ACT_GAP_MS || modal.current) return;
     s.busy = true;
     s.lastAct = now;
+    s.actedAt = now;
     try {
       const r = await post<ActView>("/world/act", { pos: s.pos, target });
       if (r.node) {
@@ -338,6 +341,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           s.facing = [Math.sign(next[0] - s.pos[0]), Math.sign(next[1] - s.pos[1])];
           s.from = s.pos;
           s.pos = next;
+          s.steps += 1;
           // Still walking: the next glide starts where the last one ended (not on this frame), so there is no hitch between tiles.
           s.movedAt = now - s.movedAt < STEP_MS * 1.5 ? s.movedAt + STEP_MS : now;
         } else if (s.then && !s.path.length) {
@@ -411,7 +415,9 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           ctx.arc(sx + TILE / 2, sy + TILE / 2, TILE * 0.55, 0, Math.PI * 2);
           ctx.fill();
         }
-        drawTile(ctx, s.objects.get(m.objects[y][x]), sx + ox, sy, TILE);
+        const obj = s.objects.get(m.objects[y][x]);
+        if (obj?.opens === "npc" && m.npcs[k(x, y)]) continue; // (drawn as a character below)
+        drawTile(ctx, obj, sx + ox, sy, TILE);
         if (node && node.hp < node.max_hp) { // hp bar
           ctx.fillStyle = "rgba(0,0,0,0.6)";
           ctx.fillRect(sx + 6, sy - 4, TILE - 12, 6);
@@ -442,17 +448,27 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         ctx.fillText("!", bx * TILE - cx + TILE / 2, by * TILE - cy - 4);
       }
     }
-    // people's names
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "center";
-    for (const [key, name] of Object.entries(s.visit!.people)) {
+    // people: a character standing on their tile, turned toward you when you are close, with their name over the head
+    const charTop = TILE * (CHAR_H / CHAR_W) - TILE; // how far a character stands above its tile
+    const actors: { y: number; draw: () => void }[] = [];
+    for (const [key, id] of Object.entries(m.npcs)) {
       const [x, y] = key.split(",").map(Number);
-      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-      const w = ctx.measureText(name).width + 8;
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillRect(x * TILE - cx + TILE / 2 - w / 2, y * TILE - cy - 16, w, 15);
-      ctx.fillStyle = "#fff";
-      ctx.fillText(name, x * TILE - cx + TILE / 2, y * TILE - cy - 4);
+      if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1) continue;
+      const near = Math.abs(x - s.pos[0]) + Math.abs(y - s.pos[1]) <= 3;
+      const look: [number, number] = near ? (Math.abs(s.pos[0] - x) > Math.abs(s.pos[1] - y) ? [Math.sign(s.pos[0] - x), 0] : [0, Math.sign(s.pos[1] - y) || 1]) : [0, 1];
+      actors.push({ y, draw: () => {
+        shadow(x * TILE - cx, y * TILE - cy);
+        if (!drawChar(ctx, id, look, 0, x * TILE - cx, y * TILE - cy, TILE)) drawTile(ctx, s.objects.get(m.objects[y][x]), x * TILE - cx, y * TILE - cy, TILE);
+        const name = s.visit!.people[key];
+        if (!name) return;
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        const w = ctx.measureText(name).width + 10;
+        ctx.fillStyle = "rgba(20,14,20,0.7)";
+        ctx.fillRect(x * TILE - cx + TILE / 2 - w / 2, y * TILE - cy - charTop - 18, w, 16);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(name, x * TILE - cx + TILE / 2, y * TILE - cy - charTop - 6);
+      } });
     }
     // the faced tile, when there is something to do there; the hovered tile
     const [fx, fy] = [s.pos[0] + s.facing[0], s.pos[1] + s.facing[1]];
@@ -467,27 +483,23 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       ctx.strokeRect(s.hover[0] * TILE - cx + 1, s.hover[1] * TILE - cy + 1, TILE - 2, TILE - 2);
     }
     // the player, and a little arrow for which way they face
-    const bob = walking && !low.current ? -Math.round(Math.abs(Math.sin(t * Math.PI)) * 3) : 0;
-    ctx.fillStyle = "rgba(0,0,0,0.28)"; // a soft shadow under the feet
-    ctx.beginPath();
-    ctx.ellipse(px - cx + TILE / 2, py - cy + TILE * 0.9, TILE * 0.28, TILE * 0.1, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.save();
-    if (s.facing[0] < 0) { // face left: the sprite mirrored
-      ctx.translate(px - cx + TILE, 0);
-      ctx.scale(-1, 1);
-      drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, 0, py - cy + bob, TILE);
-    } else drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy + bob, TILE);
-    ctx.restore();
-    ctx.fillStyle = "#f2b705";
-    const ax = px - cx + TILE / 2 + s.facing[0] * TILE * 0.46, ay = py - cy + TILE / 2 + s.facing[1] * TILE * 0.46;
-    ctx.beginPath();
-    ctx.arc(ax, ay, 3, 0, Math.PI * 2);
-    ctx.fill();
+    // the player: the step frames while walking (the leading foot swaps every tile), the swing pose just after an action
+    const frame = now - s.actedAt < 180 ? 3 : walking && t < 0.8 ? (s.steps % 2 ? 1 : 2) : 0;
+    actors.push({ y: py / TILE, draw: () => {
+      shadow(px - cx, py - cy);
+      if (!drawChar(ctx, "player", s.facing, frame, px - cx, py - cy, TILE)) drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
+    } });
+    actors.sort((a, b) => a.y - b.y).forEach((a) => a.draw()); // nearer the bottom draws on top
+    function shadow(sx: number, sy: number) { // a soft shadow under the feet
+      ctx.fillStyle = "rgba(0,0,0,0.28)";
+      ctx.beginPath();
+      ctx.ellipse(sx + TILE / 2, sy + TILE * 0.92, TILE * 0.3, TILE * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (s.line) { // a speech bubble over the head: "…" while waiting, a bouncing "!" on the bite
       const bite = now >= s.line.biteAt;
       const hop = bite && !low.current ? -Math.abs(Math.sin(now / 90)) * 4 : 0;
-      const bx = px - cx + TILE / 2, by = py - cy - 14 + hop;
+      const bx = px - cx + TILE / 2, by = py - cy - charTop - 14 + hop;
       ctx.fillStyle = bite ? "#f2d36b" : "rgba(255,255,255,0.92)";
       ctx.strokeStyle = "#2e1c2c";
       ctx.lineWidth = 2;

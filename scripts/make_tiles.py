@@ -26,13 +26,14 @@ def ramp(*hexes: str) -> list[tuple]:
 
 
 class Tile:
-    def __init__(self, seed: str):
-        self.img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    def __init__(self, seed: str, w: int = N, h: int = N):
+        self.w, self.h = w, h
+        self.img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         self.px = self.img.load()
         self.rng = random.Random(seed)
 
     def put(self, x: int, y: int, c) -> None:
-        if 0 <= x < N and 0 <= y < N:
+        if 0 <= x < self.w and 0 <= y < self.h:
             self.px[x, y] = c
 
     def fill(self, c) -> None:
@@ -65,10 +66,10 @@ class Tile:
     def outline(self) -> None:
         """The plum outline around every filled pixel (objects only)."""
         src = self.img.copy().load()
-        for y in range(N):
-            for x in range(N):
+        for y in range(self.h):
+            for x in range(self.w):
                 if src[x, y][3] == 0 and any(
-                    0 <= x + dx < N and 0 <= y + dy < N and src[x + dx, y + dy][3] > 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                    0 <= x + dx < self.w and 0 <= y + dy < self.h and src[x + dx, y + dy][3] > 0 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
                 ):
                     self.px[x, y] = PLUM
 
@@ -85,13 +86,60 @@ def ground(name: str, base: str, specks: list[str], amount: float) -> None:
     t.save(name)
 
 
+def grass(name: str, base: str, dark: str, light: str, tufts: int, blade: int = 2) -> None:
+    """Grass: a base with soft dark patches and little lit tufts (two-pixel blades, light on the left), seamless."""
+    t = Tile(name)
+    t.fill(hexc(base))
+    t.speckle([hexc(dark)], 0.07)
+    for _ in range(tufts):
+        x, y = t.rng.randrange(0, 15), t.rng.randrange(blade, 16)
+        for i in range(blade):
+            t.put(x, y - i, hexc(light))
+        t.put(x + 1, y, hexc(dark))
+    t.save(name)
+
+
+def path_tile(name: str) -> None:
+    t = Tile(name)
+    t.fill(hexc("#b8946a"))
+    t.speckle([hexc("#a5825a"), hexc("#c9a77e")], 0.16)
+    for _ in range(4):  # pebbles: a lit top, a dark underside
+        x, y = t.rng.randrange(1, 14), t.rng.randrange(1, 14)
+        t.put(x, y, hexc("#e0c9a0"))
+        t.put(x + 1, y, hexc("#cdb08a"))
+        t.put(x, y + 1, hexc("#8d6c48"))
+        t.put(x + 1, y + 1, hexc("#8d6c48"))
+    t.save(name)
+
+
 def water(name: str, base: str, light: str, dark: str) -> None:
     t = Tile(name)
     t.fill(hexc(base))
-    for _ in range(3):  # little wave dashes
-        x, y = t.rng.randrange(1, 12), t.rng.randrange(1, 15)
-        t.rect(x, y, x + 2, y, hexc(light))
-        t.put(x + 1, y + 1, hexc(dark))
+    for y in range(N):  # soft bands of deeper water, so it never reads as flat
+        if (y // 4) % 2:
+            for x in range(N):
+                if (x + y) % 3 == 0:
+                    t.put(x, y, hexc(dark))
+    for _ in range(3):  # wave crests: a bright dash with a dark trough under it
+        x, y = t.rng.randrange(1, 11), t.rng.randrange(1, 14)
+        t.rect(x, y, x + 3, y, hexc(light))
+        t.put(x + 4, y + 1, hexc(light))
+        t.rect(x + 1, y + 1, x + 3, y + 1, hexc(dark))
+    t.save(name)
+
+
+def cliff(name: str) -> None:
+    """Rock wall: big blocks with a lit top edge and a dark seam, seamless."""
+    t = Tile(name)
+    r = ramp("#26232b", "#3d3a42", "#57535e", "#726d7a")
+    t.fill(r[1])
+    for by, off in ((0, 0), (8, 4)):  # two courses of blocks, offset like brickwork
+        for bx in range(-off, 16, 8):
+            t.rect(bx + 1, by + 1, bx + 6, by + 1, r[3])
+            t.rect(bx + 1, by + 2, bx + 6, by + 5, r[2])
+            t.rect(bx, by + 7, bx + 7, by + 7, r[0])
+            t.rect(bx + 7, by, bx + 7, by + 7, r[0])
+    t.speckle([r[1]], 0.06)
     t.save(name)
 
 
@@ -107,38 +155,44 @@ def planks(name: str) -> None:
     t.save(name)
 
 
-def cliff(name: str) -> None:
-    t = Tile(name)
-    r = ramp("#26232b", "#3d3a42", "#57535e", "#726d7a")
-    t.fill(r[1])
-    for _ in range(5):  # rock faces: a lit top edge and a dark bottom edge
-        x, y, w = t.rng.randrange(0, 12), t.rng.randrange(0, 13), t.rng.randrange(3, 6)
-        t.rect(x, y, x + w, y, r[3])
-        t.rect(x, y + 1, x + w, y + 2, r[2])
-        t.rect(x, y + 3, x + w, y + 3, r[0])
-    t.save(name)
-
-
 # ---- objects -----------------------------------------------------------------------------------------------------
 def tree(name: str, size: float = 1.0) -> None:
+    """A round canopy built from leaf clusters (each lit top-left), a dark underside, a trunk with a shadowed side and roots."""
     t = Tile(name)
     leaf = ramp("#1f4d1c", "#2f6b2a", "#4a9a40", "#7cc65e")
-    bark = ramp("#4a2e18", "#6b4423")
+    bark = ramp("#3b2414", "#5a3a20", "#7d5534")
     if size >= 1:
-        t.rect(7, 10, 8, 14, bark[1])
-        t.rect(8, 11, 8, 14, bark[0])
-        t.ellipse(8, 6.5, 6, 5.5, leaf)
+        t.rect(6, 10, 9, 14, bark[1])
+        t.rect(6, 10, 6, 14, bark[2])
+        t.rect(9, 10, 9, 14, bark[0])
+        t.put(5, 14, bark[1])
+        t.put(10, 14, bark[0])
+        t.ellipse(8, 7, 6.6, 5.6, leaf)
+        for cx, cy, r in ((5.5, 5, 2.6), (10, 4.5, 2.6), (8, 3, 2.4), (11, 8, 2.2), (5, 8.5, 2.2)):
+            t.ellipse(cx, cy, r, r * 0.9, leaf)
+        for x in range(3, 14):  # the shade under the canopy
+            if t.px[x, 11][3] and t.px[x, 11] != bark[1]:
+                t.put(x, 11, leaf[0])
+        t.put(6, 3, hexc("#b6e88a"))  # a sun-catch
     else:
-        t.ellipse(8, 10, 6, 4.5, leaf)
-        for x, y in ((5, 9), (10, 8), (8, 11)):
+        t.ellipse(8, 10, 6.2, 4.6, leaf)
+        for cx, cy in ((5.5, 9), (10.5, 9.5), (8, 8)):
+            t.ellipse(cx, cy, 2.4, 2.1, leaf)
+        for x, y in ((5, 10), (10, 9), (8, 12), (12, 11)):
             t.put(x, y, hexc("#e0475a"))  # berries
+            t.put(x, y - 1, hexc("#ff9aa6"))
     t.outline()
     t.save(name)
 
 
 def rock(name: str, ore: bool = False) -> None:
     t = Tile(name)
-    t.ellipse(8, 9, 6.5, 5.5, ramp("#4d4a54", "#6d6a73", "#8a8790", "#aeabb4"))
+    stone = ramp("#4d4a54", "#6d6a73", "#8a8790", "#aeabb4")
+    t.ellipse(8, 9.5, 6.6, 5.4, stone)
+    t.ellipse(5.5, 7.5, 3, 2.6, stone)  # a second boulder makes a lumpier silhouette
+    t.rect(8, 8, 8, 10, stone[0])  # a crack
+    t.put(9, 11, stone[0])
+    t.rect(3, 13, 13, 13, stone[0])
     if ore:
         gold = ramp("#8a5a1c", "#c9a04a", "#f2d36b", "#fff3b8")
         for x, y in ((5, 8), (9, 7), (10, 11), (6, 11)):
@@ -281,11 +335,149 @@ def ladder(name: str, up: bool) -> None:
     t.save(name)
 
 
+# ---- characters: 16x24, 4 directions x (idle, step, step, act) ----------------------------------------------------------------
+CW, CH = 16, 24
+DIRS = ("down", "left", "right", "up")
+FRAMES = ("idle", "walk1", "walk2", "act")
+SKIN = ramp("#a8684a", "#d99a72", "#f2c29a")
+
+
+def _shade(c, k: float):
+    return tuple(max(0, min(255, round(v * k))) for v in c[:3]) + (255,)
+
+
+def _char(seed: str, d: str, frame: str, look: dict) -> Image.Image:
+    """One frame, drawn facing right for the side views (left is the mirror). Light from the top-left."""
+    side = d in ("left", "right")
+    t = Tile(f"{seed}:{d}:{frame}", CW, CH)
+    hair, tunic, pants = hexc(look["hair"]), hexc(look["tunic"]), hexc(look["pants"])
+    boot = hexc("#4a2e18")
+    lit, dim = (lambda c: _shade(c, 1.22)), (lambda c: _shade(c, 0.72))
+    step = {"walk1": 1, "walk2": -1}.get(frame, 0)
+    oy = 1
+    # legs (under the tunic) and boots
+    if side:
+        front, back = (9 + step, 6 - step) if step else (8, 6)
+        for x, col in ((back, dim(pants)), (front, pants)):
+            t.rect(x, 18 + oy, x + 1, 20 + oy, col)
+            t.rect(x, 21 + oy, x + 2 if x == front else x + 1, 21 + oy, boot)
+    else:
+        for x, lift in ((5, 1 if step < 0 else 0), (9, 1 if step > 0 else 0)):
+            t.rect(x, 18 + oy, x + 1, 20 + oy - lift, pants if x == 5 else dim(pants))
+            t.rect(x, 21 + oy - lift, x + 1, 21 + oy - lift, boot)
+    # body (a tunic with a belt), lit left, dim right
+    bx0, bx1 = (5, 10) if side else (4, 11)
+    t.rect(bx0, 11 + oy, bx1, 17 + oy, tunic)
+    t.rect(bx0, 11 + oy, bx0, 17 + oy, lit(tunic))
+    t.rect(bx1, 11 + oy, bx1, 17 + oy, dim(tunic))
+    t.rect(bx0, 15 + oy, bx1, 15 + oy, hexc("#5e3a1e"))
+    t.put((bx0 + bx1) // 2, 15 + oy, hexc("#e3b04a"))  # buckle
+    # arms
+    if frame == "act":  # the tool swung up over the shoulder (side: held out in front)
+        if side:
+            t.rect(9, 12 + oy, 13, 13 + oy, tunic)
+            t.rect(14, 12 + oy, 14, 13 + oy, SKIN[1])
+            t.rect(14, 6 + oy, 14, 14 + oy, hexc("#7d5534"))
+            t.rect(13, 5 + oy, 15, 7 + oy, hexc("#9aa0ab"))
+        else:
+            t.rect(12, 6 + oy, 13, 12 + oy, tunic)
+            t.rect(12, 5 + oy, 13, 5 + oy, SKIN[1])
+            t.rect(13, 1 + oy, 13, 6 + oy, hexc("#7d5534"))
+            t.rect(12, 0 + oy, 14, 1 + oy, hexc("#9aa0ab"))
+            t.rect(3, 11 + oy, 3, 14 + oy, dim(tunic))
+            t.rect(3, 15 + oy, 3, 16 + oy, SKIN[0])
+    elif side:
+        ax = 8 + step
+        t.rect(ax, 11 + oy, ax + 1, 15 + oy, lit(tunic))
+        t.rect(ax, 16 + oy, ax + 1, 16 + oy, SKIN[1])
+    else:
+        for x, swing in ((3, step), (12, -step)):
+            end = 16 + oy - (1 if swing > 0 else 0)
+            t.rect(x, 11 + oy, x, end - 2, lit(tunic) if x == 3 else dim(tunic))
+            t.rect(x, end - 1, x, end, SKIN[1] if x == 3 else SKIN[0])
+    # head
+    if side:
+        t.rect(6, 4 + oy, 11, 10 + oy, SKIN[1])
+        t.rect(6, 4 + oy, 6, 10 + oy, SKIN[2])
+        t.rect(5, 2 + oy, 11, 4 + oy, hair)
+        t.rect(5, 5 + oy, 7, 9 + oy, hair)  # the back of the head
+        t.put(12, 7 + oy, SKIN[1])  # nose
+        t.put(10, 7 + oy, PLUM)  # eye
+        t.put(11, 9 + oy, SKIN[0])
+    else:
+        t.rect(5, 4 + oy, 10, 10 + oy, SKIN[1])
+        t.rect(5, 4 + oy, 5, 10 + oy, SKIN[2])
+        t.rect(10, 5 + oy, 10, 10 + oy, SKIN[0])
+        t.rect(4, 2 + oy, 11, 4 + oy, hair)
+        t.rect(4, 5 + oy, 4, 8 + oy, hair)
+        t.rect(11, 5 + oy, 11, 8 + oy, dim(hair))
+        t.put(5, 2 + oy, lit(hair))
+        if d == "up":
+            t.rect(5, 4 + oy, 10, 10 + oy, hair)
+            t.rect(5, 4 + oy, 5, 10 + oy, lit(hair))
+        else:
+            t.put(6, 7 + oy, PLUM)
+            t.put(9, 7 + oy, PLUM)
+            t.put(6, 6 + oy, hexc("#ffffff"))
+            t.put(9, 6 + oy, hexc("#ffffff"))
+            t.rect(7, 9 + oy, 8, 9 + oy, SKIN[0])  # mouth
+    if look.get("beard") and d != "up":
+        b = hexc(look["beard"])
+        if side:
+            t.rect(8, 8 + oy, 11, 11 + oy, b)
+        else:
+            t.rect(5, 9 + oy, 10, 11 + oy, b)
+            t.rect(7, 9 + oy, 8, 9 + oy, SKIN[0])
+    hat = look.get("hat")
+    if hat == "wide":  # a fisher's wide brim
+        c = hexc("#c9a35a")
+        t.rect(2, 4 + oy, 13, 4 + oy, dim(c))
+        t.rect(5, 1 + oy, 10, 3 + oy, c)
+        t.rect(5, 3 + oy, 10, 3 + oy, hexc("#6b4a2a"))
+    elif hat == "beanie":
+        c = hexc("#c0504d")
+        t.rect(4, 1 + oy, 11, 3 + oy, c)
+        t.rect(4, 4 + oy, 11, 4 + oy, lit(c))
+        t.put(7, 0 + oy, hexc("#f2f2f2"))
+    elif hat == "helmet":  # a miner's helmet with its lamp
+        c = hexc("#e3b04a")
+        t.rect(4, 1 + oy, 11, 3 + oy, c)
+        t.rect(3, 4 + oy, 12, 4 + oy, dim(c))
+        t.put(5, 1 + oy, lit(c))
+        if d != "up":
+            lx = 11 if side else 7
+            t.rect(lx, 2 + oy, lx + 1, 3 + oy, hexc("#fff3b8"))
+    t.outline()
+    img = t.img
+    return img.transpose(Image.FLIP_LEFT_RIGHT) if d == "left" else img
+
+
+def character(name: str, look: dict, portrait: str | None = None) -> None:
+    """A sheet: rows down, left, right, up; columns idle, walk1, walk2, act. `portrait` also saves the head and shoulders as a
+    16x16 tile (the talk box shows it)."""
+    sheet = Image.new("RGBA", (CW * len(FRAMES), CH * len(DIRS)), (0, 0, 0, 0))
+    for row, d in enumerate(DIRS):
+        for col, frame in enumerate(FRAMES):
+            sheet.paste(_char(name, d, frame, look), (col * CW, row * CH))
+    (OUT.parent / "chars").mkdir(parents=True, exist_ok=True)
+    sheet.save(OUT.parent / "chars" / f"{name}.png")
+    if portrait:
+        _char(name, "down", "idle", look).crop((0, 0, 16, 16)).save(OUT / f"{portrait}.png")
+
+
+PEOPLE = {
+    "player": {"hair": "#e3b04a", "tunic": "#3f8fd6", "pants": "#3a3a55"},
+    "old_fisher": {"hair": "#b9b4ad", "tunic": "#4f8a8b", "pants": "#4a4560", "beard": "#d8d3cc", "hat": "wide"},
+    "woodcutter": {"hair": "#6b4423", "tunic": "#5f8f3a", "pants": "#5a4632", "beard": "#6b4423", "hat": "beanie"},
+    "miner": {"hair": "#2e2a2e", "tunic": "#8a6a4a", "pants": "#3d3a42", "hat": "helmet"},
+}
+
+
 def main() -> None:
-    ground("grass", "#5fae4f", ["#4f9a41", "#72c25e"], 0.12)
-    ground("tall_grass", "#4a9a40", ["#3a8432", "#6cba54", "#2f6b2a"], 0.3)
+    grass("grass", "#5fae4f", "#539e44", "#7cc65e", tufts=6)
+    grass("tall_grass", "#4a9a40", "#3a8432", "#6cba54", tufts=16, blade=3)
     ground("sand", "#e3cf8c", ["#d4bd74", "#efe0a8"], 0.15)
-    ground("path", "#b8946a", ["#a5825a", "#c9a77e"], 0.18)
+    path_tile("path")
     ground("soil", "#7a5534", ["#664528", "#8d6642"], 0.25)
     ground("stone_floor", "#6d6a73", ["#5e5b64", "#7e7a85"], 0.2)
     water("water", "#3f8fd6", "#8cc6f2", "#2f72b5")
@@ -310,7 +502,9 @@ def main() -> None:
     person("player", "#3f8fd6", hair="#e3b04a")
     ladder("ladder_down", up=False)
     ladder("ladder_up", up=True)
-    print(f"tiles -> {OUT}")
+    for who, look in PEOPLE.items():
+        character(who, look, portrait=None if who == "player" else f"npc_{who}")
+    print(f"tiles -> {OUT}, characters -> {OUT.parent / 'chars'}")
 
 
 if __name__ == "__main__":
