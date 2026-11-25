@@ -10,7 +10,8 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Fishing** in the app: charge a cast, hook the bite, tension fight with runs to steer (`docs/plans/app-fishing.md`).
 - **The game server** (`cococap/api/`) over the kept rules (`cococap/services/`).
 - **Keys and menu**: Tab opens the menu (tabs: Inventory, Skills, Sea map, Settings, Dev; Q/E switch), Enter types in chat (docked beside
-  the island), Esc goes back. - **Islands are painted scenes** (`docs/plans/app-islands.md`): the app opens on Slime Hill's scene (`configs/islands.toml`,
+  the island), Esc goes back.
+- **Islands are painted scenes** (`docs/plans/app-islands.md`): the app opens on Slime Hill's scene (`configs/islands.toml`,
   `scripts/make_islands.py`, `pages/Island.tsx`); number keys or clicks open spots: the pond (fishing), the quarry (the old Mine page for
   now), the farm, anvil and workbench panels, people's talk box, the dock (sea map). The grove and the new skill screens are next.
 - **The walkable grid** (`docs/plans/app-world.md`, paused for dungeons) is a Dev-page test ("Grid test"), with the Map Editor.
