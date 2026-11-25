@@ -355,8 +355,8 @@ def ladder(name: str, up: bool) -> None:
     t.save(name)
 
 
-# ---- characters: 16x24, 4 directions x (idle, step, step, act) ----------------------------------------------------------------
-CW, CH = 16, 24
+# ---- characters: 16x18, 4 directions x (idle, step, step, act) ----------------------------------------------------------------
+CW, CH = 16, 18
 DIRS = ("down", "left", "right", "up")
 FRAMES = ("idle", "walk1", "walk2", "act")
 SKIN = ramp("#a8684a", "#d99a72", "#f2c29a")
@@ -367,106 +367,108 @@ def _shade(c, k: float):
 
 
 def _char(seed: str, d: str, frame: str, look: dict) -> Image.Image:
-    """One frame, drawn facing right for the side views (left is the mirror). Light from the top-left."""
+    """One frame, a short round-headed figure (16x18). Side views are drawn facing right (left is the mirror). Light from the top-left."""
     side = d in ("left", "right")
     t = Tile(f"{seed}:{d}:{frame}", CW, CH)
     hair, tunic, pants = hexc(look["hair"]), hexc(look["tunic"]), hexc(look["pants"])
     boot = hexc("#4a2e18")
     lit, dim = (lambda c: _shade(c, 1.22)), (lambda c: _shade(c, 0.72))
     step = {"walk1": 1, "walk2": -1}.get(frame, 0)
-    oy = 1
-    # legs (under the tunic) and boots
+    oy = -1 if step else 0  # a little bounce on each step
+    act = frame == "act"
+    lean = 1 if act else 0  # the swing: crouch into it
+    # legs and boots (the feet stay on the ground line)
     if side:
-        front, back = (9 + step, 6 - step) if step else (8, 6)
-        for x, col in ((back, dim(pants)), (front, pants)):
-            t.rect(x, 18 + oy, x + 1, 20 + oy, col)
-            t.rect(x, 21 + oy, x + 2 if x == front else x + 1, 21 + oy, boot)
+        for x, off, col in ((6, -step, dim(pants)), (8, step, pants)):
+            t.rect(x + off, 15, x + off + 1, 16, col)
+            t.rect(x + off, 17, x + off + 1 + (1 if col == pants else 0), 17, boot)
     else:
-        for x, lift in ((5, 1 if step < 0 else 0), (9, 1 if step > 0 else 0)):
-            t.rect(x, 18 + oy, x + 1, 20 + oy - lift, pants if x == 5 else dim(pants))
-            t.rect(x, 21 + oy - lift, x + 1, 21 + oy - lift, boot)
-    # body (a tunic with a belt), lit left, dim right
+        for x, lift, col in ((5, 1 if step < 0 else 0, pants), (9, 1 if step > 0 else 0, dim(pants))):
+            t.rect(x, 15, x + 1, 16 - lift, col)
+            t.rect(x, 17 - lift, x + 1, 17 - lift, boot)
+    # body: a tunic with a belt, rounded shoulders
     bx0, bx1 = (5, 10) if side else (4, 11)
-    t.rect(bx0, 11 + oy, bx1, 17 + oy, tunic)
-    t.rect(bx0, 11 + oy, bx0, 17 + oy, lit(tunic))
-    t.rect(bx1, 11 + oy, bx1, 17 + oy, dim(tunic))
-    t.rect(bx0, 15 + oy, bx1, 15 + oy, hexc("#5e3a1e"))
-    t.put((bx0 + bx1) // 2, 15 + oy, hexc("#e3b04a"))  # buckle
+    top, bot = 10 + oy + lean, 14
+    t.rect(bx0, top, bx1, bot, tunic)
+    t.rect(bx0, top, bx0, bot, lit(tunic))
+    t.rect(bx1, top, bx1, bot, dim(tunic))
+    t.rect(bx0, bot - 1, bx1, bot - 1, hexc("#5e3a1e"))
+    t.put((bx0 + bx1) // 2, bot - 1, hexc("#e3b04a"))
     # arms
-    if frame == "act":  # the tool swung up over the shoulder (side: held out in front)
+    if act:  # both hands out in front
         if side:
-            t.rect(9, 12 + oy, 13, 13 + oy, tunic)
-            t.rect(14, 12 + oy, 14, 13 + oy, SKIN[1])
-            t.rect(14, 6 + oy, 14, 14 + oy, hexc("#7d5534"))
-            t.rect(13, 5 + oy, 15, 7 + oy, hexc("#9aa0ab"))
+            t.rect(9, 11 + lean, 12, 12 + lean, tunic)
+            t.rect(13, 11 + lean, 13, 12 + lean, SKIN[1])
         else:
-            t.rect(12, 6 + oy, 13, 12 + oy, tunic)
-            t.rect(12, 5 + oy, 13, 5 + oy, SKIN[1])
-            t.rect(13, 1 + oy, 13, 6 + oy, hexc("#7d5534"))
-            t.rect(12, 0 + oy, 14, 1 + oy, hexc("#9aa0ab"))
-            t.rect(3, 11 + oy, 3, 14 + oy, dim(tunic))
-            t.rect(3, 15 + oy, 3, 16 + oy, SKIN[0])
+            t.rect(3, 10 + lean, 3, 12 + lean, lit(tunic)); t.put(3, 13 + lean, SKIN[1])
+            t.rect(12, 10 + lean, 12, 12 + lean, dim(tunic)); t.put(12, 13 + lean, SKIN[0])
     elif side:
-        ax = 8 + step
-        t.rect(ax, 11 + oy, ax + 1, 15 + oy, lit(tunic))
-        t.rect(ax, 16 + oy, ax + 1, 16 + oy, SKIN[1])
+        ax = 7 + step
+        t.rect(ax, 11 + oy, ax + 1, 13 + oy, lit(tunic))
+        t.rect(ax, 14 + oy, ax + 1, 14 + oy, SKIN[1])
     else:
-        for x, swing in ((3, step), (12, -step)):
-            end = 16 + oy - (1 if swing > 0 else 0)
-            t.rect(x, 11 + oy, x, end - 2, lit(tunic) if x == 3 else dim(tunic))
-            t.rect(x, end - 1, x, end, SKIN[1] if x == 3 else SKIN[0])
-    # head
+        for x, sw in ((3, step), (12, -step)):
+            y1 = 13 + oy - (1 if sw > 0 else 0)
+            t.rect(x, 10 + oy, x, y1 - 1, lit(tunic) if x == 3 else dim(tunic))
+            t.put(x, y1, SKIN[1] if x == 3 else SKIN[0])
+    # head: big and round
+    hy = oy + lean  # the head follows the body
     if side:
-        t.rect(6, 4 + oy, 11, 10 + oy, SKIN[1])
-        t.rect(6, 4 + oy, 6, 10 + oy, SKIN[2])
-        t.rect(5, 2 + oy, 11, 4 + oy, hair)
-        t.rect(5, 5 + oy, 7, 9 + oy, hair)  # the back of the head
-        t.put(12, 7 + oy, SKIN[1])  # nose
-        t.put(10, 7 + oy, PLUM)  # eye
-        t.put(11, 9 + oy, SKIN[0])
+        for y, x0, x1 in ((1, 6, 10), (2, 5, 11), (3, 4, 11)):
+            t.rect(x0, y + hy, x1, y + hy, hair)
+        t.rect(4, 4 + hy, 11, 8 + hy, SKIN[1])
+        t.rect(5, 9 + hy, 10, 9 + hy, SKIN[1])
+        t.rect(4, 4 + hy, 7, 8 + hy, hair)  # back of the head
+        t.rect(8, 4 + hy, 11, 4 + hy, hair)  # fringe
+        t.rect(8, 5 + hy, 8, 8 + hy, SKIN[2])
+        t.rect(10, 6 + hy, 10, 7 + hy, PLUM)  # eye
+        t.put(9, 8 + hy, SKIN[0])
     else:
-        t.rect(5, 4 + oy, 10, 10 + oy, SKIN[1])
-        t.rect(5, 4 + oy, 5, 10 + oy, SKIN[2])
-        t.rect(10, 5 + oy, 10, 10 + oy, SKIN[0])
-        t.rect(4, 2 + oy, 11, 4 + oy, hair)
-        t.rect(4, 5 + oy, 4, 8 + oy, hair)
-        t.rect(11, 5 + oy, 11, 8 + oy, dim(hair))
-        t.put(5, 2 + oy, lit(hair))
+        for y, x0, x1 in ((1, 5, 10), (2, 4, 11), (3, 3, 12)):
+            t.rect(x0, y + hy, x1, y + hy, hair)
         if d == "up":
-            t.rect(5, 4 + oy, 10, 10 + oy, hair)
-            t.rect(5, 4 + oy, 5, 10 + oy, lit(hair))
+            t.rect(3, 4 + hy, 12, 8 + hy, hair)
+            t.rect(4, 9 + hy, 11, 9 + hy, dim(hair))
+            t.rect(3, 4 + hy, 4, 8 + hy, lit(hair))
         else:
-            t.put(6, 7 + oy, PLUM)
-            t.put(9, 7 + oy, PLUM)
-            t.put(6, 6 + oy, hexc("#ffffff"))
-            t.put(9, 6 + oy, hexc("#ffffff"))
-            t.rect(7, 9 + oy, 8, 9 + oy, SKIN[0])  # mouth
+            t.rect(3, 4 + hy, 12, 4 + hy, hair)
+            t.rect(3, 5 + hy, 3, 7 + hy, hair)
+            t.rect(12, 5 + hy, 12, 7 + hy, dim(hair))
+            t.rect(4, 5 + hy, 11, 8 + hy, SKIN[1])
+            t.rect(5, 9 + hy, 10, 9 + hy, SKIN[1])
+            t.rect(4, 5 + hy, 4, 8 + hy, SKIN[2])
+            t.rect(11, 5 + hy, 11, 8 + hy, SKIN[0])
+            t.put(5, 5 + hy, hair); t.put(6, 5 + hy, hair); t.put(9, 5 + hy, hair)  # a side-swept fringe
+            t.rect(5, 6 + hy, 5, 7 + hy, PLUM)
+            t.rect(10, 6 + hy, 10, 7 + hy, PLUM)
+            t.put(6, 7 + hy, hexc('#ffffff')); t.put(11, 7 + hy, hexc('#ffffff'))
+            t.rect(7, 9 + hy, 8, 9 + hy, SKIN[0])  # mouth
     if look.get("beard") and d != "up":
         b = hexc(look["beard"])
         if side:
-            t.rect(8, 8 + oy, 11, 11 + oy, b)
+            t.rect(8, 8 + hy, 11, 10 + hy, b)
         else:
-            t.rect(5, 9 + oy, 10, 11 + oy, b)
-            t.rect(7, 9 + oy, 8, 9 + oy, SKIN[0])
+            t.rect(4, 8 + hy, 11, 10 + hy, b)
+            t.rect(7, 8 + hy, 8, 8 + hy, SKIN[0])
     hat = look.get("hat")
     if hat == "wide":  # a fisher's wide brim
         c = hexc("#c9a35a")
-        t.rect(2, 4 + oy, 13, 4 + oy, dim(c))
-        t.rect(5, 1 + oy, 10, 3 + oy, c)
-        t.rect(5, 3 + oy, 10, 3 + oy, hexc("#6b4a2a"))
+        t.rect(1, 4 + hy, 14, 4 + hy, dim(c))
+        t.rect(4, 1 + hy, 11, 3 + hy, c)
+        t.rect(4, 3 + hy, 11, 3 + hy, hexc("#6b4a2a"))
     elif hat == "beanie":
         c = hexc("#c0504d")
-        t.rect(4, 1 + oy, 11, 3 + oy, c)
-        t.rect(4, 4 + oy, 11, 4 + oy, lit(c))
-        t.put(7, 0 + oy, hexc("#f2f2f2"))
+        t.rect(3, 1 + hy, 12, 4 + hy, c)
+        t.rect(3, 4 + hy, 12, 4 + hy, lit(c))
+        t.put(7, 0 + hy, hexc("#f2f2f2"))
     elif hat == "helmet":  # a miner's helmet with its lamp
         c = hexc("#e3b04a")
-        t.rect(4, 1 + oy, 11, 3 + oy, c)
-        t.rect(3, 4 + oy, 12, 4 + oy, dim(c))
-        t.put(5, 1 + oy, lit(c))
+        t.rect(3, 1 + hy, 12, 3 + hy, c)
+        t.rect(2, 4 + hy, 13, 4 + hy, dim(c))
+        t.put(4, 1 + hy, lit(c))
         if d != "up":
             lx = 11 if side else 7
-            t.rect(lx, 2 + oy, lx + 1, 3 + oy, hexc("#fff3b8"))
+            t.rect(lx, 2 + hy, lx + 1, 3 + hy, hexc("#fff3b8"))
     t.outline()
     img = t.img
     return img.transpose(Image.FLIP_LEFT_RIGHT) if d == "left" else img

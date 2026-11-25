@@ -52,9 +52,9 @@ export function tileImage(id: string, onLoad?: () => void): HTMLImageElement {
   return img;
 }
 
-/** A character's sheet (app/public/art/chars/<name>.png, scripts/make_tiles.py): 16x24 frames, rows down/left/right/up, columns
+/** A character's sheet (app/public/art/chars/<name>.png, scripts/make_tiles.py): 16x18 frames, rows down/left/right/up, columns
  * idle, walk1, walk2, act. */
-export const CHAR_W = 16, CHAR_H = 24;
+export const CHAR_W = 16, CHAR_H = 18;
 export const CHAR_ROW: Record<string, number> = { "0,1": 0, "-1,0": 1, "1,0": 2, "0,-1": 3 };
 const sheets = new Map<string, HTMLImageElement>();
 export function charSheet(name: string): HTMLImageElement {
