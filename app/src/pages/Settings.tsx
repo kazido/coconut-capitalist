@@ -28,13 +28,13 @@ function General() {
       <section class="card setting">
         <div>
           <h3>Game server</h3>
-          <p class="muted small">Where the game runs. Your own computer is <code>{defaultSettings().apiUrl}</code>; a friend's server has its own address.</p>
+          <p class="muted small">Your own computer is <code>{defaultSettings().apiUrl}</code>; a friend's server has its own address.</p>
         </div>
         <ServerField />
       </section>
       <Toggle title="Key hints" text={<>Show the little key caps on buttons, like <Key k="i" always />.</>}
         on={s.keyHints} set={(v) => updateSettings({ keyHints: v })} />
-      <Toggle title="Low effects" text="No shaders, glows or big animations. Faster on older computers and calmer to look at. Nothing in the game is only visible with effects on."
+      <Toggle title="Low effects" text="No big animations. Faster on older computers and calmer to look at."
         on={s.lowEffects} set={(v) => updateSettings({ lowEffects: v })} />
       <Toggle title="Sound effects" text="Chopping, mining, loot and menu sounds."
         on={s.sound} set={(v) => updateSettings({ sound: v })} />

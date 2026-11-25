@@ -153,10 +153,11 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 
 /* settings + type sheet */
 .settings { max-width: 1200px; margin: 0 auto; }
-.settings-list { display: flex; flex-direction: column; gap: var(--s3); max-width: 760px; margin-top: var(--s3); }
-.setting { display: flex; justify-content: space-between; gap: var(--s4); align-items: center; flex-wrap: wrap; }
+.settings-list { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: var(--s3); align-items: center; box-sizing: border-box; }
+.setting > :only-child, .setting > form { grid-column: 1 / -1; }
 .setting p { margin: 4px 0 0; }
-.switch { min-width: 84px; justify-content: flex-start; border-radius: var(--r-pill); }
+.switch { width: 88px; height: 40px; min-width: 0; justify-content: flex-start; border-radius: var(--r-pill); }
 .switch .knob { width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform var(--fast); }
 .switch.on { background: color-mix(in srgb, var(--good) 30%, var(--panel-2)); border-color: var(--good); }
 .switch.on .knob { background: var(--good); }
@@ -168,19 +169,19 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .tier-tag { font-size: 0.7em; color: var(--tier); }
 
 /* the inventory */
-.item-card { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--s3); border-top: 4px solid var(--tier); max-height: calc(100vh - 100px); overflow: auto; }
+.item-card { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--s2); border-top: 4px solid var(--tier); max-height: calc(100vh - 100px); overflow: auto; }
 .inv .item-card { max-height: none; min-height: 0; }
-.item-card-top { display: flex; gap: var(--s4); align-items: center; }
-.card-art { display: grid; place-items: center; width: 104px; height: 104px; flex: none; border-radius: var(--r-lg);
+.item-card-top { display: flex; gap: var(--s3); align-items: center; }
+.card-art { display: grid; place-items: center; width: 80px; height: 80px; flex: none; border-radius: var(--r-lg);
   background: color-mix(in srgb, var(--tier) 28%, var(--panel-2)); border: 2px solid color-mix(in srgb, var(--tier) 60%, var(--line)); }
-.card-title h2 { font-size: var(--t-xl); margin-bottom: 6px; }
+.card-title h2 { font-size: var(--t-lg); margin-bottom: 4px; }
 .tier-badge { font-family: var(--font-display); font-weight: var(--font-display-weight); color: var(--bg-deep); background: var(--tier); border-radius: var(--r-sm); padding: 1px 8px; }
-.owned { margin-top: 8px; color: var(--muted); }
+.owned { margin-top: 4px; color: var(--muted); }
 .owned b { color: var(--text); font-size: var(--t-lg); }
 .card-art { position: relative; }
 .card-art-stars { position: absolute; left: 4px; bottom: 4px; display: inline-flex; }
 .card-art-stars .stars { margin: 0; }
-.card-desc { margin: 0; font-size: var(--t-md); }
+.card-desc { margin: 0; font-size: var(--t-sm); }
 .card-wiki { margin: 0; font-size: var(--t-sm); }
 .card-section { border-top: 2px solid var(--line); }
 .card-section summary { cursor: pointer; padding: var(--s2) 0; list-style: none; font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); display: flex; justify-content: space-between; }
@@ -444,10 +445,11 @@ html.busy, html.busy * { cursor: url("/ui/cursor_wait.png") 16 16, wait !importa
 @media (max-width: 900px) { .feed.docked { width: 240px; } }
 
 /* the Skills tab */
-.skill-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s3); }
-.skill-card { display: flex; gap: var(--s3); align-items: center; }
-.skill-card-text { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.skill-card-level { font-size: var(--t-md); }
+.skill-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 104px; gap: var(--s3); }
+.skill-card { display: flex; gap: var(--s2); align-items: center; box-sizing: border-box; min-width: 0; }
+.skill-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.skill-card-level { font-size: var(--t-sm); white-space: nowrap; }
+.skill-card-text h3 { margin: 0; }
 .skill-card-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
 .skill-card-bar > div { height: 100%; background: var(--accent); }
 
@@ -494,7 +496,7 @@ html.busy, html.busy * { cursor: url("/ui/cursor_wait.png") 16 16, wait !importa
   color: #ffd84a; text-shadow: 0 1px 0 #2e1c2c, 1px 0 0 #2e1c2c, -1px 0 0 #2e1c2c, 0 -1px 0 #2e1c2c; pointer-events: none; }
 
 /* the inventory (pages/Inventory.tsx): a filter menu + search + sort over a grid of square tiles, and the item's card */
-.inv { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 300px; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
+.inv { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 344px; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
 .inv-rail { grid-row: 1 / 3; }
 .inv-main { grid-column: 2; grid-row: 1; }
 .inv .item-card { grid-column: 2; grid-row: 2; position: static; max-height: none; min-height: 0; overflow-y: auto; }
@@ -573,7 +575,8 @@ select { padding-right: 30px; background-position: right 8px center; }
 .stars { display: inline-flex; gap: 1px; vertical-align: middle; margin-left: 6px; }
 .dev-form > * { height: 44px; }
 .inv-search { height: 44px; }
-.inv-rail-btn { height: 80px; }
+.inv-rail-btn { height: 56px; gap: 2px; }
+.inv-rail { gap: 4px; }
 
 /* ---- the menu is a drawer on the left third of the screen (the island stays visible), like chat on the right ---- */
 .page-over.menu-drawer { inset: 0 auto 0 0; width: clamp(512px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
@@ -583,7 +586,7 @@ select { padding-right: 30px; background-position: right 8px center; }
 .page-over.menu-drawer.fade-out { animation-name: drawer-out; }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @keyframes drawer-out { to { transform: translateX(-100%); } }
-.menu-tabs { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)) 40px; gap: var(--s1); align-items: center; border-radius: 0; }
+.menu-tabs { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: var(--s1); align-items: center; border-radius: 0; }
 .menu-tab { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--t-xs); height: 56px; }
 .menu-tab { border: 4px solid transparent; }
 .menu-tab.on { background: var(--panel-3); }
@@ -597,7 +600,7 @@ select { padding-right: 30px; background-position: right 8px center; }
 .menu-tab:hover:not(:disabled) { background: var(--panel-2); filter: none; }
 
 /* Tools (pages/Tools.tsx): four equal slots across the top, the picked slot's tools as a fixed grid, the picked tool's card */
-.tools { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
+.tools { display: grid; grid-template-rows: auto 216px auto; align-content: start; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
 /* minmax(0, 1fr): a long label (Pickaxe) must not widen its column and push the last slot out of the drawer.
    Heights: the slot's 8px frame + 4px padding each side leave 120 = 20 + 64 + 20 + two 8px gaps. */
 .tool-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
@@ -631,3 +634,6 @@ select { padding-right: 30px; background-position: right 8px center; }
 
 .map-places { display: grid; grid-template-columns: repeat(3, 240px); gap: var(--s3); margin-top: var(--s3); }
 .map-place { height: 64px; }
+
+.card-sell { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 32px; }
+.card-sell p { margin: 0; }

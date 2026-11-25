@@ -2,7 +2,7 @@
 // and the selected item's card on the right. Quality stars are drawn on the art (never in names); T5 and up get a
 // calm ring. Keys: arrows move, 1-9 pick a tab, / searches, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { get, LoggedOut } from "../api";
+import { apiUrl, get, LoggedOut } from "../api";
 import { go } from "../router";
 import type { Item } from "../types";
 import { Icon, ItemIcon, Stars } from "../ui/Icon";
@@ -43,6 +43,7 @@ let lastItems: Item[] | null = null; // shown at once when the tab opens again (
 export function Inventory({ selected, onWallet, onLoggedOut }: { selected: string | null; onWallet: () => void; onLoggedOut: () => void }) {
   const [items, setItemsState] = useState<Item[] | null>(lastItems);
   const setItems = (fn: (l: Item[] | null) => Item[]) => setItemsState((l) => (lastItems = fn(l)));
+  const [toolArt, setToolArt] = useState<Record<string, string>>({}); // item id -> its rendered tool picture
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState("");
   const sort = "rarity"; // (the sort picker is off for now)
@@ -52,8 +53,13 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   const grid = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    get<{ items: Item[] }>("/inventory")
-      .then((r) => setItems(() => r.items))
+    get<{ items: Item[]; tools?: { id: string; art_url: string | null }[] }>("/inventory")
+      .then((r) => {
+        setItems(() => r.items);
+        const art: Record<string, string> = {};
+        for (const t of r.tools ?? []) if (t.art_url && !art[t.id]) art[t.id] = apiUrl() + t.art_url; // the strongest copy comes first
+        setToolArt(art);
+      })
       .catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setError(e.message)));
   }, []);
 
@@ -94,7 +100,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   ]);
 
   if (error) return <div class="page-pad"><div class="card error-text">{error}</div></div>;
-  if (!items) return <div class="page-pad" />; // (the first open only: a blink, no "loading" card)
+  if (!items) return null; // (the first open only: a blink, no "loading" card)
 
   return (
     <div class="inv">
@@ -128,7 +134,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
             {shown.map((item) => (
               <button class={`inv-item tier-${item.rarity} ${item.rarity >= 5 ? "high" : ""} ${item.id === current?.id ? "selected" : ""}`}
                 onClick={() => pick(item)} role="option" aria-selected={item.id === current?.id} title={`${item.name} (T${item.rarity})`}>
-                <ItemIcon item={item} size={52} bare />
+                {toolArt[item.id] ? <img class="art" src={toolArt[item.id]} width={52} height={52} alt={item.name} draggable={false} /> : <ItemIcon item={item} size={52} bare />}
                 <span class="inv-item-foot">
                   <span class="inv-item-stars">{item.stars ? <Stars n={item.stars} size={12} /> : null}</span>
                   <span class="inv-item-qty num">{(item.quantity ?? 0).toLocaleString()}</span>
@@ -140,7 +146,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
       </section>
 
       {current && (
-        <ItemCard id={current.id} selling={selling} onSelling={setSelling}
+        <ItemCard id={current.id} toolArt={toolArt[current.id]} selling={selling} onSelling={setSelling}
           onSold={(left) => {
             setItems((list) => (list ?? []).flatMap((i) => (i.id !== current.id ? [i] : left > 0 ? [{ ...i, quantity: left }] : [])));
             onWallet(); // the top bar's bits

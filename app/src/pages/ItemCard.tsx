@@ -12,8 +12,8 @@ const KIND_ICON: Record<string, string> = {
   combat: "ui_skill_combat", shop: "ui_shop", craft: "ui_craft", quest: "ui_quest", ship: "ui_ship", upgrade: "ui_upgrade", other: "ui_sparkle",
 };
 
-export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
-  id: string; selling: boolean; onSelling: (v: boolean) => void; onSold: (left: number) => void; onLoggedOut: () => void;
+export function ItemCard({ id, toolArt, selling, onSelling, onSold, onLoggedOut }: {
+  id: string; toolArt?: string; selling: boolean; onSelling: (v: boolean) => void; onSold: (left: number) => void; onLoggedOut: () => void;
 }) {
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,14 +28,14 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
   useEffect(() => (detail && detail.item.rarity >= 5 ? glowPulse(art.current) : undefined), [detail]);
 
   if (error) return <aside class="item-card card error-text">{error}</aside>;
-  if (!detail) return <aside class="item-card card" />; // (the first time only: after that the last item shows until the next loads)
+  if (!detail) return null; // (the first time only: after that the last item shows until the next loads)
   const { item } = detail;
 
   return (
     <aside class={`item-card card tier-${item.rarity}`} ref={card}>
       <div class="item-card-top">
         <div class={`card-art ${item.rarity >= 5 ? "glow" : ""}`} ref={art}>
-          <ItemIcon item={item} size={80} bare />
+          {toolArt ? <img class="art" src={toolArt} width={64} height={64} alt={item.name} draggable={false} /> : <ItemIcon item={item} size={64} bare />}
           {item.stars ? <span class="card-art-stars"><Stars n={item.stars} size={16} /></span> : null}
         </div>
         <div class="card-title">
@@ -48,19 +48,19 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
         </div>
       </div>
       {detail.description && <p class="card-desc">{detail.description}</p>}
-      {detail.wiki && detail.wiki !== detail.description && <p class="card-wiki muted">{detail.wiki}</p>}
 
-      <Section title="Sells for" open>
+      <div class="card-sell">
         {detail.sellable ? (
           <>
-            <div class="price"><b class="num">{detail.sell_here.toLocaleString()}</b> bits each here
+            <div class="price"><b class="num">{detail.sell_here.toLocaleString()}</b> bits each
               {detail.sell_here !== detail.sell_price && <span class="muted small"> (base {detail.sell_price.toLocaleString()})</span>}</div>
-            {detail.sell_bonuses.map((l) => <Line line={l} />)}
-            {detail.shop_problem ? <p class="muted small">{detail.shop_problem}</p> :
-              (item.quantity ?? 0) > 0 && <KeyButton k="s" class="small" onClick={() => onSelling(true)}>Sell…</KeyButton>}
+            {!detail.shop_problem && (item.quantity ?? 0) > 0 && <KeyButton k="s" class="small" onClick={() => onSelling(true)}>Sell…</KeyButton>}
           </>
         ) : <p class="muted small">{detail.quest ? "A quest item: it can't be sold." : "This can't be sold."}</p>}
-      </Section>
+      </div>
+      {detail.sellable && detail.shop_problem && <p class="muted small">{detail.shop_problem}</p>}
+      {detail.sell_bonuses.length > 0 && <Section title="Price bonuses">{detail.sell_bonuses.map((l) => <Line line={l} />)}</Section>}
+      {detail.wiki && detail.wiki !== detail.description && <Section title="About">{<p class="card-wiki muted">{detail.wiki}</p>}</Section>}
       <Section title="Where it comes from">{detail.sources.length ? detail.sources.map((l) => <Line line={l} />) : <p class="muted small">Nowhere yet.</p>}</Section>
       <Section title="What it's used for">{detail.uses.length ? detail.uses.map((l) => <Line line={l} />) : <p class="muted small">Nothing yet: sell it, or keep it as a trophy.</p>}</Section>
 

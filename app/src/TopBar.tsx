@@ -43,19 +43,21 @@ export function TopBar({ me, unread, onKeys, onLogOut }: {
 }) {
   return (
     <header class="topbar" style={me ? { "--area": `var(--area-${me.area.id}, var(--accent))` } : undefined}>
-      <button class="brand display" onClick={() => go("world")} title="Back to the island (Esc)">Coconut Capitalist</button>
-      {me && (
-        <div class="area-pill" title={me.area.description}>
-          <Icon art={me.area.art} icon={me.area.icon} size={24} /> {me.area.name}
-        </div>
-      )}
-      {me && (
+      <div class="topbar-start">
+        <button class="brand display" onClick={() => go("world")} title="Back to the island (Esc)">Coconut Capitalist</button>
+      </div>
+      {me ? (
         <div class="stats">
-          <span class="stat" title="Bits"><Icon art={["ui_coconut"]} icon={{ url: null, text: "💸" }} size={22} /> <b class="num">{me.bits.toLocaleString()}</b></span>
+          <span class="stat bits" title="Bits"><Icon art={["ui_coconut"]} icon={{ url: null, text: "💸" }} size={22} /> <b class="num">{me.bits.toLocaleString()}</b></span>
           {SHOWN.map((id) => <SkillPill key={id} id={id} skill={me.skills.find((x) => x.skill === id)} />)}
         </div>
-      )}
+      ) : <span />}
       <div class="topbar-end">
+        {me && (
+          <div class="area-pill" title={me.area.description}>
+            <Icon art={me.area.art} icon={me.area.icon} size={24} /> {me.area.name}
+          </div>
+        )}
         {unread > 0 && <span class="chat-mark" title={`${unread} unread chat (Enter)`}><Icon art={["ui_sq_red"]} icon={{ url: null, text: "●" }} size={10} /><b class="num">{unread}</b></span>}
         <button class="tb-icon" onClick={onKeys} title="Keys (?)"><Icon art={["ui_key"]} icon={{ url: null, text: "⌨" }} size={22} /><Key k="?" always /></button>
         <button class="tb-icon" onClick={onLogOut} title={`Log out ${me?.username ?? ""}`}><Icon art={["ui_door"]} icon={{ url: null, text: "🚪" }} size={22} /></button>

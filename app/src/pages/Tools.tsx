@@ -68,7 +68,7 @@ export function Tools({ onLoggedOut }: { onLoggedOut: () => void }) {
     { keys: ["space"], label: "Equip the selected tool", run: equip },
   ]);
 
-  if (!tools) return <div class="page-pad" />;
+  if (!tools) return null;
 
   return (
     <div class="tools">

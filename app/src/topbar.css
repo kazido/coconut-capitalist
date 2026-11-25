@@ -1,16 +1,24 @@
 /* The top bar: every button is the same size, border and style (icon + key hint); skill pills react to xp gains. */
-header.topbar { background: var(--c1); backdrop-filter: none; flex-wrap: wrap; gap: var(--s3); padding: var(--s2) var(--s4); min-height: 48px; }
-header.topbar .stats { gap: var(--s2); }
+/* One fixed three-column grid: brand + area on the left, bits and skills centred, keys on the right. */
+header.topbar { background: var(--c1); backdrop-filter: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s3); padding: 0 var(--s4); height: 48px; box-sizing: border-box; }
+header.topbar .topbar-start { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+/* five equal cells (bits + four skills), same height, content centred in each */
+header.topbar .stats { display: grid; grid-template-columns: repeat(5, 112px); gap: var(--s2); margin: 0; justify-content: center; }
+header.topbar .stats .stat { display: flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 0 5px; box-sizing: border-box; position: relative; min-width: 0; }
+header.topbar .stats .stat.bits { padding-bottom: 5px; }
 .tb-icon { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--s1, 4px); border: 0; background: none; color: inherit; border-radius: 0; }
 .tb-icon:hover { background: var(--panel-3); }
-header.topbar .topbar-end { gap: var(--s2); align-items: center; margin-left: auto; }
+header.topbar .topbar-end { gap: var(--s2); align-items: center; justify-self: end; }
 .chat-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 /* Pills: no border or box, just icon, level and a thin stepped bar. */
-.skill-pill { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; padding: 0 var(--s1, 4px) 5px; position: relative; border: 0; background: none; }
-.skill-pill .level-bar { left: 4px; right: 4px; bottom: 2px; height: 3px; border-radius: 0; background: var(--line); }
+.skill-pill { border: 0; background: none; }
+.skill-pill .level-bar { left: 8px; right: 8px; bottom: 2px; height: 3px; border-radius: 0; background: var(--line); }
 .skill-pill .level-bar i { transition: width 0.7s steps(8); }
 /* xp gain: a 3-frame pixel flash on the level number (no glow or blur). */
 .skill-pill.gain .num { animation: tb-flash 0.36s steps(1) 1; }
 .skill-pill.levelup .num { animation: tb-flash-big 0.6s steps(1) 1; }
 @keyframes tb-flash { 0% { color: var(--good); } 34% { color: inherit; } 67% { color: var(--good); } 100% { color: inherit; } }
 @keyframes tb-flash-big { 0% { color: var(--accent); } 34% { color: inherit; } 67% { color: var(--accent); } 100% { color: inherit; } }
+
+header.topbar .brand { font-size: var(--t-md); padding: 0; white-space: nowrap; }
+header.topbar .area-pill { white-space: nowrap; }

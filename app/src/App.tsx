@@ -169,9 +169,9 @@ const MENU: { page: Page; label: string; art: string[]; glyph: string }[] = [
   { page: "inventory", label: "Bag", art: ["ui_bag"], glyph: "🎒" },
   { page: "tools", label: "Tools", art: ["ui_dig"], glyph: "🛠️" },
   { page: "skills", label: "Skills", art: ["ui_skills"], glyph: "📈" },
-  { page: "map", label: "Sea map", art: ["ui_compass"], glyph: "🧭" },
-  { page: "settings", label: "Settings", art: [], glyph: "⚙️" },
-  { page: "dev", label: "Dev", art: [], glyph: "🛠️" },
+  { page: "map", label: "Sea map", art: ["ui_world"], glyph: "🧭" },
+  { page: "settings", label: "Settings", art: ["ui_gear"], glyph: "⚙️" },
+  { page: "dev", label: "Dev", art: ["ui_bug"], glyph: "🛠️" },
 ];
 
 /** Pages that are full scenes of their own: they cover the island entirely (the rest are panels you can see the island behind). */

@@ -9,11 +9,11 @@ export function SkillsPage({ me }: { me: Me | null }) {
     <div class="page-pad">
       <h1 class="display">Skills</h1>
       <div class="skill-cards">
-        {me.skills.map((s) => {
+        {me.skills.filter((s) => s.skill !== "combat" /* paused */).map((s) => {
           const info = skillInfo(s.skill);
           return (
             <div class="skill-card card fade-in">
-              <Icon art={info.art} icon={{ url: null, text: info.glyph }} size={72} />
+              <Icon art={info.art} icon={{ url: null, text: info.glyph }} size={40} />
               <div class="skill-card-text">
                 <h3 class="display">{info.name}</h3>
                 <div class="skill-card-level"><span class="num">Level {s.level}</span> <span class="muted small">{s.xp.toLocaleString()} xp</span></div>
