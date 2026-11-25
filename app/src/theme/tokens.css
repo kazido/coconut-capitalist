@@ -4,6 +4,14 @@
   --c0: #0e1316; --c1: #161d1d; --c2: #2e322a; --c3: #3a4036; --c4: #706255; --c5: #9f8873; --c6: #bdab8f; --c7: #f4e8c8;
   --c8: #dcc47c; --c9: #d98a2f; --c10: #c92e34; --c11: #60bf5b; --c12: #4a8cc0; --c13: #a272c8; --c14: #8fd0e8; --c15: #fbd693;
 }
+/* Monogram by datagoblin (CC0, https://datagoblin.itch.io/monogram): the app's one font. Drawn on a 16px grid, so it is
+   crispest at whole multiples of 16px (16/32/48). */
+@font-face {
+  font-family: "Monogram";
+  src: url("/fonts/monogram.ttf") format("truetype");
+  font-display: block;
+}
+
 /* The design tokens: EVERY colour, space, radius, shadow and speed the app uses lives here. Change one and every page follows.
    Pages never write a raw colour; they use these variables. */
 :root {
@@ -85,13 +93,13 @@
   /* a pixel frame: a 2px outline whose corners are notched (no rounding), set --frame to colour it */
   --pixel: 0 -2px 0 0 var(--frame, var(--line-strong)), 0 2px 0 0 var(--frame, var(--line-strong)), -2px 0 0 0 var(--frame, var(--line-strong)), 2px 0 0 0 var(--frame, var(--line-strong));
 
-  /* type scale */
-  --t-xs: 0.75rem;
-  --t-sm: 0.875rem;
-  --t-md: 1rem;
-  --t-lg: 1.25rem;
-  --t-xl: 1.75rem;
-  --t-2xl: 2.5rem;
+  /* type scale: Monogram on its 16px grid (16/32/48) */
+  --t-xs: 16px;
+  --t-sm: 16px;
+  --t-md: 16px;
+  --t-lg: 32px;
+  --t-xl: 32px;
+  --t-2xl: 48px;
 
   /* motion */
   --fast: 120ms;
@@ -100,9 +108,11 @@
   --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1.2);
 
   /* fonts (set by theme/fonts.ts applyFonts) */
-  --font-display: "Lilita One", system-ui, sans-serif;
+  --font-display: "Monogram", monospace;
   --font-display-weight: 400;
-  --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Monogram", monospace;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
 /* rarity helpers: `.tier-N` sets --tier to that tier's colour, so frames, badges and glows use one variable */

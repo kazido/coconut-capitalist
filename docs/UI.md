@@ -26,7 +26,7 @@ dropped the wood-brown look; the UI is now the Dark Ages UI pack: charcoal and t
 - Whole-pixel art scaling only (`image-rendering: pixelated`, integer multiples).
 
 ## Type
-- **Silkscreen** for titles, labels and buttons (`--font-display`), **Pixelify Sans** for anything you read (`--font-body`).
+- **Monogram** (datagoblin, CC0; `app/public/fonts/monogram.ttf`) for everything: titles at 32/48px, body and labels at 16px (whole 16px multiples, `-webkit-font-smoothing: none`). Set in `--font-display` and `--font-body` (`theme/tokens.css`, `theme/fonts.ts`). Silkscreen and Pixelify Sans stay as type-sheet options only.
   Sizes in whole steps of the type scale, never fractional.
 
 ## Interaction

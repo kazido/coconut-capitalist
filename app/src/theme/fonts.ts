@@ -28,6 +28,9 @@ export interface Pairing {
 }
 
 export const PAIRINGS: Pairing[] = [
+  // Monogram (datagoblin, CC0) is the app's one font: @font-face lives in theme/tokens.css, so nothing to import here.
+  { id: "monogram", name: "Monogram", feel: "One pixel font for everything: titles at 32/48px, body at 16px",
+    display: '"Monogram"', displayWeight: 400, body: '"Monogram"' },
   { id: "silkscreen-pixelify", name: "Silkscreen + Pixelify Sans", feel: "All pixel: Silkscreen for titles and labels, Pixelify Sans for everything you read",
     display: '"Silkscreen"', displayWeight: 700, body: '"Pixelify Sans"' },
   { id: "pixelify-nunito", name: "Pixelify Sans + Nunito", feel: "Cozy pixel: titles match the pixel art, body text stays soft and easy",
@@ -40,7 +43,7 @@ export const PAIRINGS: Pairing[] = [
     display: '"Baloo 2"', displayWeight: 800, body: '"Inter"' },
 ];
 
-export const DEFAULT_PAIRING = "silkscreen-pixelify"; // the owner chose this pair (docs/UI.md)
+export const DEFAULT_PAIRING = "monogram"; // the owner chose Monogram for everything (docs/UI.md); old pairs stay as options
 
 export const pairing = (id: string): Pairing => PAIRINGS.find((p) => p.id === id) ?? PAIRINGS[0];
 
