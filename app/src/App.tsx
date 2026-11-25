@@ -97,7 +97,7 @@ export function App() {
   useKeys("Everywhere", [
     { keys: ["tab"], label: "Menu (open / close)", run: () => (inMenu ? go("world") : route.page === "world" ? go(lastTab.current) : null) },
     { keys: ["enter"], label: "Chat: type a message", run: openChat },
-    { keys: ["escape"], label: "Back to the island", run: () => (route.page === "world" ? null : go("world")) },
+    { keys: ["escape"], label: "Back to the island", run: () => (route.page === "world" || (route.page === "location" && route.arg === "slime_hill" && !s.devWorld) ? null : go("world")) },
     { keys: ["?"], label: "This key sheet", run: () => setKeySheet(true) },
   ], { active: !!token, global: true });
   useKeys("Menu", [

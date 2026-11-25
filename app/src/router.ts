@@ -6,8 +6,9 @@ import { settings } from "./settings";
 export type Page = "map" | "world" | "mine" | "fishing" | "inventory" | "tools" | "skills" | "settings" | "dev" | "editor" | "scene" | "location";
 export const ORDER: Page[] = ["world", "map", "mine", "fishing", "inventory", "tools", "skills", "settings", "dev", "editor", "scene", "location"];
 
-/** The old top-down World is hidden unless the devWorld setting is on; "world" then means the Map page (the UI game's home). */
-const resolve = (page: Page): Page => (page === "world" && !settings().devWorld ? "map" : page);
+/** The old top-down World is hidden unless the devWorld setting is on; "world" then means the home scene, Slime Hill (the Map is one key away). */
+const resolve = (page: Page): Page => (page === "world" && !settings().devWorld ? "location" : page);
+const HOME = "slime_hill"; // where a new player lands; the Map is one key (M) away
 
 export interface Route {
   page: Page;
@@ -17,11 +18,13 @@ export interface Route {
 export function parse(hash: string = location.hash): Route {
   const [page, arg] = hash.replace(/^#\/?/, "").split("/");
   if (page === "type-sheet") return { page: "settings", arg: "type-sheet" }; // the "hidden" route to the font picker
-  return { page: resolve((ORDER as string[]).includes(page) ? (page as Page) : "world"), arg: arg ? decodeURIComponent(arg) : null }; // (the island is home)
+  const target = resolve((ORDER as string[]).includes(page) ? (page as Page) : "world"); // (the island is home)
+  return { page: target, arg: arg ? decodeURIComponent(arg) : target === "location" ? HOME : null };
 }
 
 export function go(target: Page, arg: string | null = null, replace = false): void {
   const page = resolve(target);
+  if (page === "location" && !arg) arg = HOME;
   const hash = `#/${page}${arg ? `/${encodeURIComponent(arg)}` : ""}`;
   if (location.hash === hash) return;
   if (replace) history.replaceState(null, "", hash);

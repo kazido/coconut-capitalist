@@ -1,26 +1,26 @@
 // The mine (the Discord rules, played with keys). Phase 1 replaces it with the Delve scene (scenes/mining/); until then it already
 // sits in the shared scene frame with the lantern backdrop, and its strike bar freezes to show how each strike landed.
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { get, LoggedOut, post } from "../api";
+import { useEffect, useRef } from "preact/hooks";
 import { PhaserView } from "../scenes/PhaserView";
 import { mineBackdrop } from "../scenes/mine/MineBackdrop";
 import { type SceneKey, SceneFrame, useScene } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
-import type { AheadCell, DugCell, Item, MineEvent, MineState, Run, Site, Summary } from "../types";
-import { ItemChip, ItemIcon } from "../ui/Icon";
+import type { AheadCell, DugCell, Item, MineEvent, Run, Summary } from "../types";
+import { Icon, ItemChip, ItemIcon } from "../ui/Icon";
+import { sparks } from "../ui/hitfx";
 import { KeyButton, useKeys } from "../ui/keys";
 import { floatUp, shake } from "../ui/motion";
-import { landing, StrikeBar, type StrikeControl } from "./StrikeBar";
+import { StrikeBar, type StrikeControl } from "./StrikeBar";
+import { plain, type MineLook, useMining } from "./useMining";
 
-const MAX_QUEUED = 8; // presses waiting for the server; a spammer's extra presses wait their turn instead of vanishing
-
-const FEEL: Record<string, { label: string; glyph: string }> = {
-  soft: { label: "Soft rock", glyph: "" },
-  firm: { label: "Firm rock", glyph: "" },
-  hard: { label: "Hard rock", glyph: "" },
-  rich: { label: "Rich lode", glyph: "✨" },
-  hole: { label: "Wyrmhole", glyph: "🌀" },
+const FEEL: Record<string, { label: string; art?: string }> = {
+  soft: { label: "Soft rock" },
+  firm: { label: "Firm rock" },
+  hard: { label: "Hard rock" },
+  rich: { label: "Rich lode", art: "ui_sparkle" },
+  hole: { label: "Wyrmhole", art: "ui_small_wyrmhole" },
 };
+const I = ({ n, size = 20 }: { n: string; size?: number }) => <Icon art={[n]} size={size} />;
 
 const OUTCOME: Record<string, string> = {
   left: "You climbed out safely",
@@ -28,29 +28,6 @@ const OUTCOME: Record<string, string> = {
   wyrmhole: "You broke into a wyrmhole!",
   floor: "You reached the vault!",
 };
-
-const plain = (s: string) => s.replace(/<a?:\w+:\d+>/g, "").trim();
-
-function items(list?: Item[]) {
-  return (list ?? []).map((i) => `${i.quantity ?? ""} ${i.name}`.trim()).join(", ");
-}
-
-/** One short line per thing a dig did, for the toast stack. */
-function describe(e: MineEvent): string[] {
-  const lines: string[] = [];
-  if (e.collapsed) lines.push(`💥 Collapse! Lost ${items(e.lost) || "nothing"}`);
-  if (e.wyrmhole) lines.push("🌀 You broke into a wyrmhole!");
-  if (e.second_wind) lines.push("🫁 Second Wind! The rock holds: brace now (R)");
-  if (e.lifeline) lines.push("🛟 Lifeline! The reactor held the tunnel");
-  if (e.found?.length) lines.push(`⛏️ ${items(e.found)}`);
-  if (e.vented) lines.push("💨 A vent: the pressure drops");
-  if (e.caches) lines.push("📦 Supplies: +1 brace");
-  if (e.milestone) lines.push(`🏁 Checkpoint at row ${e.milestone}: your pack is safe`);
-  if (e.vault?.length) lines.push(`🏆 The vault: ${items(e.vault)}`);
-  if (e.kind === "brace") lines.push("🪵 You brace the tunnel");
-  if (e.kind === "bomb" && !e.collapsed) lines.push("💣 Boom!");
-  return lines;
-}
 
 const HOW_TO = (
   <>
@@ -72,114 +49,30 @@ const KEYS: SceneKey[] = [
 ];
 
 export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLoggedOut: () => void }) {
-  const [state, setState] = useState<MineState | null>(null);
-  const [sites, setSites] = useState<Site[]>([]);
-  const [site, setSite] = useState<string>("");
-  const [hint, setHint] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
-  const busy = useRef(false);
-  const strike = useRef<StrikeControl>({ press: () => 0 });
-  const [chain, setChain] = useState(0);
-  const chainTimer = useRef(0);
-  const digs = useRef<number[]>([]); // the qualities of presses still waiting to go to the server
-  const bridge = useRef<Record<string, number>>({ danger: 0, lanternX: 0.5, lanternY: 0.35 });
   const live = useRef<HTMLDivElement>(null);
+  const bridge = useRef<Record<string, number>>({ danger: 0, lanternX: 0.5, lanternY: 0.35 });
   const { lowEffects } = useSettings();
-
-  const fail = (e: unknown) => (e instanceof LoggedOut ? onLoggedOut() : setError((e as Error).message));
-
-  useEffect(() => {
-    get<{ sites: Site[]; hint: string | null }>("/mining/sites").then((r) => {
-      setSites(r.sites);
-      setHint(r.hint);
-      setSite((s) => s || r.sites[r.sites.length - 1]?.id || "");
-    }).catch(fail);
-    get<MineState>("/mining/run").then(setState).catch(fail);
-  }, []);
-
-  const toast = (lines: string[]) => {
-    const now = Date.now();
-    const fresh = lines.map((text, i) => ({ id: now + i, text }));
-    setToasts((t) => [...fresh, ...t].slice(0, 4));
-    setTimeout(() => setToasts((t) => t.filter((x) => !fresh.some((f) => f.id === x.id))), 3500);
-  };
-
-  /** Applies a server reply: the new state, the toast, the finds rising from the tile dug, and banking. */
-  const settle = (next: MineState, picked: Element | null | undefined) => {
-    setState(next);
-    const event = next.event;
-    if (event?.kind === "dig") {
-      // the chain is the server's; the page just shows it, and lets it lapse on screen when the window runs out
-      setChain(event.chain ?? 0);
-      clearTimeout(chainTimer.current);
-      chainTimer.current = window.setTimeout(() => setChain(0), (next.run?.strike.chain_window ?? 2.5) * 1000);
-      if (picked && !lowEffects) hitEffects(picked, event);
-    }
-    if (event) {
-      toast(describe(event));
+  const pickedTile = () => live.current?.querySelector(".shaft-row.current .tile.picked") ?? live.current ?? null;
+  const look = useRef<MineLook>({});
+  look.current = {
+    target: pickedTile,
+    onPress: (_q, kind, word) => {
+      const tile = live.current?.querySelector(".shaft-row.current .tile.picked");
+      if (!tile) return;
+      floatUp(word, tile, { color: kind === "perfect" ? "#f2b705" : kind === "good" ? "#5cc56a" : "#e2574c", big: kind === "perfect" });
+      if (!lowEffects) shake(tile, kind === "miss" ? 2 : 5);
+    },
+    onResult: (_next, event, picked) => {
+      if (!event) return;
+      if (event.kind === "dig" && picked && !lowEffects) hitEffects(picked, event);
       // "+2 Iron Ore" rises from the tile you dug
       event.found?.forEach((item, i) => setTimeout(() => picked && floatUp(`+${item.quantity ?? 1} ${item.name}`, picked,
         { color: item.rarity >= 5 ? `var(--r${item.rarity})` : undefined, big: item.rarity >= 5 }), i * 160));
       if (event.collapsed) shake(live.current, 10);
-    }
-    if (next.run?.finished) onBanked();
+    },
   };
-
-  const act = useCallback(async (path: string, body: unknown = {}) => {
-    if (busy.current) return; // one action at a time
-    busy.current = true;
-    setError(null);
-    const picked = live.current?.querySelector(".shaft-row.current .tile.picked") ?? live.current;
-    try {
-      settle(await post<MineState>(path, body), picked);
-    } catch (e) {
-      fail(e);
-    } finally {
-      busy.current = false;
-      if (digs.current.length) void drain(); // presses that came in while this was on its way
-    }
-  }, [onBanked]);
-
-  // Every press digs, one request at a time, in order. A press that lands while a request is on its way waits in the queue
-  // rather than being dropped, so a spammer's presses all count.
-  const drain = async () => {
-    if (busy.current) return; // act() drains the queue when it finishes
-    busy.current = true;
-    setError(null);
-    try {
-      while (digs.current.length) {
-        const quality = digs.current.shift() ?? 0;
-        const picked = live.current?.querySelector(".shaft-row.current .tile.picked") ?? live.current;
-        const next = await post<MineState>("/mining/dig", { strike: Math.round(quality * 1000) / 1000 });
-        settle(next, picked);
-        if (next.run?.finished) { digs.current = []; break; } // the run is over: the rest of the presses have nothing to dig
-      }
-    } catch (e) {
-      digs.current = [];
-      fail(e);
-    } finally {
-      busy.current = false;
-    }
-  };
-
-  const start = () => act("/mining/start", { location: site || null });
-  const dig = () => {
-    // The press is judged now, against the marker as it is, so a quick strike counts from the moment of the press.
-    const quality = strike.current.press();
-    const tile = live.current?.querySelector(".shaft-row.current .tile.picked");
-    if (tile) {
-      const { word, kind } = landing(quality);
-      floatUp(word, tile, { color: kind === "perfect" ? "#f2b705" : kind === "good" ? "#5cc56a" : "#e2574c", big: kind === "perfect" });
-      if (!lowEffects) shake(tile, kind === "miss" ? 2 : 5);
-    }
-    digs.current.push(quality);
-    if (digs.current.length > MAX_QUEUED) digs.current.shift();
-    void drain();
-  };
-
-  const run = state?.run;
-  const running = !!run && !run.finished;
+  const { state, run, running, sites, site, setSite, hint, error, setError, toasts, chain, strike, act, start, dig, move } =
+    useMining(onBanked, onLoggedOut, look);
 
   // The backdrop's lantern follows the pick; its light reddens with the pressure.
   useEffect(() => {
@@ -192,7 +85,6 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
     }
   }, [state]);
 
-  const move = (step: number) => act("/mining/move", { step });
   useKeys("Mine", running ? [
     { keys: ["a", "arrowleft"], label: "Move left", run: () => move(-1) },
     { keys: ["d", "arrowright"], label: "Move right", run: () => move(1) },
@@ -211,24 +103,24 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
       <div class="mine page-pad">
         {error && <div class="banner error" onClick={() => setError(null)}>{error}</div>}
         <div class="toasts">{toasts.map((t) => <div class="toast" key={t.id}>{t.text}</div>)}</div>
-        {running ? (
+        {running && run ? (
           <div class="mine-live" ref={live}>
             <Shaft run={run} />
             <aside class="mine-side">
               <MineHeader run={run} />
               <Gauge run={run} />
               <ChainBadge chain={chain} cap={run.strike.chain_cap} />
-              <Strike run={run} control={strike.current} />
+              <Strike run={run} control={strike} />
               <div class="controls">
-                <KeyButton k="a" onClick={() => move(-1)}>◀</KeyButton>
-                <KeyButton k="space" class="primary big" onClick={dig}>⛏️ Dig</KeyButton>
-                <KeyButton k="d" onClick={() => move(1)}>▶</KeyButton>
+                <KeyButton k="a" onClick={() => move(-1)}><I n="ui_prev" /></KeyButton>
+                <KeyButton k="space" class="primary big" onClick={dig}><I n="ui_dig" /> Dig</KeyButton>
+                <KeyButton k="d" onClick={() => move(1)}><I n="ui_next" /></KeyButton>
               </div>
               <div class="controls">
-                <KeyButton k="r" onClick={() => act("/mining/brace")} disabled={run.braces <= 0 && !run.second_wind}>🪵 Brace ({run.braces})</KeyButton>
-                <KeyButton k="b" onClick={() => act("/mining/bomb")} disabled={run.bombs <= 0}>💣 Bomb ({run.bombs})</KeyButton>
-                {run.ping && <KeyButton k="p" onClick={() => act("/mining/ping")}>📡 Ping</KeyButton>}
-                <KeyButton k="l" class="ghost" onClick={() => act("/mining/leave")}>🪜 Leave</KeyButton>
+                <KeyButton k="r" onClick={() => act("/mining/brace")} disabled={run.braces <= 0 && !run.second_wind}><I n="ui_brace" /> Brace ({run.braces})</KeyButton>
+                <KeyButton k="b" onClick={() => act("/mining/bomb")} disabled={run.bombs <= 0}><I n="ui_bomb" /> Bomb ({run.bombs})</KeyButton>
+                {run.ping && <KeyButton k="p" onClick={() => act("/mining/ping")}><I n="ui_radar" /> Ping</KeyButton>}
+                <KeyButton k="l" class="ghost" onClick={() => act("/mining/leave")}><I n="ui_door" /> Leave</KeyButton>
               </div>
               <Haul items={run.haul} />
             </aside>
@@ -243,12 +135,12 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
               {sites.length > 0 && (
                 <div class="row">
                   <select value={site} onChange={(e) => setSite(e.currentTarget.value)}>
-                    {sites.map((s) => <option value={s.id}>{s.icon.text ?? ""} {s.name}</option>)}
+                    {sites.map((s) => <option value={s.id}>{s.name}</option>)}
                   </select>
                   <KeyButton k="enter" class="primary" onClick={start}>{state?.summary ? "Mine again" : "Start mining"}</KeyButton>
                 </div>
               )}
-              {hint && <p class={sites.length ? "muted small" : "banner info"}>🧭 {hint}</p>}
+              {hint && <p class={sites.length ? "muted small" : "banner info"}><I n="ui_tips" /> {hint}</p>}
             </div>
           </div>
         )}
@@ -266,19 +158,9 @@ function ChainBadge({ chain, cap }: { chain: number; cap: number }) {
   );
 }
 
-/** A burst of sparks off the tile that was struck, plus a bigger pop for a crit. Skipped on Low effects by the caller. */
+/** A burst of pixel sparks off the tile that was struck, plus a bigger pop for a crit. Skipped on Low effects by the caller. */
 function hitEffects(tile: Element, event: MineEvent) {
-  const box = tile.getBoundingClientRect();
-  const n = event.crit ? 14 : (event.chain ?? 0) > 1 ? 8 : 4;
-  for (let i = 0; i < n; i++) {
-    const spark = document.createElement("div");
-    spark.style.cssText = `position:fixed;z-index:60;pointer-events:none;width:5px;height:5px;background:${event.crit ? "#f2b705" : "#ffe278"};` +
-      `left:${box.left + box.width / 2}px;top:${box.top + box.height / 2}px`;
-    document.body.appendChild(spark);
-    const a = Math.random() * Math.PI * 2, r = 24 + Math.random() * 36;
-    spark.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r}px)`, opacity: 0 }],
-      { duration: 450, easing: "ease-out" }).onfinish = () => spark.remove();
-  }
+  sparks(tile, event.crit ? 14 : (event.chain ?? 0) > 1 ? 8 : 4, !!event.crit);
   if (event.crit) floatUp("CRIT!", tile, { color: "#f2b705", big: true });
 }
 
@@ -330,14 +212,14 @@ function Shaft({ run }: { run: Run }) {
           {row.cells.map((cell) => <PastCell cell={cell} />)}
         </div>
       ))}
-      <div class="shaft-label you">▼ You are here</div>
+      <div class="shaft-label you"><I n="ui_down" size={16} /> You are here</div>
       {run.ahead.map((row, i) => (
         <div class={`shaft-row ${i === 0 ? "current" : "later"}`}>
           <span class={`row-no ${run.milestones.includes(row.depth + 1) ? "milestone" : ""}`}>{row.depth + 1}</span>
           {row.cells.map((cell, col) => <AheadTile cell={cell} picked={i === 0 && cursors.has(col)} />)}
         </div>
       ))}
-      {run.depth + run.ahead.length >= run.floor && <div class="vault">🏆 The vault</div>}
+      {run.depth + run.ahead.length >= run.floor && <div class="vault"><I n="ui_vault" /> The vault</div>}
     </div>
   );
 }
@@ -346,11 +228,11 @@ function AheadTile({ cell, picked }: { cell: AheadCell; picked: boolean }) {
   const feel = FEEL[cell.feel];
   return (
     <div class={`tile feel-${cell.feel} ${picked ? "picked" : ""}`} title={feel.label}>
-      {cell.item ? <ItemIcon item={cell.item} size={44} /> : <span class="tile-glyph">{feel.glyph}</span>}
+      {cell.item ? <ItemIcon item={cell.item} size={44} /> : <span class="tile-glyph">{feel.art && <I n={feel.art} size={32} />}</span>}
       {(cell.feel === "soft" || cell.feel === "firm" || cell.feel === "hard") && <span class="tile-feel">{cell.feel}</span>}
-      {cell.best && <span class="mark">🧲</span>}
-      {cell.vent && <span class="mark">💨</span>}
-      {picked && <span class="pick">⛏️</span>}
+      {cell.best && <span class="mark"><I n="ui_magnet" /></span>}
+      {cell.vent && <span class="mark"><I n="ui_vent" /></span>}
+      {picked && <span class="pick"><I n="ui_dig" size={28} /></span>}
     </div>
   );
 }
@@ -359,7 +241,7 @@ function PastCell({ cell }: { cell: DugCell }) {
   return (
     <div class={`tile past ${cell.dug ? "dug" : ""}`}>
       {cell.dug && (cell.item ? <ItemIcon item={cell.item} size={34} /> :
-        <span class="tile-glyph">{cell.sign === "vent" ? "💨" : cell.sign === "cache" ? "📦" : "·"}</span>)}
+        <span class="tile-glyph">{cell.sign === "vent" ? <I n="ui_vent" /> : cell.sign === "cache" ? <I n="ui_cache" /> : "·"}</span>)}
     </div>
   );
 }
