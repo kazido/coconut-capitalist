@@ -14,7 +14,7 @@ import { Fishing } from "./pages/Fishing";
 import { SeaMap } from "./pages/Map";
 import { Mine } from "./pages/Mine";
 import { go, type Page, useRoute } from "./router";
-import { closeSidebar, Sidebar, stepPage, stepSidebarTab, toggleSidebar, useSidebar } from "./Sidebar";
+import { closeSidebar, Sidebar, stepSidebarTab, toggleSidebar, useSidebar } from "./Sidebar";
 import { updateSettings, useSettings } from "./settings";
 import { applyFonts } from "./theme/fonts";
 import type { Me } from "./types";
@@ -90,8 +90,6 @@ export function App() {
   useKeys("Sidebar", [
     { keys: ["q"], label: "Previous sidebar tab", run: () => stepSidebarTab(-1, !!me?.dev) },
     { keys: ["e"], label: "Next sidebar tab", run: () => stepSidebarTab(1, !!me?.dev) },
-    { keys: ["["], label: "Previous page", run: () => stepPage(-1) },
-    { keys: ["]"], label: "Next page", run: () => stepPage(1) },
   ], { active: side.open && !!token, global: true });
 
   if (!token) {

@@ -1,5 +1,5 @@
 // The Skills tab of the menu: every skill's level and how far it is to the next one.
-import { usePaged } from "../Sidebar";
+import { PageHead, usePaged } from "../Sidebar";
 import { skillInfo } from "../skills";
 import type { Me } from "../types";
 import { Icon } from "../ui/Icon";
@@ -9,7 +9,7 @@ export function SkillsPage({ me }: { me: Me | null }) {
   if (!me) return <div class="page-pad"><div class="card muted">Counting your levels…</div></div>;
   return (
     <div class="page-pad">
-      <h1 class="display">Skills</h1>
+      <PageHead title="Skills" />
       <div class="skill-cards">
         {shown.items.map((s) => {
           const info = skillInfo(s.skill);

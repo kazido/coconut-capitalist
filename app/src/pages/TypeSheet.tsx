@@ -7,7 +7,7 @@ import { Icon } from "../ui/Icon";
 
 export function TypeSheet() {
   const s = useSettings();
-  const paged = usePaged(PAIRINGS, 1); // one pairing a page: the sidebar's [ / ] keys and arrows step through them
+  const paged = usePaged(PAIRINGS, 1); // one pairing a page: the pager at the top of the sidebar steps through them
   const i = paged.page;
   return (
     <div class="type-sheet">

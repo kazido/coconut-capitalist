@@ -4,7 +4,7 @@
 // Keys: arrows move in the grid, Space equips (slots are clicked: no keys needed just to look).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiUrl, get, LoggedOut, post } from "../api";
-import { usePaged } from "../Sidebar";
+import { PageHead, usePaged } from "../Sidebar";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
@@ -76,6 +76,7 @@ export function Tools({ onLoggedOut }: { onLoggedOut: () => void }) {
 
   return (
     <div class="tools">
+      <PageHead title="Tools" />
       <div class="tool-slots" role="tablist" aria-label="Tool slots">
         {SLOTS.map((s, i) => {
           const t = held(s.skill);

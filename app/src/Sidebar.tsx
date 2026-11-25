@@ -1,6 +1,6 @@
 // The sidebar: Tab slides it over the right edge of the game (it never shrinks or reflows the page, which stays mounted and live
 // underneath). Tabs: Bag, Bestiary, Tools, Skills, Settings, Dev. The game keeps ALL its keys while it is open: the sidebar takes
-// only Q/E (tabs), Tab/Esc (close) and the mouse (its pages run with their own keys off, see KeysOff in ui/keys).
+// only Q/E (tabs), Tab/Esc (close) and the mouse (paging too: no page keys) (its pages run with their own keys off, see KeysOff in ui/keys).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Bestiary } from "./pages/Bestiary";
 import { DevPage } from "./pages/Dev";
@@ -10,7 +10,7 @@ import { SkillsPage } from "./pages/Skills";
 import { Tools } from "./pages/Tools";
 import type { Me } from "./types";
 import { Icon } from "./ui/Icon";
-import { Key, KeysOff } from "./ui/keys";
+import { KeysOff } from "./ui/keys";
 
 export type Tab = "inventory" | "bestiary" | "tools" | "skills" | "settings" | "dev";
 export const TABS: { tab: Tab; label: string; art: string[]; glyph: string }[] = [
@@ -38,7 +38,7 @@ export function stepSidebarTab(d: number, dev: boolean): void {
   const i = Math.max(0, tabs.findIndex((t) => t.tab === state.tab));
   set({ tab: tabs[(i + d + tabs.length) % tabs.length].tab, arg: null });
 }
-// Paging: the sidebar never scrolls. A tab that has more than fits calls `usePaged`; the footer shows the page count and [ / ] step it.
+// Paging: the sidebar never scrolls. A tab that has more than fits calls `usePaged`; `PageHead` shows the page count with prev/next buttons (mouse only).
 let pager = { page: 0, pages: 1 };
 const pagerListeners = new Set<() => void>();
 const setPager = (next: Partial<typeof pager>) => { pager = { ...pager, ...next }; pagerListeners.forEach((f) => f()); };
@@ -59,6 +59,21 @@ export function usePaged<T>(items: T[], perPage: number, resetKey: unknown = nul
   return { items: items.slice(page * perPage, (page + 1) * perPage), page, pages, from: page * perPage };
 }
 
+/** The top row of every tab: its title on the left, the page count and prev/next on the right (mouse only). */
+export function PageHead({ title }: { title: string }) {
+  const pg = usePager();
+  return (
+    <div class="page-head">
+      <h1 class="display">{title}</h1>
+      <div class="pager">
+        <button class="small" onClick={() => stepPage(-1)} disabled={pg.page === 0} aria-label="Previous page">‹</button>
+        <span class="num small" title="Page">{pg.page + 1}/{pg.pages}</span>
+        <button class="small" onClick={() => stepPage(1)} disabled={pg.page >= pg.pages - 1} aria-label="Next page">›</button>
+      </div>
+    </div>
+  );
+}
+
 export function useSidebar(): State {
   const [, tick] = useState(0);
   useEffect(() => { const f = () => tick((n) => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []);
@@ -67,7 +82,6 @@ export function useSidebar(): State {
 
 export function Sidebar({ me, onWallet, onLoggedOut, onChanged }: { me: Me | null; onWallet: () => void; onLoggedOut: () => void; onChanged: () => void }) {
   const side = useSidebar();
-  const pg = usePager();
   // stays mounted a moment after closing so it can slide out
   const [shown, setShown] = useState(side.open);
   const timer = useRef(0);
@@ -98,12 +112,6 @@ export function Sidebar({ me, onWallet, onLoggedOut, onChanged }: { me: Me | nul
           {tab === "dev" && <DevPage me={me} onChanged={onChanged} />}
         </div>
       </KeysOff.Provider>
-      <footer class="sidebar-foot">
-        <button class="small" onClick={() => stepPage(-1)} disabled={pg.page === 0} aria-label="Previous page">‹ <Key k="[" /></button>
-        <span class="num small" title="Page">{pg.page + 1} / {pg.pages}</span>
-        <button class="small" onClick={() => stepPage(1)} disabled={pg.page >= pg.pages - 1} aria-label="Next page"><Key k="]" /> ›</button>
-        <span class="sidebar-hint muted small">Q / E tabs · Tab closes</span>
-      </footer>
     </aside>
   );
 }

@@ -593,9 +593,6 @@ select { padding-right: 30px; background-position: right 8px center; }
 .sidebar-foot button { height: 32px; min-width: 56px; }
 .sidebar-hint { flex: 1; text-align: right; }
 .sidebar .menu-tab { height: 56px; padding: 2px; font-size: 10px; }
-.foe-list { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
-.foe { padding: var(--s2); }
-.foe-head { display: grid; grid-template-columns: 48px 1fr auto; gap: var(--s2); align-items: center; width: 100%; height: 56px; text-align: left; background: none; border: none; }
 .foe-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s1); margin: var(--s2) 0; }
 .foe-drops { list-style: none; margin: 0; padding: 0; }
 .foe-drops li { display: flex; justify-content: space-between; }
@@ -613,7 +610,7 @@ select { padding-right: 30px; background-position: right 8px center; }
 .menu-tab:hover:not(:disabled) { background: var(--panel-2); filter: none; }
 
 /* Tools (pages/Tools.tsx): four equal slots across the top, the picked slot's tools as a fixed grid, the picked tool's card */
-.tools { display: grid; grid-template-rows: auto 216px auto; align-content: start; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
+.tools { display: grid; grid-template-rows: 40px auto 216px auto; align-content: start; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
 /* minmax(0, 1fr): a long label (Pickaxe) must not widen its column and push the last slot out of the drawer.
    Heights: the slot's 8px frame + 4px padding each side leave 120 = 20 + 64 + 20 + two 8px gaps. */
 .tool-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s2); }
@@ -665,33 +662,47 @@ select { padding-right: 30px; background-position: right 8px center; }
 .tabs-row .tab { width: 100%; height: 43px; }
 .sidebar .skill-cards { grid-template-columns: minmax(0, 1fr); }
 
-/* Bag in the sidebar: a category strip on top, 4x2 tiles, the item card under them (all fixed, no scrolling) */
-.sidebar .inv { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2); }
-.sidebar .inv-rail { height: 44px; box-sizing: border-box; align-items: center; flex-direction: row; gap: 2px; padding: 2px; overflow: hidden; flex: none; }
-.sidebar .inv-rail-btn { height: 36px; padding: 0; flex: 1; min-width: 0; }
-.sidebar .inv-rail-label { display: none; }
-.sidebar .inv-main { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s2); }
-.sidebar .inv-grid, .sidebar .inv-empty { grid-column: 1 / -1; }
-.sidebar .inv-summary { margin: 0; white-space: nowrap; }
-.sidebar .inv-worth { display: none; }
-.sidebar .inv-grid { overflow: hidden; flex: none; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-content: stretch; gap: var(--s1); padding: 4px; }
-.sidebar .inv-grid .inv-item img { max-width: 100%; }
-.sidebar .inv .item-card { flex: 1; overflow: hidden; }
+/* Bag and Bestiary in the sidebar: header (title + pager), category strip, search, then fixed 36px rows; no scrolling */
+.page-head { display: flex; align-items: center; justify-content: space-between; height: 40px; flex: none; }
+.page-head h1 { margin: 0; font-size: var(--t-lg); }
+.pager { display: flex; align-items: center; gap: var(--s2); }
+.pager button { width: 32px; height: 32px; padding: 0; }
+.sidebar .inv { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); height: 100%; box-sizing: border-box; }
+.sidebar .inv-rail { height: 44px; box-sizing: border-box; flex: none; display: flex; flex-direction: row; gap: 2px; padding: 2px; border: 0; border-image: none; overflow: hidden; background: var(--panel); }
+.sidebar .inv-rail-btn { height: 36px; flex: 1; min-width: 0; padding: 0; overflow: hidden; }
+.sidebar .inv-search { flex: none; margin: 0; }
+.row-list { display: flex; flex-direction: column; flex: none; }
+.list-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 36px 52px 60px; align-items: center; gap: var(--s2); height: 36px; padding: 0 var(--s2); box-sizing: border-box;
+  border: 0; border-image: none; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; filter: none; box-shadow: none; }
+.list-row.foe-row { grid-template-columns: 28px minmax(0, 1fr) 52px; }
+.list-row:hover:not(.list-head) { background: var(--panel-2); }
+.list-row.selected { background: var(--panel-3); box-shadow: inset 2px 0 0 var(--accent); }
+.list-row .num { text-align: right; }
+.list-head { height: 28px; font-family: var(--font-display); }
+.list-head span:nth-child(n+3) { text-align: right; }
+.list-name { display: flex; align-items: center; gap: var(--s1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.list-row img { object-fit: contain; }
+.inv-empty { padding: var(--s4) 0; text-align: center; }
 .sidebar .tool-pick { overflow: hidden; }
 .sidebar .tool-grid { grid-template-columns: repeat(3, 80px); }
 .sidebar .settings { max-width: none; }
-.sidebar .inv-item { box-shadow: var(--pixel); }
-.sidebar .inv-item .art, .sidebar .inv-item img { width: 100%; height: 100%; object-fit: contain; }
-.sidebar .inv-item-foot { font-size: 10px; }
+.sidebar .menu-tab { height: 48px; }
+.sidebar .skill-cards { grid-template-columns: minmax(0, 1fr); }
 .sidebar .settings-list { gap: var(--s1); }
 .sidebar .page-pad { padding: var(--s3); }
-.sidebar .foe-list { margin-top: var(--s2); }
-.sidebar .foe-head { height: 48px; }
 .sidebar .setting { padding: var(--s2); }
-.sidebar .menu-tab { height: 48px; }
-.sidebar .inv-rail-btn img { width: 24px; height: 24px; }
-.sidebar .inv-rail-btn { overflow: hidden; }
-.sidebar .inv-rail { height: 40px; }
-.sidebar .inv-grid { padding: 2px; }
-.sidebar .inv .item-card { padding: var(--s2); gap: var(--s1); }
-.sidebar .inv-rail { border: 0; border-image: none; height: 44px; }
+.sidebar .tools { padding: var(--s3); }
+
+/* the detail panel: attached to the sidebar's right edge, over the game */
+.detail-panel { position: fixed; z-index: 29; top: 58px; bottom: 0; left: 400px; width: 360px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); box-sizing: border-box;
+  background: var(--bg); border-right: 4px solid var(--c0); box-shadow: var(--shadow-3); overflow: hidden; }
+.detail-head { display: flex; align-items: center; justify-content: space-between; height: 40px; flex: none; }
+.detail-head h2 { margin: 0; font-size: var(--t-md); }
+.detail-head button { width: 32px; height: 32px; padding: 0; }
+.detail-art { display: grid; place-items: center; height: 144px; background: var(--panel-2); flex: none; }
+.detail-body { flex: 1; min-height: 0; overflow: hidden; }
+.detail-panel .item-card { position: static; max-height: none; overflow: hidden; }
+.foe-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s1); margin: var(--s2) 0; }
+.foe-drops { list-style: none; margin: 0; padding: 0; }
+.foe-drops li { display: flex; justify-content: space-between; }
+.detail-panel .card-art, .detail-panel .card-art img { width: 96px; height: 96px; }

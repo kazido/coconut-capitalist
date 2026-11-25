@@ -1,8 +1,10 @@
-// The Bestiary tab of the sidebar: foes you have met (sprite + name); open one for its numbers, where it lives and what it drops.
+// The Bestiary tab of the sidebar: foes you have met as compact rows (sprite, name, kills); a click opens the detail panel beside the
+// sidebar with its numbers, where it lives and what it drops. `openBestiary(id)` (Sidebar.tsx) opens a foe directly.
 import { useEffect, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
-import { stepPage, usePaged } from "../Sidebar";
+import { openSidebar, PageHead, stepPage, usePaged } from "../Sidebar";
 import type { Icon as IconData } from "../types";
+import { DetailPanel } from "../ui/DetailPanel";
 import { Icon } from "../ui/Icon";
 
 interface Foe {
@@ -10,49 +12,48 @@ interface Foe {
   hp: number; shield: number; attack: number; speed: number;
   zones: { id: string; name: string }[]; drops: { name: string; chance: number }[];
 }
+const ROWS = 11;
 
 export function Bestiary({ want, onLoggedOut }: { want: string | null; onLoggedOut: () => void }) {
   const [foes, setFoes] = useState<Foe[] | null>(null);
-  const [open, setOpen] = useState<string | null>(want);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { get<Foe[]>("/bestiary").then(setFoes).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setError(e.message))); }, []);
-  useEffect(() => { if (want) setOpen(want); }, [want]);
   const list = foes ?? [];
-  const shown = usePaged(list, 5);
+  const shown = usePaged(list, ROWS);
   // jump to the page of the foe we were asked to open
-  useEffect(() => { const i = list.findIndex((f) => f.id === want); if (i >= 0) stepPage(Math.floor(i / 5) - shown.page); }, [foes, want]);
+  useEffect(() => { const i = list.findIndex((f) => f.id === want); if (i >= 0) stepPage(Math.floor(i / ROWS) - shown.page); }, [foes, want]);
+  const current = list.find((f) => f.id === want) ?? null;
   return (
-    <div class="page-pad bestiary">
-      <h1 class="display">Bestiary</h1>
+    <div class="inv">
+      <PageHead title="Bestiary" />
       {error && <div class="card muted">{error}</div>}
       {foes && !foes.length && <div class="card muted">No foes met yet.</div>}
-      <div class="foe-list">
+      <div class="row-list" role="listbox" aria-label="Foes">
+        <div class="list-row list-head muted small foe-row"><span /><span>Foe</span><span>Slain</span></div>
         {shown.items.map((f) => (
-          <section class={`foe card ${open === f.id ? "open" : ""}`} id={`foe-${f.id}`}>
-            <button class="foe-head" onClick={() => setOpen(open === f.id ? null : f.id)} aria-expanded={open === f.id}>
-              <Icon art={f.art} icon={f.icon} size={48} />
-              <span class="foe-name display">{f.name}{f.boss ? " (boss)" : ""}</span>
-              <span class="muted small">{f.kills ? `${f.kills} slain` : "unmet"}</span>
-            </button>
-            {open === f.id && (
-              <div class="foe-body">
-                <div class="foe-stats">
-                  <span>HP <b class="num">{f.hp}</b></span>
-                  {f.shield > 0 && <span>Shield <b class="num">{f.shield}</b></span>}
-                  <span>Attack <b class="num">{f.attack}</b></span>
-                  <span>Speed <b class="num">{f.speed}</b></span>
-                </div>
-                <div class="small"><span class="muted">Lives in:</span> {f.zones.map((z) => z.name).join(", ") || "?"}</div>
-                <div class="small muted">Drops:</div>
-                <ul class="foe-drops small">
-                  {f.drops.map((d) => <li><span>{d.name}</span> <span class="num">{d.chance}%</span></li>)}
-                  {!f.drops.length && <li class="muted">Nothing</li>}
-                </ul>
-              </div>
-            )}
-          </section>
+          <button class={`list-row foe-row ${f.id === want ? "selected" : ""}`} onClick={() => openSidebar("bestiary", f.id)} role="option" aria-selected={f.id === want}>
+            <Icon art={f.art} icon={f.icon} size={28} />
+            <span class="list-name">{f.name}{f.boss ? " (boss)" : ""}</span>
+            <span class="num muted">{f.kills || "-"}</span>
+          </button>
         ))}
       </div>
+      {current && (
+        <DetailPanel title={current.name} art={current.art} icon={current.icon} onClose={() => openSidebar("bestiary", null)}>
+          <div class="foe-stats">
+            <span>HP <b class="num">{current.hp}</b></span>
+            {current.shield > 0 && <span>Shield <b class="num">{current.shield}</b></span>}
+            <span>Attack <b class="num">{current.attack}</b></span>
+            <span>Speed <b class="num">{current.speed}</b></span>
+          </div>
+          <div class="small"><span class="muted">Lives in:</span> {current.zones.map((z) => z.name).join(", ") || "?"}</div>
+          <div class="small muted">Drops:</div>
+          <ul class="foe-drops small">
+            {current.drops.slice(0, 12).map((d) => <li><span>{d.name}</span> <span class="num">{d.chance}%</span></li>)}
+            {!current.drops.length && <li class="muted">Nothing</li>}
+          </ul>
+        </DetailPanel>
+      )}
     </div>
   );
 }
