@@ -1,10 +1,9 @@
-// Sound effects (Minifantasy Dungeon SFX and the pixel art pack chop, converted to small .m4a in public/sfx). One call: `sfx("hit")`. Silent when the Sound
+// Sound effects (Minifantasy Dungeon SFX and the pixel art pack, converted to small .m4a in public/sfx). One call: `sfx("chop")`. Silent when the Sound
 // setting is off. The clips are decoded once into memory and played through Web Audio, so a sound starts the instant it is asked
 // for, even ten times a second (an <audio> element copy re-opens the file every time and lags behind fast chopping).
 import { settings } from "./settings";
 
 const FILES = {
-  hit: ["hit_1", "hit_2", "hit_3"], // a strike landing on a rock (one picked at random); the fallback when no bar grade is known
   chop: ["chop"], // an axe bite into a tree (pitch varies a little each time, so a run of chops doesn't sound identical)
   perfect: ["perfect"], // a rock strike that hits the bar's gold centre
   good: ["good"], // a rock strike inside the bar
