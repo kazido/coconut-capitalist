@@ -594,3 +594,9 @@ select { padding-right: 30px; background-position: right 8px center; }
 .menu-tab { border-image: none; filter: none; background: none; }
 .menu-tab.on { background: var(--panel-3); box-shadow: inset 0 0 0 2px var(--accent); }
 .menu-tab:hover:not(:disabled) { background: var(--panel-2); filter: none; }
+
+/* Inventory > Tools: one row per owned tool (tier, power, Equip) */
+.inv-tools { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.inv-tool { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid transparent; }
+.inv-tool.on { border-color: currentColor; }
+.inv-tool-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

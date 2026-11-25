@@ -7,7 +7,8 @@ from cococap.api import dev
 from cococap.api.auth import Player, current_user
 from cococap.api.views import icon, item_view, plain_text, stack_views
 from cococap.registry import get_registry
-from cococap.services import areas, world
+from cococap.errors import GameRuleError
+from cococap.services import areas, equipment, world
 from cococap.user import SKILL_MODELS, User
 
 router = APIRouter(tags=["player"])
@@ -60,41 +61,41 @@ async def inventory(player: Player = Depends(current_user)) -> dict:
     for v in views:
         if v["id"] in best_tier:
             v["art"] = [f"{v['id']}_t{best_tier[v['id']]}", *v["art"]]
-    return {"items": views}
+    return {"items": views, "tools": await tool_list(player.user)}
 
 
-# ---- the sea map: the islands and sailing between them ------------------------------------------------------------------------
-async def sea_view(user: User) -> dict:
-    """Every island: where you are, which you have reached (free to sail back to), and what the next one needs (ship tier, fuel)."""
+async def tool_list(user: User) -> list[dict]:
+    """Every tool you own, one row each: its tier (its best part), power, the skill it is for and whether it is equipped there."""
     reg = get_registry()
-    st = await areas.state(user, reg)
+    held = {}
     out = []
-    for i, a in enumerate(reg.areas.areas):
-        reached, nxt = i <= st.highest, i == st.highest + 1
-        needs = []
-        if nxt:
-            if st.tier < i:
-                needs.append(f"Ship tier {i} (you have {st.tier})")
-            needs += [f"{item_view(reg.item(f))['name']} ×{n}" for f, n in a.fuel.items()]
-        out.append({"id": a.id, "name": a.name, "icon": icon(a.emoji), "art": [f"area_{a.id}"], "description": plain_text(a.description),
-                    "here": i == st.current, "reached": reached, "next": nxt, "needs": needs,
-                    "has_map": reg.world.hub_of(a.id) is not None})
-    return {"islands": out, "ship": {"tier": st.tier, "max_tier": len(reg.areas.ship_tiers)}}
+    for inst in await user.instances():
+        item = reg.find_item(inst.template_id)
+        if item is None or item.tool is None:
+            continue
+        skill = equipment.skill_for_tool(item.tool.kind)
+        if skill and skill not in held:
+            held[skill] = getattr(await user.equipped_instance(skill), "id", None)
+        tier = max((int(p.get("tier", 1)) for p in (inst.parts or {}).values()), default=item.rarity)
+        out.append({**item_view(item), "instance_id": inst.id, "tier": tier, "quality": inst.quality, "skill": skill,
+                    "power": round(equipment.effective_stats(inst, reg).power, 1),
+                    "equipped": bool(skill) and held.get(skill) == inst.id})
+    out.sort(key=lambda t: (t["skill"] or "", -t["tier"], -t["power"]))
+    return out
 
 
-class Sail(BaseModel):
-    area: str
+class Equip(BaseModel):
+    instance_id: int
 
 
-@router.get("/sea")
-async def sea(player: Player = Depends(current_user)) -> dict:
-    return await sea_view(player.user)
-
-
-@router.post("/sea/sail")
-async def sail(body: Sail, player: Player = Depends(current_user)) -> dict:
-    """Sail to an island (any you reached is free; the next new one burns its fuel). Leaving banks a quarry's pack and ends the visit."""
-    await world.bank_cave(player.user)
-    await areas.travel(player.user, body.area)
-    world.leave(player.user.id)
-    return await sea_view(player.user)
+@router.post("/tools/equip")
+async def equip_tool(body: Equip, player: Player = Depends(current_user)) -> dict:
+    """Hold this tool for its skill (swapping out the one held). There is no empty hand: working always needs a tool."""
+    user = player.user
+    inst = await user.instance(body.instance_id)
+    item = get_registry().find_item(inst.template_id) if inst and inst.owner_id == user.id else None
+    skill = equipment.skill_for_tool(item.tool.kind) if item and item.tool else None
+    if skill is None:
+        raise GameRuleError("That isn't one of your tools.")
+    await equipment.equip(user, skill, inst.id)
+    return {"tools": await tool_list(user)}

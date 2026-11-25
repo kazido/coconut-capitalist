@@ -56,6 +56,13 @@ export function Login({ onLoggedIn, dev }: { onLoggedIn: (token: string) => void
           🛠️ Dev account
         </button>
       )}
+      {dev && (
+        // A brand-new save, wiped on every click: to try the game as a new player.
+        <button type="button" class="ghost" disabled={busy}
+          onClick={() => post<{ token: string }>("/dev/login?fresh=true").then((r) => onLoggedIn(r.token)).catch((err) => setError((err as Error).message))}>
+          🌱 New player (fresh save)
+        </button>
+      )}
     </form>
   );
 }

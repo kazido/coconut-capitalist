@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from cococap.api.auth import Player, current_user
 from cococap.api.views import icon, item_view
 from cococap.db import get_database
-from cococap.db.tables import AppAccountRow
+from cococap.db.tables import AppAccountRow, Base
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.loader import CONFIG_DIR
@@ -29,6 +29,8 @@ router = APIRouter(prefix="/dev", tags=["dev"])
 
 DEV_ID = 900_000_000_000_000_001  # the dev save (not a real Discord id: real ones are ~1e17-1e18 snowflakes, this one is fixed and fake)
 DEV_USERNAME = "devplayer"
+FRESH_ID = DEV_ID + 1  # the "New player" test save: wiped on every log-in, so it always starts like a brand-new account
+FRESH_USERNAME = "newplayer"
 MAX_LEVEL = 100
 MAPS_DIR = CONFIG_DIR / "maps"
 
@@ -44,21 +46,35 @@ async def dev_player(player: Player = Depends(current_user)) -> Player:
     return player
 
 
+async def _wipe(user_id: int) -> None:
+    """Delete every row of this save, in every table that points at the player (children first), then the player row itself."""
+    async with get_database().session() as session:
+        for table in reversed(Base.metadata.sorted_tables):
+            for col in table.columns:
+                if any(fk.column.table.name == "users" for fk in col.foreign_keys):
+                    await session.execute(table.delete().where(col == user_id))
+        users = Base.metadata.tables["users"]
+        await session.execute(users.delete().where(users.c.discord_id == user_id))
+
+
 @router.post("/login")
-async def dev_login() -> dict:
-    """Log in as the dev account, making it (and its save) the first time. No password: dev mode only."""
+async def dev_login(fresh: bool = False) -> dict:
+    """Log in as the dev account (or, fresh=1, the New player account, reset to a brand-new save each time). No password: dev mode only."""
     if not enabled():
         raise HTTPException(status_code=404, detail="Not found.")
-    user = await User.get(DEV_ID)
+    uid, username, name = (FRESH_ID, FRESH_USERNAME, "New Player") if fresh else (DEV_ID, DEV_USERNAME, "Dev")
+    if fresh:
+        await _wipe(uid)
+    user = await User.get(uid)
     if user.name == "unnamed user":
-        await user.set_name("Dev")
+        await user.set_name(name)
     now = time.time()
     async with get_database().session() as session:
-        if await session.get(AppAccountRow, DEV_USERNAME) is None:
-            session.add(AppAccountRow(username=DEV_USERNAME, password_hash="!dev", discord_id=DEV_ID, created=now))  # (no hash matches "!dev")
+        if await session.get(AppAccountRow, username) is None:
+            session.add(AppAccountRow(username=username, password_hash="!dev", discord_id=uid, created=now))  # (no hash matches "!dev")
             await session.flush()
-        token = await app_accounts._new_session(session, DEV_ID, now)
-    return {"token": token, "username": DEV_USERNAME}
+        token = await app_accounts._new_session(session, uid, now)
+    return {"token": token, "username": username}
 
 
 @router.get("/catalog")
