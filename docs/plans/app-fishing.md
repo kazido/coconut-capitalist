@@ -1,4 +1,4 @@
-Status: APPROVED, BUILDING (2026-11-25). Phase 1 fishing agent's design note (brief: `app-phase1-briefs.md` section 1).
+Status: BUILT, OWNER TO PLAY-TEST (2026-11-25). Phase 1 fishing agent's design note (brief: `app-phase1-briefs.md` section 1).
 
 **Owner's answers (2026-11-25):** far casts only ADD rarer fish (never drop commons); A/D steering yes (first drafts are fine, they
 will change later); a catch stays ~15-20 s and must be engaging, not waiting (so the app's bite wait is short and the fight carries
@@ -90,5 +90,19 @@ hidden runs feed field notes. `tests/test_api_fishing.py`: cast -> hook -> land 
 4. **Party bosses** in the app: solo for now (pays the solo reward), or skip bosses in the app until parties come to it?
 5. **Book / Records / Radar targets** pages: leave them in the bot for now (my plan), or build them in the app in this pass?
 
+## Built (2026-11-25)
+- Service `cococap/services/fishing_fight.py` (+ `fish_distances` / `reach` in `fishing.py`, `[fight]` in `configs/fishing.toml`,
+  `FightRules` in the registry); API `cococap/api/fishing.py` (`/fishing/waters`, `/line`, `/cast`, `/hook`, `/land`);
+  scene `app/src/scenes/fishing/` + `app/src/pages/Fishing.tsx`; route `#/fishing`, and fishing's `page` in `skills.ts`.
+- Tests: `tests/test_fishing_fight.py`, `tests/test_api_fishing.py` (the bot's fishing tests still pass).
+- `ui/keys.tsx` gained an optional `up` on a binding (key released; also on window blur), for holding Space. Additive.
+- Not as first written: no `[fight.distance]` override (distance is always the place in the table); bosses and chests are off in the
+  app (`cast_line(plain=True)`); the app has no radar switch (`R`), only its status.
+
 ## What is left
-Everything: waiting for approval.
+- Owner play-test, then tune `[fight]` (all `TODO(balance)`): wait share, reel seconds, tension per kind, run length.
+- Fish in the bite while the scene is paused still count down on the server (pausing at a bite can lose it).
+- A hidden run's direction is judged only when the fight ends, so a wrong guess can snap a line that looked safe: show it sooner?
+- Bosses with their twists as fight moves, chests (the type-the-numbers dialog), party bosses.
+- Book, Records, Radar setup pages in the app; art for the angler/rod/fish (shapes for now); sound.
+- Timing a bite out without pressing anything does not end the Hot Streak on the server (only a late press does), unlike Discord.

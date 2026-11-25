@@ -145,3 +145,78 @@ export type LiveEvent =
   | { type: "drop"; name: string; item: Item; level: number; at: number }
   | { type: "presence"; online: string[] }
   | { type: "history"; events: LiveEvent[] };
+
+// ---- fishing (cococap/api/fishing.py) ----
+export interface FishAt extends Item {
+  distance: number; // 0 (commonest, nearest) .. 1 (rarest, farthest)
+}
+
+export interface Water {
+  id: string;
+  name: string;
+  icon: Icon;
+  description: string;
+  fish: FishAt[];
+}
+
+export interface FishQuest {
+  text: string;
+  kind: string; // daily | weekly
+  progress: number;
+  count: number;
+  done: boolean;
+  fish: Item;
+}
+
+export interface FishingWaters {
+  waters: Water[];
+  reach: number; // a throw of power p reaches fish with distance <= p + reach
+  quests: FishQuest[];
+  radar: { level: number; on: boolean; batteries: number } | null;
+  hint: string | null;
+}
+
+export type FishRun = "left" | "right" | "tired" | "hidden";
+
+export interface Fight {
+  kind: string; // darter | sulker | runner
+  rise: number;
+  fall: number;
+  run_pull: number;
+  run_back: number;
+  runs: FishRun[];
+  slack: number;
+  reel_seconds: number;
+  run_seconds: number;
+  min_seconds: number;
+}
+
+export interface FishLine {
+  power: number;
+  bite_in: number;
+  window: number;
+  hooked: boolean;
+  done: boolean;
+  quick: boolean;
+  water: string | null;
+  fish: Item | null;
+  fight: Fight | null;
+}
+
+export interface FishCatch {
+  fish: Item;
+  size: number;
+  xp: number;
+  haul: Item[];
+  bits: number;
+  notes: string[];
+  hallucination: string | null;
+}
+
+export interface Landed {
+  caught: boolean;
+  reason: string;
+  reveals: { before: string; was: string }[];
+  quick_seconds: number | null;
+  catch: FishCatch | null;
+}

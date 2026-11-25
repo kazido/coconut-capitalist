@@ -276,3 +276,54 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .result.good { border-color: var(--good); }
 .result.bad { border-color: var(--bad); }
 .note { margin: 8px 0 0; }
+
+/* ---- fishing (pages/Fishing.tsx, scenes/fishing/) ---- */
+.phaser-host.fallback.fishing-fallback { background: linear-gradient(180deg, #1d2b48 0%, #e9a467 55%, #29697f 56%, #0a1f38 100%); }
+.fishing { display: grid; grid-template-columns: 1fr 300px; gap: var(--s4); min-height: calc(100vh - 58px - 2 * var(--s4)); align-items: start; }
+.fishing-hud { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding-top: var(--s3); position: relative; }
+.fishing-side { display: flex; flex-direction: column; gap: var(--s3); }
+.fishing-side .card, .fishing-hud .card { background: rgba(15, 11, 8, 0.82); }
+.fishing-prompt { padding: var(--s2) var(--s4); }
+.fishing-toast { position: absolute; top: -6px; padding: 4px 14px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); font-weight: 700; z-index: 2; }
+.fishing-toast.good { border-color: var(--good); color: var(--good); }
+.fishing-toast.bad { border-color: var(--bad); color: var(--bad); }
+.fishing-bite { font-size: 4rem; color: var(--accent); text-shadow: var(--glow-gold); animation: pulse 0.5s infinite; }
+.fishing-bite span { font-size: var(--t-xl); }
+.low-effects .fishing-bite { animation: none; }
+.fishing-meter { width: min(480px, 100%); }
+.fishing-meter-track, .fishing-tension, .fishing-reel { position: relative; height: 16px; background: var(--panel-3); border-radius: var(--r-pill); overflow: hidden; margin: 6px 0; }
+.fishing-meter-fill { height: 100%; background: linear-gradient(90deg, var(--info), var(--accent)); }
+.fishing-meter-mark { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: 0.5; }
+.fishing-meter-ends, .fishing-bar-label { display: flex; justify-content: space-between; }
+.fishing-fight { width: min(520px, 100%); display: flex; flex-direction: column; gap: 4px; }
+.fishing-fight-head { display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s2); }
+.fishing-fight-head h2 { margin: 0; }
+.fishing-slack { margin-left: auto; display: flex; gap: 4px; }
+.fishing-slack span { width: 12px; height: 12px; border-radius: 50%; background: var(--panel-3); border: 1px solid var(--line); }
+.fishing-slack span.on { background: var(--good); }
+.fishing-tension-fill { height: 100%; background: linear-gradient(90deg, var(--good), var(--accent) 70%, var(--bad)); background-size: 520px 100%; }
+.fishing-tension-red { position: absolute; top: 0; bottom: 0; right: 0; background: var(--bad); opacity: 0.3; }
+.fishing-tension.hot { box-shadow: 0 0 12px var(--bad); }
+.fishing-reel-fill { height: 100%; background: var(--info); transition: width 0.1s linear; }
+.fishing .bad { color: var(--bad); }
+.fishing .good { color: var(--good); }
+.fishing-run { position: relative; margin-top: var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-md); background: var(--panel-2);
+  text-align: center; font-family: var(--font-display); font-size: var(--t-lg); overflow: hidden; min-height: 2.6em; }
+.fishing-run.left, .fishing-run.right { border: 2px solid var(--accent); }
+.fishing-run.hidden { border: 2px dashed var(--info); }
+.fishing-run.tired { border: 2px solid var(--good); }
+.fishing-run-time { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+.fishing-result { width: min(520px, 100%); }
+.fishing-result.good { border-color: var(--tier, var(--good)); }
+.fishing-result.bad { border-color: var(--bad); }
+.fishing-result-head { display: flex; gap: var(--s4); align-items: center; }
+.fishing-result-head h2 { margin: 0; }
+.fishing-haul { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+.fishing-haul-item { display: inline-flex; align-items: center; gap: 4px; }
+.fishing-water-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); }
+.fishing-water-head h2 { margin: 0; font-size: var(--t-lg); }
+.fishing-fish { display: flex; flex-direction: column; gap: 2px; margin-top: var(--s2); }
+.fishing-fish-row, .fishing-quest { display: flex; align-items: center; gap: var(--s2); }
+.fishing-fish-row.out { opacity: 0.35; }
+.fishing-quest.done { opacity: 0.55; }
+@media (max-width: 900px) { .fishing { grid-template-columns: 1fr; } }
