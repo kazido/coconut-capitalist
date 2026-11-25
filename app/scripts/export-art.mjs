@@ -13,8 +13,12 @@ if (!existsSync(from)) {
   console.error(`No ${from}: render the art first (python -m art.build from the repo root).`);
   process.exit(1);
 }
-rmSync(to, { recursive: true, force: true });
+// Clear only the old top-level sprites: the folders (tiles/, chars/, islands/) come from scripts/make_tiles.py and other tools, so
+// wiping the whole folder deleted the World's art once.
 mkdirSync(to, { recursive: true });
+for (const file of readdirSync(to)) {
+  if (/\.(png|webp|gif)$/.test(file)) rmSync(join(to, file));
+}
 const names = {};
 for (const file of readdirSync(from).sort()) {
   const match = file.match(/^([a-z0-9_]+)\.(png|webp|gif)$/);
