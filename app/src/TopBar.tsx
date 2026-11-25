@@ -26,6 +26,11 @@ export function TopBar({ me, route, chatOpen, unread, onChat, onKeys, onLogOut }
       <nav class="navs">
         {nav("map", "Map", ["ui_home"], "m")}
         {nav("inventory", "Inventory", ["ui_bag"], "i")}
+        {me?.dev && (
+          <button class={`nav ${route.page === "dev" ? "active" : ""}`} onClick={() => go("dev")} title="Dev tools (dev account only)">
+            🛠️ Dev <Key k="`" />
+          </button>
+        )}
       </nav>
       {me && (
         <div class="stats">

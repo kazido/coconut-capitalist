@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends
 
+from cococap.api import dev
 from cococap.api.auth import Player, current_user
 from cococap.api.views import icon, plain_text, stack_views
 from cococap.services import areas
@@ -32,6 +33,7 @@ async def me(player: Player = Depends(current_user)) -> dict:
         "luckbucks": user.luckbucks,
         "skills": await skill_levels(user),
         "area": await area_view(user),
+        "dev": dev.enabled() and user.id == dev.DEV_ID,  # the app shows the Dev page
     }
 
 

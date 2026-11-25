@@ -1,0 +1,193 @@
+"""Dev tools for testing the app: a one-click dev account and cheat buttons (give bits, items, tools, levels, sail anywhere).
+
+Only on when the server runs with APP_DEV=1 (`./play` sets it; a hosted server never should). Even then every cheat works only on the
+dev account's save (DEV_ID), never on a real player's, so a mis-set flag cannot hand a real save free bits. The dev save is an ordinary
+save, so every rule the game applies to players applies to it too: the cheats only skip the grind.
+"""
+
+import os
+import time
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from cococap.api.auth import Player, current_user
+from cococap.api.views import icon, item_view
+from cococap.db import get_database
+from cococap.db.tables import AppAccountRow
+from cococap.errors import GameRuleError
+from cococap.registry import get_registry
+from cococap.registry.models import PART_TIERS
+from cococap.services import app_accounts, areas, community, smithing
+from cococap.services.equipment import skill_for_tool
+from cococap.user import SKILL_MODELS, User
+
+router = APIRouter(prefix="/dev", tags=["dev"])
+
+DEV_ID = 900_000_000_000_000_001  # the dev save (not a real Discord id: real ones are ~1e17-1e18 snowflakes, this one is fixed and fake)
+DEV_USERNAME = "devplayer"
+MAX_LEVEL = 100
+
+
+def enabled() -> bool:
+    return os.getenv("APP_DEV", "").strip() == "1"
+
+
+async def dev_player(player: Player = Depends(current_user)) -> Player:
+    """The caller, if dev tools are on AND they are logged in as the dev account. 404 otherwise, so a normal server shows nothing."""
+    if not enabled() or player.user.id != DEV_ID:
+        raise HTTPException(status_code=404, detail="Not found.")
+    return player
+
+
+@router.post("/login")
+async def dev_login() -> dict:
+    """Log in as the dev account, making it (and its save) the first time. No password: dev mode only."""
+    if not enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
+    user = await User.get(DEV_ID)
+    if user.name == "unnamed user":
+        await user.set_name("Dev")
+    now = time.time()
+    async with get_database().session() as session:
+        if await session.get(AppAccountRow, DEV_USERNAME) is None:
+            session.add(AppAccountRow(username=DEV_USERNAME, password_hash="!dev", discord_id=DEV_ID, created=now))  # (no hash matches "!dev")
+            await session.flush()
+        token = await app_accounts._new_session(session, DEV_ID, now)
+    return {"token": token, "username": DEV_USERNAME}
+
+
+@router.get("/catalog")
+async def catalog(player: Player = Depends(dev_player)) -> dict:
+    """What the dev page can hand out: every stackable item, the tool kinds and tiers, the skills and the areas."""
+    reg = get_registry()
+    items = [item_view(i) for i in reg.items.values() if not i.is_instance]
+    items.sort(key=lambda v: (v["category"], v["rarity"], v["name"]))
+    st = await areas.state(player.user)
+    return {
+        "items": items,
+        "tool_kinds": list(smithing.KINDS),
+        "tool_tiers": PART_TIERS,
+        "skills": list(SKILL_MODELS),
+        "max_level": MAX_LEVEL,
+        "areas": [{"id": a.id, "name": a.name, "icon": icon(a.emoji), "art": [f"area_{a.id}"]} for a in reg.areas.areas],
+        "ship": {"tier": st.tier, "max_tier": len(reg.areas.ship_tiers), "current": st.current, "highest": st.highest},
+    }
+
+
+class Amount(BaseModel):
+    currency: str = "bits"  # bits, tokens or luckbucks
+    amount: int
+
+
+@router.post("/money")
+async def money(body: Amount, player: Player = Depends(dev_player)) -> dict:
+    """Add (or, negative, take away, never below 0) bits, tokens or luckbucks."""
+    user = player.user
+    await user.refresh()
+    have = {"bits": user.purse, "tokens": user.tokens, "luckbucks": user.luckbucks}.get(body.currency)
+    if have is None:
+        raise GameRuleError("Currency is bits, tokens or luckbucks.")
+    change = max(body.amount, -have)
+    add = {"bits": user.add_bits, "tokens": user.add_tokens, "luckbucks": user.add_luckbucks}[body.currency]
+    if change:
+        await add(change)
+    return {"ok": True, "changed": change}
+
+
+class Give(BaseModel):
+    item_id: str
+    quantity: int = Field(default=1, ge=-1_000_000, le=1_000_000)
+
+
+@router.post("/item")
+async def give_item(body: Give, player: Player = Depends(dev_player)) -> dict:
+    """Give (or, negative, take away) a stack of an item."""
+    reg = get_registry()
+    item = reg.find_item(body.item_id)
+    if item is None:
+        raise GameRuleError("No such item.")
+    if item.is_instance:
+        raise GameRuleError("That is a tool: use Give tool.")
+    user = player.user
+    if body.quantity > 0:
+        await user.add_item(item.id, body.quantity)
+    elif body.quantity < 0:
+        have = await user.item_quantity(item.id)
+        if have:
+            await user.remove_item(item.id, min(have, -body.quantity))
+    return {"ok": True, "have": await user.item_quantity(item.id)}
+
+
+class GiveTool(BaseModel):
+    kind: str
+    tier: int = Field(ge=1, le=PART_TIERS)
+    equip: bool = True
+
+
+@router.post("/tool")
+async def give_tool(body: GiveTool, player: Player = Depends(dev_player)) -> dict:
+    """A finished tool of this kind and tier (smithing's admin grant), equipped on its skill if asked."""
+    tool = await smithing.grant_tool(player.user, body.kind, body.tier)
+    skill = skill_for_tool(body.kind)
+    if body.equip and skill:
+        await player.user.equip(skill, tool.id)
+    return {"ok": True, "id": tool.id, "equipped_on": skill if body.equip else None}
+
+
+class Level(BaseModel):
+    skill: str
+    level: int = Field(ge=1, le=MAX_LEVEL)
+
+
+@router.post("/level")
+async def set_level(body: Level, player: Player = Depends(dev_player)) -> dict:
+    """Set a skill (or "all") to exactly this level: xp is set to just past that level's floor."""
+    names = list(SKILL_MODELS) if body.skill == "all" else [body.skill]
+    for name in names:
+        if name not in SKILL_MODELS:
+            raise GameRuleError("No such skill.")
+        xp = (await player.user.skill(name)).xp
+        diff = (User.level_to_xp(body.level) + (1 if body.level > 1 else 0)) - xp  # (+1: the floor itself can round down a level)
+        if diff:
+            await player.user.add_xp(name, diff)
+    return {"ok": True}
+
+
+class Sail(BaseModel):
+    area_id: str
+
+
+@router.post("/area")
+async def go_to_area(body: Sail, player: Player = Depends(dev_player)) -> dict:
+    """Jump to any area: the ship becomes fully upgraded and every area counts as reached, so all gates by area open."""
+    reg = get_registry()
+    target = next((i for i, a in enumerate(reg.areas.areas) if a.id == body.area_id), None)
+    if target is None:
+        raise GameRuleError("There is no such area.")
+    last = len(reg.areas.areas) - 1
+
+    def jump(data: dict) -> None:
+        data.update({"tier": len(reg.areas.ship_tiers), "current": target, "highest": last})
+
+    await community.update(areas._key(player.user.id), areas._DEFAULT, jump)
+    return {"ok": True}
+
+
+@router.post("/cooldowns")
+async def cooldowns(player: Player = Depends(dev_player)) -> dict:
+    await player.user.reset_cooldowns()
+    return {"ok": True}
+
+
+@router.post("/clear-items")
+async def clear_items(player: Player = Depends(dev_player)) -> dict:
+    """Empty the dev save's stacks (tools are kept): for testing from a clean bag."""
+    user = player.user
+    for item_id, quantity in (await user.items()).items():
+        if quantity > 0:
+            try:
+                await user.remove_item(item_id, quantity)
+            except (KeyError, ValueError):  # (an id no longer in the configs)
+                continue
+    return {"ok": True}

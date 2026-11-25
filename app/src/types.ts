@@ -54,6 +54,7 @@ export interface Me {
   luckbucks: number;
   skills: Skill[];
   area: Area;
+  dev: boolean; // logged in as the dev account on a dev server: the Dev page is on
 }
 
 export interface Area {

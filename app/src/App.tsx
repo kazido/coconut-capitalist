@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { API_VERSION, get, GameError, LoggedOut, post, savedToken, saveToken } from "./api";
 import { Feed } from "./Feed";
 import { Login } from "./Login";
+import { DevPage } from "./pages/Dev";
 import { Fishing } from "./pages/Fishing";
 import { Inventory } from "./pages/Inventory";
 import { MapHub } from "./pages/Map";
@@ -22,6 +23,7 @@ export function App() {
   const [token, setToken] = useState(savedToken());
   const [me, setMe] = useState<Me | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [devServer, setDevServer] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [keySheet, setKeySheet] = useState(false);
@@ -35,6 +37,7 @@ export function App() {
   // Is the server up and speaking our version? (Again whenever the server URL changes.)
   useEffect(() => {
     get<{ ok: boolean; api_version: number }>("/health")
+      .then((h) => { setDevServer(!!(h as { dev?: boolean }).dev); return h; })
       .then((h) => setProblem(h.api_version === API_VERSION ? null : "This app is out of date. Grab the newest version."))
       .catch((e) => setProblem(e instanceof GameError ? e.message : String(e)));
   }, [s.apiUrl]);
@@ -74,13 +77,14 @@ export function App() {
     { keys: ["escape"], label: "Back", run: () => (route.page === "map" ? null : history.length > 1 ? history.back() : go("map")) },
     { keys: ["?"], label: "This key sheet", run: () => setKeySheet(true) },
     { keys: [","], label: "Settings", run: () => go("settings") },
+    ...(me?.dev ? [{ keys: ["`"], label: "Dev tools", run: () => go("dev") }] : []),
   ], { active: !!token, global: true });
 
   if (!token) {
     return (
       <div class="shell center">
         {problem && <div class="banner error">{problem} <a href="#/settings" onClick={() => setToken(null)}>Server settings</a></div>}
-        <Login onLoggedIn={(t) => { saveToken(t); setToken(t); }} />
+        <Login dev={devServer} onLoggedIn={(t) => { saveToken(t); setToken(t); }} />
         <LoginServer />
       </div>
     );
@@ -96,6 +100,7 @@ export function App() {
         {route.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "inventory" && <Inventory selected={route.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "settings" && <SettingsPage tab={route.arg} />}
+        {route.page === "dev" && <DevPage me={me} onChanged={refreshMe} />}
       </main>
       <Feed me={me?.username ?? ""} open={chatOpen} onClose={() => setChatOpen(false)} onUnread={() => !chatOpen && setUnread((n) => n + 1)}
         onLoggedOut={loggedOut} />

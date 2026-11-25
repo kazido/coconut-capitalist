@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { post } from "./api";
 
-export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
+export function Login({ onLoggedIn, dev }: { onLoggedIn: (token: string) => void; dev: boolean }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -49,6 +49,13 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
       )}
       {error && <div class="error-text">{error}</div>}
       <button class="primary" disabled={busy}>{mode === "login" ? "Log in" : "Create account"}</button>
+      {dev && (
+        // Dev server only (APP_DEV=1): one click into the dev save, where the Dev page's cheats work.
+        <button type="button" class="ghost" disabled={busy}
+          onClick={() => post<{ token: string }>("/dev/login").then((r) => onLoggedIn(r.token)).catch((err) => setError((err as Error).message))}>
+          🛠️ Dev account
+        </button>
+      )}
     </form>
   );
 }

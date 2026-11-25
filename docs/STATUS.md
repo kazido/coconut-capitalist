@@ -28,6 +28,8 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 
 - `area-mechanics.md`: BUILT: skill mechanics (radar, reactor, magnet, pots, quests, books, market, Releaf, party tree, pet house, hard shipments) open by area, plus the Pet Dealer in Star Kingdom. Open: dealer prices, balance, art.
 
+- App dev tools: `./play` runs with `APP_DEV=1`, so the log-in page has a Dev account button (save `devplayer`, id 900000000000000001) and a Dev page (`cococap/api/dev.py`, `app/src/pages/Dev.tsx`): bits/tokens/luckbucks, any item, tools, skill levels, jump to any area, reset cooldowns, empty bag. Cheats refuse every save but the dev one.
+
 ## Known open items
 - Balance is guesses (`TODO(balance)`): mining locations, axe/can road stats, shipment sizes, radar costs, fishing/foraging/farming capstones, Forest 14 unlock,
   waters 5-14 reuse placeholder fish.

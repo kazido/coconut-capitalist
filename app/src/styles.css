@@ -327,3 +327,14 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .fishing-fish-row.out { opacity: 0.35; }
 .fishing-quest.done { opacity: 0.55; }
 @media (max-width: 900px) { .fishing { grid-template-columns: 1fr; } }
+
+/* Dev page (dev account only) */
+.dev-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s3); margin-top: var(--s3); }
+.dev-card { display: flex; flex-direction: column; gap: var(--s2); }
+.dev-card h3 { margin: 0; }
+.dev-card.wide { grid-column: 1 / -1; }
+.dev-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px; max-height: 320px; overflow-y: auto; }
+.dev-areas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.dev-item { display: flex; align-items: center; gap: 6px; padding: 4px 8px; text-align: left; font-size: var(--t-sm); }
+.dev-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-item.on { border-color: var(--accent); }
