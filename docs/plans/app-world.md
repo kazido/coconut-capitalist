@@ -25,7 +25,7 @@ and "the world is home". Next: the list at the bottom.
 - Dungeons later use the same grid for tile-based attacks (no free hitboxes).
 - The painted island scene (`app-islands.md`) is a Dev-page test; its Tab menu and docked chat stay.
 
-## Next (PROPOSED, 2026-11-25): each skill gets its own key game (replaces the beat ring)
+## Built (2026-11-25): each skill gets its own key game (replaced the beat ring)
 Owner's design: every action starts with a click on the node (you walk up and engage it); then keys make it interesting. A slow
 auto-swing keeps working while you only chat; keys are much faster. Crits are pure luck (a chance per hit, tools/stats raise it) with
 big, bouncy feedback (squash, chips/sparks, a shake, a big number). The beat ring, `timing_bonus` and `good_from` go.

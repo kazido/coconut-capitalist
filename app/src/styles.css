@@ -361,9 +361,8 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 
 /* the bite: a big see-through title across the scene */
 .world-banner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3);
-  pointer-events: none; background: radial-gradient(ellipse at center, rgba(0,0,0,0.35), transparent 65%); }
-.world-banner-title { font-size: clamp(48px, 9vw, 112px); color: rgba(255, 236, 160, 0.78); letter-spacing: 2px;
-  text-shadow: 0 4px 0 rgba(46, 28, 44, 0.7), 0 0 40px rgba(242, 183, 5, 0.45); }
+  pointer-events: none; }
+.world-banner-title { font-size: 64px; color: var(--c8); letter-spacing: 2px; text-shadow: 0 4px 0 var(--c0); }
 .world-banner-sub { pointer-events: auto; }
 
 /* the talk box: the bottom quarter, portrait on the left */
@@ -513,3 +512,15 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 @media (max-width: 1100px) { .inv { grid-template-columns: 96px minmax(0, 1fr); } .inv .item-card { grid-column: 2; position: static; } }
 .world-run { position: absolute; left: var(--s3); bottom: var(--s3); background: var(--glass); border-color: var(--glass-line); font-size: var(--t-sm); }
 .world-run.on { border-color: var(--accent); color: var(--accent); }
+
+/* the fishing combo (pages/World.tsx): the fish's reel as keycaps, a draining timer, the slack left (docs/UI.md: palette, square, hard shadow) */
+.world-combo { position: absolute; left: 50%; bottom: var(--s6); transform: translateX(-50%); display: grid; gap: var(--s2); justify-items: center;
+  padding: var(--s3) var(--s4); background: var(--panel); box-shadow: var(--pixel), var(--shadow-2); }
+.world-combo-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 56px; gap: var(--s2); }
+.world-combo-step { height: 40px; display: grid; place-items: center; background: var(--c3); color: var(--c7); font-family: var(--font-display);
+  font-size: var(--t-sm); --frame: var(--c4); box-shadow: var(--pixel); }
+.world-combo-step.now { background: var(--c8); color: var(--c0); --frame: var(--c7); }
+.world-combo-step.done { background: var(--c11); color: var(--c0); }
+.world-combo-time { width: 100%; height: 8px; background: var(--c3); }
+.world-combo-time > div { height: 100%; background: var(--c8); animation: combo-drain linear forwards; }
+@keyframes combo-drain { from { width: 100%; } to { width: 0; } }

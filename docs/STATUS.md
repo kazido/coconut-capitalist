@@ -12,8 +12,8 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Keys and menu**: Tab opens the menu (tabs: Inventory, Skills, Sea map, Settings, Dev; Q/E switch), Enter types in chat (docked beside
   the island), Esc goes back.
 - **The walkable island is home** (`docs/plans/app-world.md`): Slime Hill's 64x44 grid. Click to walk (paths, steady glide, R runs);
-  click a tree, rock, the water, a person or a station to walk up and work it: work repeats on a tick, Space on the gold beat ring hits
-  harder, fishing re-casts by itself. The quarry, the farm/anvil/workbench panels, the talk box, the dock (sea map) as before.
+  click a tree, rock, the water, a person or a station to walk up and work it: a slow auto-swing, keys much faster (trees: mash
+  Space, A/D to a fresh spot; rocks: a timing bar; fishing: hook on the bite, then a short reel combo). Crits are luck. The quarry, the farm/anvil/workbench panels, the talk box, the dock (sea map) as before.
 - Dev page: the Map Editor and the retired painted island scene.
 
 ## Cut (2026-11-25; in git history, tags `v2.0.x`)

@@ -17,14 +17,16 @@ import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
 import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
-interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean }
+interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean; fresh: number[] }
+interface Rules { auto_swing: number; min_gap: number; spots: { count: number; wear_per_hit: number; min_fresh: number; recover: number }; bar: { good: number; perfect: number } }
+interface Combo { steps: string[]; i: number; presses: string[]; until: number; seconds: number; slack: number }
 interface Stack { id: string; name: string; quantity: number }
 interface CaveView { label: string; floor: number; pressure: number; risk: number; warning: string; pack: Stack[] }
 interface ToolSlot { skill: string; tool: (Item & { power: number; quality: string | null }) | null }
-interface VisitView { tools?: ToolSlot[]; map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null }
+interface VisitView { tools?: ToolSlot[]; map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null; rules: Rules }
 interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
 interface ActView {
-  kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; good: boolean; tick: number; node: NodeView | null;
+  kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; crit: boolean; node: NodeView | null;
   reward: Reward | null; npc: { id: string; name: string; lines: string[] } | null;
   line: { bite_in: number; window: number } | null; swirls: [number, number][] | null;
   cave: CaveView | null; visit: VisitView | null;
@@ -36,23 +38,29 @@ interface CatchView { fish: { name: string; quantity: number }; size: number; xp
 const TILE = 48; // 16px art at 3x
 const WALK = 5, RUN = 9; // tiles a second, by the clock (never by the frame rate)
 const STRIDE = 0.5; // tiles walked per step of the walk cycle
-const SWEET = 0.75; // the last quarter of a beat is its sweet spot (Space there = a hit on the beat)
+const BAR_MS = 1100; // the mining bar's marker crosses and comes back in this long
+const BAR_HALF = 0.25; // how far from the bar's centre a press still counts at all (quality falls to 0 there)
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const SIDES: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const KEYS: SceneKey[] = [
-  { k: "space", label: "Hit on the beat (the ring turns gold)" },
+  { k: "space", label: "Chop / strike / hook / reel" },
+  { k: "a", label: "Axe left (A/D) · combo left/right" },
   { k: "r", label: "Run on / off" },
 ];
-const FISH_KEYS: SceneKey[] = [{ k: "space", label: "Pull it up when it bites!" }, { k: "r", label: "Run on / off" }];
+const FISH_KEYS: SceneKey[] = [
+  { k: "space", label: "Hook it on the bite · Reel" },
+  { k: "arrowleft", label: "Combo: left / right (or A / D)" },
+];
 const HOW_TO = (
   <>
-    <p><b>Click</b> to walk: anywhere on the ground, and you go there. Click a tree, a rock, the water, a person or a station and you
-      walk up to it and get to work.</p>
-    <p>Work repeats by itself: you keep chopping until the tree falls. A <b>ring</b> closes on what you are working each swing; press
-      <b> Space</b> (or click it) when the ring turns <b>gold</b> for a stronger hit.</p>
-    <p><b>Fishing:</b> you keep casting by yourself. When the bobber dips (<b>!</b>), press <b>Space</b> (or click) to pull it up.</p>
-    <p>In the <b>quarry</b>, rock and ore fill your pack and raise the pressure (the chance the rock comes down is always shown): bank
-      the pack at the <b>minecart</b>. <b>R</b> runs. A <b>glowing</b> tree pays double; a <b>swirl</b> is a big fish (the full fight).</p>
+    <p><b>Click</b> to walk. Click a tree, a rock, the water, a person or a station and you walk up to it and get to work. You keep
+      working slowly by yourself; the keys are much faster.</p>
+    <p><b>Trees:</b> mash <b>Space</b> to chop. Each chop wears the spot you hit (the bars on the trunk): move the axe with <b>A</b> / <b>D</b>
+      to a fresh spot for full strength.</p>
+    <p><b>Rocks:</b> a bar pops up; press <b>Space</b> as the marker crosses the middle. The gold centre strikes hardest.</p>
+    <p><b>Fishing:</b> click the water, wait for the bite (<b>!</b>), press <b>Space</b> to hook it, then play its combo: <b>←</b> / <b>→</b>
+      (or A / D) and <b>Space</b> to reel, before the time runs out.</p>
+    <p>Hits can <b>crit</b> (luck). In the <b>quarry</b>, bank your pack at the <b>minecart</b>. <b>R</b> runs.</p>
   </>
 );
 
@@ -75,15 +83,22 @@ interface Game {
   path: [number, number][]; // the tiles still to walk, in order
   then: [number, number] | null; // work on this when the path ends
   run: boolean;
-  work: { at: [number, number]; kind: "node" | "fish"; nextAt: number } | null; // what you keep doing by yourself
-  press: number; // when Space was last pressed this beat (0: not yet)
-  tick: number; // ms between swings (the server's tick)
+  work: { at: [number, number]; kind: "tree" | "rock" | "fish"; nextAt: number } | null; // what you are working (nextAt: the auto-swing)
+  rules: Rules;
+  spot: number; // foraging: where the axe is on the trunk
+  spotUntil: number; // the axe is moving to its new spot until then
+  queue: number[]; // key hits waiting their turn (their bar quality), under the server's hits-per-second cap
+  lastSent: number;
+  bar: { start: number; center: number }; // mining: the marker's sweep started at, where the window's centre is (0..1)
+  combo: Combo | null;
+  parts: { x: number; y: number; vx: number; vy: number; at: number; color: string; size: number }[]; // chips, sparks, splashes
+  squash: { x: number; y: number; at: number; crit: boolean } | null;
+  shakeAt: number;
   cam: [number, number] | null; // the camera's top-left in pixels (eases after you; null: snap)
   camAt: number;
   mark: { x: number; y: number; at: number; act: boolean } | null; // where you clicked (a little cross)
   busy: boolean;
   pops: Pop[];
-  shake: { x: number; y: number; at: number } | null;
   hover: [number, number] | null;
   swirls: Set<string>;
   steps: number; // tiles walked (which foot leads)
@@ -103,7 +118,8 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   const [log, setLog] = useState<{ id: number; text: string; rare?: boolean }[]>([]);
   const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number; portrait: string } | null>(null);
   const [soon, setSoon] = useState<string | null>(null);
-  const [fishing, setFishing] = useState<"" | "waiting" | "bite">("");
+  const [fishing, setFishing] = useState<"" | "waiting" | "bite" | "combo">("");
+  const [combo, setCombo] = useState<Combo | null>(null);
   const [cave, setCave] = useState<CaveView | null>(null);
   const [tools, setTools] = useState<ToolSlot[]>([]);
   // things that fade out before they go (a card, the bite banner, a note)
@@ -126,13 +142,14 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   const low = useRef(lowEffects);
   low.current = lowEffects;
   const g = useRef<Game>({
-    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, press: 0, tick: 600, cam: null, camAt: 0,
+    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, rules: { auto_swing: 1.5, min_gap: 0.12, spots: { count: 3, wear_per_hit: 0.18, min_fresh: 0.15, recover: 0.25 }, bar: { good: 0.5, perfect: 0.85 } },
+    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
-    facing: [0, 1], path: [], then: null, busy: false, pops: [], shake: null, hover: null,
+    facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0,
   });
   const logId = useRef(0);
-  const fishingRef = useRef<"" | "waiting" | "bite">("");
+  const fishingRef = useRef<"" | "waiting" | "bite" | "combo">("");
   fishingRef.current = fishing;
   const modal = useRef(false); // a talk or station card is open (read by the frame loop, which keeps the first render's closures)
   modal.current = !!talk || !!soon;
@@ -150,6 +167,7 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     s.nodes = new Map(v.nodes.map((n) => [k(n.x, n.y), n]));
     s.nodesAt = performance.now();
     s.swirls = new Set(v.swirls.map(([x, y]) => k(x, y)));
+    if (v.rules) s.rules = v.rules;
     setCave(v.cave);
     if (v.tools) setTools(v.tools);
     setTitle(v.map.name || (v.wild ? "The wilds" : "Exploring"));
@@ -185,28 +203,62 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   const endLine = () => {
     const s = g.current;
     s.line = null;
+    s.combo = null;
+    setCombo(null);
     setFishing("");
     if (s.work?.kind === "fish") s.work.nextAt = performance.now() + 900; // (fishing goes on: the next cast in a moment)
   };
-  const reel = async () => {
+  /** Space on the bite: the fish is on, its combo shows. */
+  const hookLine = async () => {
     const s = g.current;
-    if (!s.line || s.busy) return;
+    if (!s.line || s.busy || s.combo) return;
     s.busy = true;
-    const at = s.line.at;
-    endLine();
     try {
-      const r = await post<{ catch: CatchView }>("/world/reel");
-      const c = r.catch;
-      addLog(`Caught ${c.fish.name}${c.fish.quantity > 1 ? ` ×${c.fish.quantity}` : ""} (${c.size} cm)  ·  +${c.xp} xp${c.bits ? `  ·  ${c.bits} bits` : ""}`);
-      c.haul.filter((h) => h.name !== c.fish.name).forEach((h) => addLog(`+ ${h.name} ×${h.quantity}`));
-      c.notes.forEach((n) => addLog(n, true));
-      s.pops.push({ x: at[0], y: at[1], text: c.fish.name, color: "#9ad1ff", at: performance.now() });
-      onBanked();
+      const r = await post<{ combo: string[]; slack: number; seconds: number }>("/world/hook");
+      const c: Combo = { steps: r.combo, i: 0, presses: [], until: performance.now() + r.seconds * 1000, seconds: r.seconds, slack: r.slack };
+      s.combo = c;
+      setCombo({ ...c });
+      setFishing("combo");
     } catch (e) {
+      endLine();
       if (e instanceof GameError) setNote({ text: e.message, bad: true });
       else fail(e);
     } finally {
       s.busy = false;
+    }
+  };
+  /** A press in the combo: right moves on, wrong spends slack (a ❓ is taken as right here: the server knows its truth). */
+  const comboPress = (press: string) => {
+    const s = g.current;
+    const c = s.combo;
+    if (!c || c.i >= c.steps.length) return;
+    c.presses.push(press);
+    const want = c.steps[c.i];
+    if (want === "?" || want === press) c.i += 1;
+    else c.slack -= 1;
+    setCombo({ ...c });
+    if (c.i >= c.steps.length || c.slack < 0) landLine();
+  };
+  const landLine = async () => {
+    const s = g.current;
+    const c = s.combo;
+    if (!c || !s.line) return;
+    const at = s.line.at;
+    s.combo = null; // (no more presses)
+    try {
+      const r = await post<{ catch: CatchView }>("/world/land", { presses: c.presses });
+      const got = r.catch;
+      addLog(`Caught ${got.fish.name}${got.fish.quantity > 1 ? ` ×${got.fish.quantity}` : ""} (${got.size} cm)  ·  +${got.xp} xp${got.bits ? `  ·  ${got.bits} bits` : ""}`);
+      got.haul.filter((h) => h.name !== got.fish.name).forEach((h) => addLog(`+ ${h.name} ×${h.quantity}`));
+      got.notes.forEach((n) => addLog(n, true));
+      s.pops.push({ x: at[0], y: at[1], text: got.fish.name, color: "#9ad1ff", at: performance.now() });
+      burst(at, "#9ad1ff", 10);
+      onBanked();
+    } catch (e) {
+      if (e instanceof GameError) addLog(e.message);
+      else fail(e);
+    } finally {
+      endLine();
     }
   };
 
@@ -266,7 +318,11 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     s.facing = [Math.sign(t[0] - s.pos[0]), Math.sign(t[1] - s.pos[1])];
     const node = s.nodes.get(k(...t));
     const m = s.visit!.map;
-    if (node && !node.gone) s.work = { at: t, kind: "node", nextAt: performance.now() };
+    if (node && !node.gone) {
+      s.work = { at: t, kind: node.kind === "rock" || node.kind === "ore" ? "rock" : "tree", nextAt: performance.now() + s.rules.auto_swing * 1000 };
+      s.bar = { start: performance.now(), center: 0.3 + Math.random() * 0.4 };
+      s.spot = Math.floor(s.rules.spots.count / 2);
+    }
     else if (s.ground.get(m.ground[t[1]][t[0]])?.fish && s.objects.get(m.objects[t[1]][t[0]])?.walk) s.work = { at: t, kind: "fish", nextAt: performance.now() };
     else act(t);
   };
@@ -276,7 +332,7 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     const s = g.current;
     s.work = null;
     s.then = null;
-    s.press = 0;
+    s.queue = [];
     if (s.line) endLine();
   };
 
@@ -287,22 +343,23 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     if (s.busy || modal.current) return;
     s.busy = true;
     s.actedAt = now;
+    s.lastSent = now;
     try {
-      const r = await post<ActView>("/world/act", { pos: s.pos, target, quality });
-      if (r.tick) s.tick = r.tick * 1000;
-      if (s.work && s.work.kind === "node") {
-        s.work.nextAt = now + s.tick; // (from when this swing was sent: the server never sees two closer than a tick)
+      const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot });
+      if (s.work && s.work.kind !== "fish") {
+        s.work.nextAt = performance.now() + s.rules.auto_swing * 1000; // (the slow auto-swing waits a full beat after any hit)
         const n = r.node;
-        if (r.reward || r.kind !== "hit" || !n || n.gone || n.down_for > 0 || r.mined?.collapsed) s.work = null; // done: it fell
+        if (r.reward || r.kind !== "hit" || !n || n.gone || n.down_for > 0 || r.mined?.collapsed) { s.work = null; s.queue = []; } // done: it fell
       }
-      if (r.good) s.pops.push({ x: target[0], y: target[1] - 0.4, text: "On the beat!", color: "#f2d36b", at: performance.now() });
+      if (r.kind === "hit") hitFx(target, r.crit, s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining");
       if (r.node) {
         s.nodes.set(k(r.node.x, r.node.y), r.node);
         s.nodesAt = performance.now();
       }
-      if (r.kind === "hit") {
-        s.shake = { x: target[0], y: target[1], at: performance.now() };
-        if (r.damage) s.pops.push({ x: target[0], y: target[1], text: `-${r.damage}`, color: "#fff", at: performance.now() });
+      if (r.kind === "hit" && r.damage) {
+        s.pops.push(r.crit
+          ? { x: target[0], y: target[1], text: `CRIT ${r.damage}!`, color: "#ffd84a", at: performance.now() }
+          : { x: target[0], y: target[1], text: `-${r.damage}`, color: "#fff", at: performance.now() });
       }
       if (r.reward) reward(r.reward, target);
       if (r.kind === "cast" && r.line) {
@@ -318,7 +375,7 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       if (r.visit) show(r.visit);
       if (r.kind === "open") opened(r);
     } catch (e) {
-      if (s.work?.kind === "node" && e instanceof GameError && e.message.startsWith("Easy there")) s.work.nextAt = now + s.tick; // (just early)
+      if (s.work && s.work.kind !== "fish" && e instanceof GameError && e.message.startsWith("Easy there")) { /* (just early: carry on) */ }
       else {
         s.work = null;
         if (e instanceof GameError) setNote({ text: e.message, bad: true });
@@ -327,6 +384,22 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     } finally {
       s.busy = false;
     }
+  };
+
+  /** The feel of a hit: the node squashes, chips (wood) or sparks (rock) fly, a crit flashes and shakes the view. */
+  const burst = (at: [number, number], color: string, n: number) => {
+    const s = g.current;
+    if (low.current) return;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 120;
+      s.parts.push({ x: (at[0] + 0.5) * TILE, y: (at[1] + 0.4) * TILE, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, at: performance.now(), color, size: 2 + Math.random() * 3 });
+    }
+  };
+  const hitFx = (at: [number, number], crit: boolean, rock: boolean) => {
+    const s = g.current;
+    s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
+    burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
+    if (crit) s.shakeAt = performance.now();
   };
 
   const reward = (r: Reward, at: [number, number]) => {
@@ -371,14 +444,36 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
 
   const [running, setRunning] = useState(true);
   const toggleRun = () => { g.current.run = !g.current.run; setRunning(g.current.run); };
-  /** Space or a click on what you are working: the beat (or, with a line out, pulling it up). */
-  const beat = () => {
+  /** Space (or a click on what you work): chop, strike the bar, hook the bite, or reel in the combo. */
+  const primary = () => {
     const s = g.current;
-    if (s.line) return void reel();
-    if (s.work?.kind === "node" && !s.press) s.press = performance.now();
+    if (s.combo) return comboPress("reel");
+    if (s.line) return void hookLine();
+    const w = s.work;
+    if (!w || w.kind === "fish" || s.path.length) return;
+    let quality = 0;
+    if (w.kind === "rock") { // how close to the bar's centre the marker was, then a fresh bar
+      quality = Math.max(0, 1 - Math.abs(barPos(performance.now()) - s.bar.center) / BAR_HALF);
+      s.bar = { start: performance.now(), center: 0.3 + Math.random() * 0.4 };
+    }
+    if (s.queue.length < 2) s.queue.push(quality);
+  };
+  /** A / D (or the arrows): the axe across the trunk, or left / right in the combo. */
+  const side = (dir: -1 | 1) => {
+    const s = g.current;
+    if (s.combo) return comboPress(dir < 0 ? "left" : "right");
+    if (s.work?.kind !== "tree") return;
+    const next = Math.max(0, Math.min(s.rules.spots.count - 1, s.spot + dir));
+    if (next !== s.spot) { s.spot = next; s.spotUntil = performance.now() + 220; s.queue = []; }
+  };
+  const barPos = (now: number) => { // the marker: across and back, 0..1
+    const t = ((now - g.current.bar.start) % BAR_MS) / BAR_MS;
+    return t < 0.5 ? t * 2 : 2 - t * 2;
   };
   useKeys("World", [
-    { keys: ["space"], label: "Hit on the beat / pull up the line", run: beat },
+    { keys: ["space"], label: "Chop / strike / hook / reel", run: primary },
+    { keys: ["a", "arrowleft"], label: "Axe left / combo left", run: () => side(-1) },
+    { keys: ["d", "arrowright"], label: "Axe right / combo right", run: () => side(1) },
     { keys: ["r"], label: "Run on / off", run: toggleRun },
   ], { active: active && !talk && !soon });
 
@@ -392,8 +487,8 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       if (!s.visit || !cv || !host.current || !on.current) { g.current.lastFrame = 0; return; }
       const now = performance.now();
       if (s.line) {
-        if (now >= s.line.until) { endLine(); addLog("It got away."); }
-        else if (now >= s.line.biteAt && fishingRef.current !== "bite") setFishing("bite");
+        if (!s.combo && now >= s.line.until) { endLine(); addLog("It got away."); }
+        else if (!s.combo && now >= s.line.biteAt && fishingRef.current === "waiting") setFishing("bite");
       }
       const dt = Math.min(0.05, (now - (s.lastFrame || now)) / 1000); // (a long pause, a hidden tab: never one huge jump)
       s.lastFrame = now;
@@ -425,19 +520,19 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
         s.then = null;
         if (Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1) start(t);
       }
-      // work: the next swing on the beat (with how well Space landed), or the next cast
+      // work: key hits first (under the server's cap), else the slow auto-swing; fishing casts again by itself
       const w = s.work;
-      if (w && !s.path.length && !s.busy && !modal.current && now >= w.nextAt) {
-        if (w.kind === "node") {
-          const phase = s.press ? 1 - (w.nextAt - s.press) / s.tick : 0; // where in the beat Space came (1 = on the swing)
-          const quality = s.press && phase >= SWEET ? 1 - (1 - phase) / (1 - SWEET) * 0.5 : 0; // the sweet spot: 0.5..1
-          s.press = 0;
-          act(w.at, Math.max(0, Math.min(1, quality)));
-        } else if (!s.line) {
+      if (w && !s.path.length && !s.busy && !modal.current) {
+        if (w.kind !== "fish") {
+          const ready = now - s.lastSent >= s.rules.min_gap * 1000 * 1.05 && now >= s.spotUntil;
+          if (ready && s.queue.length) act(w.at, s.queue.shift()!);
+          else if (ready && now >= w.nextAt) act(w.at, 0);
+        } else if (!s.line && now >= w.nextAt) {
           w.nextAt = now + 60_000; // (until this cast ends: then the next is scheduled)
           act(w.at);
         }
       }
+      if (s.combo && now >= s.combo.until) landLine(); // (out of time: the server says so)
       draw(cv, host.current, s, now);
     };
     raf = requestAnimationFrame(frame);
@@ -470,7 +565,8 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       const ease = 1 - Math.exp(-dtCam * 9);
       s.cam = [s.cam[0] + (want[0] - s.cam[0]) * ease, s.cam[1] + (want[1] - s.cam[1]) * ease];
     }
-    const cx = Math.round(s.cam[0]), cy = Math.round(s.cam[1]);
+    const shake = !low.current && now - s.shakeAt < 260 ? (1 - (now - s.shakeAt) / 260) * 6 : 0; // a crit shakes the view
+    const cx = Math.round(s.cam[0] + (Math.random() - 0.5) * shake), cy = Math.round(s.cam[1] + (Math.random() - 0.5) * shake);
     const x0 = Math.max(0, Math.floor(cx / TILE)), y0 = Math.max(0, Math.floor(cy / TILE));
     const x1 = Math.min(m.width - 1, Math.ceil((cx + W) / TILE)), y1 = Math.min(m.height - 1, Math.ceil((cy + H) / TILE));
     const since = (now - s.nodesAt) / 1000;
@@ -499,8 +595,8 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
             ctx.stroke();
           }
         }
-        let ox = 0;
-        if (s.shake && s.shake.x === x && s.shake.y === y && !low.current && now - s.shake.at < 160) ox = Math.sin((now - s.shake.at) / 18) * 3;
+        const ox = 0;
+        const sq = s.squash && s.squash.x === x && s.squash.y === y && !low.current ? (now - s.squash.at) / 180 : 1; // (0..1: a hit just landed)
         if (node?.rare) {
           const pulse = low.current ? 0.6 : 0.45 + 0.25 * Math.sin(now / 300);
           ctx.fillStyle = `rgba(255, 220, 90, ${pulse})`;
@@ -510,7 +606,15 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
         }
         const obj = s.objects.get(m.objects[y][x]);
         if (obj?.opens === "npc" && m.npcs[k(x, y)]) continue; // (drawn as a character below)
-        drawTile(ctx, obj, sx + ox, sy, TILE);
+        if (sq < 1) { // squash and spring back (a crit squashes harder)
+          const amt = (s.squash!.crit ? 0.22 : 0.12) * Math.sin(sq * Math.PI) * (1 - sq);
+          ctx.save();
+          ctx.translate(sx + TILE / 2, sy + TILE);
+          ctx.scale(1 + amt, 1 - amt);
+          drawTile(ctx, obj, -TILE / 2, -TILE, TILE);
+          ctx.restore();
+          if (s.squash!.crit && sq < 0.5) { ctx.fillStyle = `rgba(255, 240, 180, ${0.5 * (1 - sq * 2)})`; ctx.fillRect(sx, sy, TILE, TILE); }
+        } else drawTile(ctx, obj, sx + ox, sy, TILE);
         if (node && node.hp < node.max_hp) { // hp bar
           ctx.fillStyle = "rgba(0,0,0,0.6)";
           ctx.fillRect(sx + 6, sy - 4, TILE - 12, 6);
@@ -541,24 +645,53 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
         ctx.fillText("!", bx * TILE - cx + TILE / 2, by * TILE - cy - 4);
       }
     }
-    // the beat ring: it closes on what you are working; gold in the sweet spot (press Space then)
+    // what you are working: the trunk's spots (foraging) or the timing bar (mining)
     const w = s.work;
-    if (w?.kind === "node" && !s.path.length) {
-      const phase = Math.max(0, Math.min(1, 1 - (w.nextAt - now) / s.tick));
-      const r = TILE * (0.95 - 0.45 * phase);
-      const sweet = phase >= SWEET;
-      ctx.strokeStyle = sweet ? "rgba(255, 216, 74, 0.95)" : "rgba(255, 255, 255, 0.45)";
-      ctx.lineWidth = sweet ? 3 : 2;
-      ctx.beginPath();
-      ctx.arc(w.at[0] * TILE - cx + TILE / 2, w.at[1] * TILE - cy + TILE / 2, r, 0, Math.PI * 2);
-      ctx.stroke();
-      if (s.press) { // you pressed: a small dot shows where in the beat
+    if (w && w.kind !== "fish" && !s.path.length) {
+      const nx = w.at[0] * TILE - cx, ny = w.at[1] * TILE - cy;
+      const node = s.nodes.get(k(...w.at));
+      if (w.kind === "tree" && node) {
+        const n = s.rules.spots.count, bw = (TILE - 8) / n;
+        const healed = ((now - s.nodesAt) / 1000) * s.rules.spots.recover;
+        for (let i = 0; i < n; i++) {
+          const fresh = Math.min(1, (node.fresh?.[i] ?? 1) + healed);
+          const bx = nx + 4 + i * bw, by = ny + TILE + 6;
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillRect(bx + 1, by, bw - 2, 7);
+          ctx.fillStyle = fresh > 0.6 ? "#7cc65e" : fresh > 0.3 ? "#f2b705" : "#e2574c";
+          ctx.fillRect(bx + 2, by + 1, (bw - 4) * fresh, 5);
+          if (i === s.spot) { // the axe is here
+            ctx.fillStyle = now < s.spotUntil ? "rgba(255,255,255,0.5)" : "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(bx + bw / 2 - 5, by + 15); ctx.lineTo(bx + bw / 2 + 5, by + 15); ctx.lineTo(bx + bw / 2, by + 9);
+            ctx.fill();
+          }
+        }
+      } else if (w.kind === "rock") {
+        const bw = TILE * 1.6, bx = nx + TILE / 2 - bw / 2, by = ny - 18;
+        const c = s.bar.center;
+        ctx.fillStyle = "rgba(0,0,0,0.7)";
+        ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+        ctx.fillStyle = "#3d4651";
+        ctx.fillRect(bx, by, bw, 8);
+        const good = BAR_HALF * (1 - s.rules.bar.good), perfect = BAR_HALF * (1 - s.rules.bar.perfect);
+        ctx.fillStyle = "#5cc56a";
+        ctx.fillRect(bx + (c - good) * bw, by, good * 2 * bw, 8);
         ctx.fillStyle = "#ffd84a";
-        ctx.beginPath();
-        ctx.arc(w.at[0] * TILE - cx + TILE / 2, w.at[1] * TILE - cy + TILE / 2 - r, 3, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(bx + (c - perfect) * bw, by, Math.max(2, perfect * 2 * bw), 8);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(bx + barPos(now) * bw - 1.5, by - 3, 3, 14);
       }
     }
+    // chips and sparks: a little gravity, then gone
+    s.parts = s.parts.filter((pt) => now - pt.at < 700);
+    for (const pt of s.parts) {
+      const t = (now - pt.at) / 1000;
+      ctx.globalAlpha = 1 - (now - pt.at) / 700;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x + pt.vx * t - cx, pt.y + pt.vy * t + 420 * t * t - cy, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
     // where you clicked: a small cross (yellow: walk there, red: do something there) that fades
     if (s.mark && now - s.mark.at < 600) {
       const a = 1 - (now - s.mark.at) / 600, mx = s.mark.x * TILE - cx + TILE / 2, my = s.mark.y * TILE - cy + TILE / 2, r = 6 + (1 - a) * 4;
@@ -667,8 +800,7 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     const t = tileAt(e);
     const s = g.current;
     if (!t || modal.current) return;
-    if (s.line && !s.path.length && s.work?.kind === "fish" && t[0] === s.work.at[0] && t[1] === s.work.at[1]) return void reel();
-    if (s.work?.kind === "node" && t[0] === s.work.at[0] && t[1] === s.work.at[1]) return beat(); // (clicking what you work: the beat)
+    if (s.work && t[0] === s.work.at[0] && t[1] === s.work.at[1] && !s.path.length) return primary(); // (clicking what you work: a hit / the hook)
     stop();
     const doing = actionable(...t);
     s.mark = { x: t[0], y: t[1], at: performance.now(), act: doing };
@@ -726,8 +858,21 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       </div>
       {biteShown && (
         <div class={`world-banner ${biteLeaving ? "fade-out" : "fade-in"}`} aria-live="assertive">
-          <div class="world-banner-title display">Reel it in!</div>
-          <div class="world-banner-sub"><KeyButton k="space" class="primary" onClick={reel}>Pull up</KeyButton></div>
+          <div class="world-banner-title display">It's biting!</div>
+          <div class="world-banner-sub"><KeyButton k="space" class="primary" onClick={hookLine}>Hook it</KeyButton></div>
+        </div>
+      )}
+      {combo && (
+        <div class="world-combo fade-in" aria-live="assertive">
+          <div class="world-combo-steps">
+            {combo.steps.map((st, i) => (
+              <span class={`world-combo-step ${i < combo.i ? "done" : i === combo.i ? "now" : ""}`}>
+                {st === "left" ? "←" : st === "right" ? "→" : st === "reel" ? "Space" : "?"}
+              </span>
+            ))}
+          </div>
+          <div class="world-combo-time"><div style={{ animationDuration: `${combo.seconds}s` }} /></div>
+          <div class="small muted">Slack: {"♥".repeat(Math.max(0, combo.slack)) || "none left"}</div>
         </div>
       )}
       {talkShown && (
