@@ -394,8 +394,6 @@ html.busy, html.busy * { cursor: url("/ui/cursor_wait.png") 16 16, wait !importa
 .world-dialogue-rest { visibility: hidden; } /* the untyped rest holds its space, so the box does not grow as it types */
 .world-dialogue-next { display: flex; justify-content: flex-end; min-height: 32px; }
 
-/* the tools you hold, top right */
-  background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; }
 
 /* station panels over the world (world/Stations.tsx) */
 .world-panel-wrap { position: absolute; inset: 0; display: grid; place-items: center; background: var(--scrim); }
