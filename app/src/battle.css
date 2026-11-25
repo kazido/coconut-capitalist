@@ -1,6 +1,6 @@
-/* tile battle (pages/Battle.tsx; the board itself is the Phaser scene in scenes/battle). A fixed 10x5 board of 52px tiles in the centred column. Palette tokens only. */
-.bt { --t: 52px; position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2); padding: var(--s2); }
-.bt-top { width: calc(var(--t) * 10); display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
+/* tile battle (pages/Battle.tsx; the board itself is the Phaser scene in scenes/battle). The board fills the space between the top row and the skill bar. Palette tokens only. */
+.bt { position: relative; flex: 1; min-height: 0; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s2); padding: var(--s2); }
+.bt-top { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
 .bt-order { display: flex; gap: 2px; }
 .bt-chip { width: 32px; height: 32px; display: grid; place-items: center; background: var(--c2); border: 2px solid var(--c4); }
 .bt-chip.player { border-color: var(--c8); }
@@ -9,10 +9,10 @@
 .bt-hp { position: relative; width: 180px; height: 24px; background: var(--c0); border: 2px solid var(--c4); display: grid; place-items: center; }
 .bt-hp-fill { position: absolute; inset: 0 auto 0 0; background: var(--c11); }
 .bt-hp b { position: relative; font-size: 16px; color: var(--c7); }
-.bt-board { position: relative; width: calc(var(--t) * var(--w)); height: calc(var(--t) * var(--h)); border: 4px solid var(--c4); box-sizing: content-box; background: var(--c2); overflow: hidden; image-rendering: pixelated; }
+.bt-board { position: relative; flex: 1; min-height: 0; width: 100%; border: 4px solid var(--c4); box-sizing: border-box; background: var(--c2); overflow: hidden; image-rendering: pixelated; }
 .bt-board canvas { image-rendering: pixelated; }
-.bt-status { margin: 0; height: 24px; width: calc(var(--t) * 10); text-align: center; color: var(--c7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bt-skills { width: calc(var(--t) * 10); display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; gap: var(--s2); }
+.bt-status { margin: 0; height: 24px; width: 100%; text-align: center; color: var(--c7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-skills { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr) 1.5fr; gap: var(--s2); }
 .bt-skill { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding: 0 var(--s2); overflow: hidden; }
 .bt-skill.on { border-color: var(--c8); background: var(--c3); }
 .bt-skill.ready { border-color: var(--c8); }

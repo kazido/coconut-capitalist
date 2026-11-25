@@ -50,7 +50,7 @@ export function Location({ id, onBanked, onLoggedOut, me }: { id: string; me?: u
   if (!area) return <div class="page-pad"><div class="card muted">{error ?? "Looking around…"}</div></div>;
   let n = 0;
   return (
-    <div class="menu-page">
+    <div class={`menu-page ${battle ? "fighting" : ""}`}>
       <div class="area-head">
         <Icon art={area.art} icon={area.icon} size={64} />
         <div><h1 class="display">{area.name}</h1><p class="muted">{area.description}</p></div>

@@ -12,7 +12,7 @@ const C = { grid: 0x3d5a36, gridAlt: 0x44663c, line: 0x34502f, dot: 0x8fd0e8, ai
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const key = (u: BUnit) => `art_${u.art[0]}`;
 
-interface Sprite { box: Phaser.GameObjects.Container; body: Phaser.GameObjects.Image | Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; hp: number; max: number; foe: boolean; tx: number; ty: number }
+interface Sprite { box: Phaser.GameObjects.Container; body: Phaser.GameObjects.Image | Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics; hp: number; max: number; foe: boolean; tx: number; ty: number; f: number }
 
 export const battleScene: SceneFactory = (Phaser, rawBridge) => {
   const bridge = rawBridge as unknown as BBridge;
@@ -40,9 +40,17 @@ export const battleScene: SceneFactory = (Phaser, rawBridge) => {
       this.floor = this.add.graphics();
       this.over = this.add.graphics().setDepth(5);
       this.layout();
-      this.scale.on("resize", () => { this.layout(); this.snap(); });
+      this.scale.on("resize", () => { this.layout(); this.sprites.forEach((s) => this.fit(s)); this.snap(); });
       for (const u of bridge.view?.units ?? []) this.addUnit(u);
       this.snap();
+      // the board re-fits whenever its box changes (window resize, the page above it growing): Phaser only watches the window itself
+      const host = this.game.canvas.parentElement;
+      if (host && typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => this.scale.refresh());
+        ro.observe(host);
+        this.events.once("shutdown", () => ro.disconnect());
+        this.game.events.once("destroy", () => ro.disconnect());
+      }
       this.input.on("pointermove", (p: Phaser.Input.Pointer) => this.point(p, false));
       this.input.on("pointerdown", (p: Phaser.Input.Pointer) => this.point(p, true));
       this.input.on("gameout", () => { this.hover = null; bridge.onHover(null); });
@@ -75,17 +83,22 @@ export const battleScene: SceneFactory = (Phaser, rawBridge) => {
     // --- units -----------------------------------------------------------------------------
     private addUnit(u: BUnit) {
       const url = artUrl(u.art);
-      const size = this.T * (u.boss ? 1.0 : 0.8);
       let body: Sprite["body"];
       if (url) {
-        const img = this.add.image(0, 0, key(u));
-        img.setScale(size / Math.max(img.width, img.height));
-        body = img;
-      } else body = this.add.text(0, 0, u.icon.text ?? "?", { fontSize: `${Math.round(size * 0.8)}px` }).setOrigin(0.5);
+        body = this.add.image(0, 0, key(u));
+      } else body = this.add.text(0, 0, u.icon.text ?? "?", { fontSize: "32px" }).setOrigin(0.5);
       if (u.side === "enemy" && body instanceof Phaser.GameObjects.Image) body.setFlipX(true); // the art looks right, foes come from the right
       const bar = this.add.graphics();
       const box = this.add.container(0, 0, [body, bar]).setDepth(10);
-      this.sprites.set(u.id, { box, body, bar, hp: u.hp, max: u.max_hp, foe: u.side === "enemy", tx: u.x, ty: u.y });
+      this.sprites.set(u.id, { box, body, bar, hp: u.hp, max: u.max_hp, foe: u.side === "enemy", tx: u.x, ty: u.y, f: u.boss ? 1.1 : 0.95 });
+      this.fit(this.sprites.get(u.id)!);
+    }
+
+    /** Size a unit to its tile: whole-number zoom for pixel art whenever the tile is bigger than the art. */
+    private fit(s: Sprite) {
+      const size = this.T * s.f, b = s.body;
+      const k = size / Math.max(b.width, b.height);
+      b.setScale(b instanceof Phaser.GameObjects.Image ? (k >= 0.75 ? Math.max(1, Math.round(k)) : k) : k);
     }
 
     private drawBar(s: Sprite) {
@@ -127,18 +140,18 @@ export const battleScene: SceneFactory = (Phaser, rawBridge) => {
       glow(t.aim, t.aimBad ? 0xbdab8f : t.aimLocked ? C.aimHi : C.aim, t.aimLocked ? 1.2 : 0.9);
       if (!this.playing) {
         for (const [x, y] of t.reach) {
-          const hov = !!t.hover && t.hover[0] === x && t.hover[1] === y, s = hov ? 10 : 4;
+          const d = Math.max(4, Math.round(T / 12)), hov = !!t.hover && t.hover[0] === x && t.hover[1] === y, s = hov ? d * 2.5 : d;
           g.fillStyle(C.dot, hov ? 1 : 0.8).fillRect(Math.round(this.cx(x) - s / 2), Math.round(this.cy(y) - s / 2), s, s);
         }
-        const pts = t.path;
+        const pts = t.path, dd = Math.max(3, Math.round(T / 18));
         for (let i = 1; i < pts.length; i++) { // a dotted line, three dots between two tile centres
           const a = pts[i - 1], b = pts[i];
           for (let k = 0; k < 3; k++) {
             const f = k / 3;
-            g.fillStyle(C.white, 0.9).fillRect(Math.round(this.cx(a[0]) + (this.cx(b[0]) - this.cx(a[0])) * f - 1), Math.round(this.cy(a[1]) + (this.cy(b[1]) - this.cy(a[1])) * f - 1), 3, 3);
+            g.fillStyle(C.white, 0.9).fillRect(Math.round(this.cx(a[0]) + (this.cx(b[0]) - this.cx(a[0])) * f - dd / 2), Math.round(this.cy(a[1]) + (this.cy(b[1]) - this.cy(a[1])) * f - dd / 2), dd, dd);
           }
         }
-        if (pts.length) { const e = pts[pts.length - 1]; g.fillStyle(C.white, 1).fillRect(Math.round(this.cx(e[0]) - 2), Math.round(this.cy(e[1]) - 2), 5, 5); }
+        if (pts.length) { const e = pts[pts.length - 1]; g.fillStyle(C.white, 1).fillRect(Math.round(this.cx(e[0]) - dd), Math.round(this.cy(e[1]) - dd), dd * 2, dd * 2); }
       }
       this.drawGhost();
       if (!this.playing && bridge.feed.length) {

@@ -30,3 +30,8 @@
 .area-skill { display: flex; flex-direction: column; gap: var(--s2); }
 .area-skill-name { margin: 0; font-family: var(--font-display); font-size: 14px; color: var(--c7); }
 .area-skill .menu-row { height: 56px; }
+
+/* a battle fills the whole page area (the board scales to the largest whole tile size that fits) */
+.menu-page.fighting { width: 100%; max-width: none; height: 100%; padding: 0; box-sizing: border-box; }
+.menu-page.fighting > :not(.menu-over) { visibility: hidden; }
+.page-content:has(> .menu-page.fighting) { position: absolute; inset: 0; }
