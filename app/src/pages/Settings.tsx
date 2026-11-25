@@ -1,6 +1,6 @@
 // Settings: the server address, key hints, the low-effects switch, and the type sheet (pick the game's fonts).
 import { ServerField } from "../App";
-import { openSidebar } from "../Sidebar";
+import { openSidebar, usePaged } from "../Sidebar";
 import { defaultSettings, updateSettings, useSettings } from "../settings";
 import { Key } from "../ui/keys";
 import { TypeSheet } from "./TypeSheet";
@@ -23,24 +23,24 @@ export function SettingsPage({ tab }: { tab: string | null }) {
 
 function General() {
   const s = useSettings();
-  return (
-    <div class="settings-list">
-      <section class="card setting">
-        <div>
-          <h3>Game server</h3>
-          <p class="muted small">Your own computer is <code>{defaultSettings().apiUrl}</code>; a friend's server has its own address.</p>
-        </div>
-        <ServerField />
-      </section>
-      <Toggle title="Key hints" text={<>Show the little key caps on buttons, like <Key k="i" always />.</>}
-        on={s.keyHints} set={(v) => updateSettings({ keyHints: v })} />
-      <Toggle title="Low effects" text="No big animations. Faster on older computers and calmer to look at."
-        on={s.lowEffects} set={(v) => updateSettings({ lowEffects: v })} />
-      <Toggle title="Sound effects" text="Chopping, mining, loot and menu sounds."
-        on={s.sound} set={(v) => updateSettings({ sound: v })} />
-      <p class="muted small">Press <Key k="?" always /> on any screen to see every key that works there.</p>
-    </div>
-  );
+  const rows = [
+    <section class="card setting">
+      <div>
+        <h3>Game server</h3>
+        <p class="muted small">Your own computer is <code>{defaultSettings().apiUrl}</code>; a friend's server has its own address.</p>
+      </div>
+      <ServerField />
+    </section>,
+    <Toggle title="Key hints" text={<>Show the little key caps on buttons, like <Key k="i" always />.</>}
+      on={s.keyHints} set={(v) => updateSettings({ keyHints: v })} />,
+    <Toggle title="Low effects" text="No big animations. Faster on older computers and calmer to look at."
+      on={s.lowEffects} set={(v) => updateSettings({ lowEffects: v })} />,
+    <Toggle title="Sound effects" text="Chopping, mining, loot and menu sounds."
+      on={s.sound} set={(v) => updateSettings({ sound: v })} />,
+    <p class="muted small">Press <Key k="?" always /> on any screen to see every key that works there.</p>,
+  ];
+  const paged = usePaged(rows, 2);
+  return <div class="settings-list">{paged.items}</div>;
 }
 
 function Toggle({ title, text, on, set }: { title: string; text: preact.ComponentChildren; on: boolean; set: (v: boolean) => void }) {

@@ -579,16 +579,19 @@ select { padding-right: 30px; background-position: right 8px center; }
 .inv-rail { gap: 4px; }
 
 /* ---- the sidebar (Sidebar.tsx): a 400px overlay on the right edge; the game under it never moves ---- */
-.sidebar { position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; background: var(--bg);
-  border-left: 4px solid var(--c0); box-shadow: var(--shadow-3); animation: sidebar-in 140ms ease-out both; }
+.sidebar { position: absolute; z-index: 30; top: 0; left: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; background: var(--bg);
+  border-right: 4px solid var(--c0); box-shadow: var(--shadow-3); animation: sidebar-in 140ms ease-out both; }
 .sidebar.out { animation: sidebar-out 140ms ease-in both; pointer-events: none; }
-@keyframes sidebar-in { from { transform: translateX(100%); } }
-@keyframes sidebar-out { to { transform: translateX(100%); } }
+@keyframes sidebar-in { from { transform: translateX(-100%); } }
+@keyframes sidebar-out { to { transform: translateX(-100%); } }
 .low-effects .sidebar, .low-effects .sidebar.out { animation: none; }
 .sidebar-tabs { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: var(--s1); padding: var(--s2); border-bottom: 1px solid var(--line); }
-.sidebar-content { flex: 1; min-height: 0; overflow-y: auto; animation: content-in 140ms ease-out both; }
+.sidebar-content { flex: 1; min-height: 0; overflow: hidden; /* never scrolls: tabs page instead */ animation: content-in 140ms ease-out both; }
 .low-effects .sidebar-content { animation: none; }
-.sidebar-hint { padding: var(--s1) var(--s3); border-top: 1px solid var(--line); text-align: center; }
+.sidebar-content.scrolls { overflow-y: auto; } /* (Dev only: the owner's cheat sheet) */
+.sidebar-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s2); border-top: 1px solid var(--line); height: 48px; box-sizing: border-box; }
+.sidebar-foot button { height: 32px; min-width: 56px; }
+.sidebar-hint { flex: 1; text-align: right; }
 .sidebar .menu-tab { height: 56px; padding: 2px; font-size: 10px; }
 .foe-list { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
 .foe { padding: var(--s2); }
@@ -661,3 +664,34 @@ select { padding-right: 30px; background-position: right 8px center; }
 .tabs-row { display: grid; grid-template-columns: repeat(2, 112px); gap: var(--s2); }
 .tabs-row .tab { width: 100%; height: 43px; }
 .sidebar .skill-cards { grid-template-columns: minmax(0, 1fr); }
+
+/* Bag in the sidebar: a category strip on top, 4x2 tiles, the item card under them (all fixed, no scrolling) */
+.sidebar .inv { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2); }
+.sidebar .inv-rail { height: 44px; box-sizing: border-box; align-items: center; flex-direction: row; gap: 2px; padding: 2px; overflow: hidden; flex: none; }
+.sidebar .inv-rail-btn { height: 36px; padding: 0; flex: 1; min-width: 0; }
+.sidebar .inv-rail-label { display: none; }
+.sidebar .inv-main { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s2); }
+.sidebar .inv-grid, .sidebar .inv-empty { grid-column: 1 / -1; }
+.sidebar .inv-summary { margin: 0; white-space: nowrap; }
+.sidebar .inv-worth { display: none; }
+.sidebar .inv-grid { overflow: hidden; flex: none; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-content: stretch; gap: var(--s1); padding: 4px; }
+.sidebar .inv-grid .inv-item img { max-width: 100%; }
+.sidebar .inv .item-card { flex: 1; overflow: hidden; }
+.sidebar .tool-pick { overflow: hidden; }
+.sidebar .tool-grid { grid-template-columns: repeat(3, 80px); }
+.sidebar .settings { max-width: none; }
+.sidebar .inv-item { box-shadow: var(--pixel); }
+.sidebar .inv-item .art, .sidebar .inv-item img { width: 100%; height: 100%; object-fit: contain; }
+.sidebar .inv-item-foot { font-size: 10px; }
+.sidebar .settings-list { gap: var(--s1); }
+.sidebar .page-pad { padding: var(--s3); }
+.sidebar .foe-list { margin-top: var(--s2); }
+.sidebar .foe-head { height: 48px; }
+.sidebar .setting { padding: var(--s2); }
+.sidebar .menu-tab { height: 48px; }
+.sidebar .inv-rail-btn img { width: 24px; height: 24px; }
+.sidebar .inv-rail-btn { overflow: hidden; }
+.sidebar .inv-rail { height: 40px; }
+.sidebar .inv-grid { padding: 2px; }
+.sidebar .inv .item-card { padding: var(--s2); gap: var(--s1); }
+.sidebar .inv-rail { border: 0; border-image: none; height: 44px; }

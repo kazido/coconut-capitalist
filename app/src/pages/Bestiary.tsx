@@ -1,6 +1,7 @@
 // The Bestiary tab of the sidebar: foes you have met (sprite + name); open one for its numbers, where it lives and what it drops.
 import { useEffect, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
+import { stepPage, usePaged } from "../Sidebar";
 import type { Icon as IconData } from "../types";
 import { Icon } from "../ui/Icon";
 
@@ -16,14 +17,17 @@ export function Bestiary({ want, onLoggedOut }: { want: string | null; onLoggedO
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { get<Foe[]>("/bestiary").then(setFoes).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setError(e.message))); }, []);
   useEffect(() => { if (want) setOpen(want); }, [want]);
-  useEffect(() => { if (foes && want) document.getElementById(`foe-${want}`)?.scrollIntoView({ block: "nearest" }); }, [foes, want]);
+  const list = foes ?? [];
+  const shown = usePaged(list, 5);
+  // jump to the page of the foe we were asked to open
+  useEffect(() => { const i = list.findIndex((f) => f.id === want); if (i >= 0) stepPage(Math.floor(i / 5) - shown.page); }, [foes, want]);
   return (
     <div class="page-pad bestiary">
       <h1 class="display">Bestiary</h1>
       {error && <div class="card muted">{error}</div>}
       {foes && !foes.length && <div class="card muted">No foes met yet.</div>}
       <div class="foe-list">
-        {(foes ?? []).map((f) => (
+        {shown.items.map((f) => (
           <section class={`foe card ${open === f.id ? "open" : ""}`} id={`foe-${f.id}`}>
             <button class="foe-head" onClick={() => setOpen(open === f.id ? null : f.id)} aria-expanded={open === f.id}>
               <Icon art={f.art} icon={f.icon} size={48} />

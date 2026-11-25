@@ -3,7 +3,7 @@
 // calm ring. Keys: arrows move, 1-9 pick a tab, / searches, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { apiUrl, get, LoggedOut } from "../api";
-import { openSidebar } from "../Sidebar";
+import { openSidebar, usePaged } from "../Sidebar";
 import type { Item } from "../types";
 import { Icon, ItemIcon, Stars } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
@@ -78,12 +78,13 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   }, [items, active?.id, search, sort]);
   const worth = useMemo(() => shown.reduce((n, i) => n + i.value * (i.quantity ?? 0), 0), [shown]);
 
+  const paged = usePaged(shown, 12, active?.id + "|" + search); // (the sidebar never scrolls: 12 tiles a page)
   const index = Math.max(0, shown.findIndex((i) => i.id === selected));
   const current = shown.length ? shown[index] : null;
   const pick = (item: Item | undefined) => item && openSidebar("inventory", item.id);
 
   // keep a selection: the first card when nothing (or something now hidden) is selected
-  useEffect(() => { if (shown.length && !shown.some((i) => i.id === selected)) pick(shown[0]); }, [shown]);
+  useEffect(() => { if (paged.items.length && !paged.items.some((i) => i.id === selected)) pick(paged.items[0]); }, [shown, paged.page]);
   useEffect(() => { grid.current?.querySelector(".inv-item.selected")?.scrollIntoView({ block: "nearest" }); }, [selected]);
 
   const columns = () => (grid.current ? getComputedStyle(grid.current).gridTemplateColumns.split(" ").length : 1);
@@ -125,13 +126,13 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
           </label>
         </header>
         <div class="inv-summary muted small">
-          {shown.length} {shown.length === 1 ? "item" : "items"} · worth <b class="num">{worth.toLocaleString()}</b> bits
+          {shown.length} {shown.length === 1 ? "item" : "items"}<span class="inv-worth"> · worth <b class="num">{worth.toLocaleString()}</b> bits</span>
         </div>
         {shown.length === 0 ? (
           <p class="muted inv-empty">{items.length === 0 ? "Your pack is empty. Go find something!" : "Nothing matches."}</p>
         ) : (
           <div class="inv-grid" ref={grid} role="listbox" aria-label="Your items">
-            {shown.map((item) => (
+            {paged.items.map((item) => (
               <button class={`inv-item tier-${item.rarity} ${item.rarity >= 5 ? "high" : ""} ${item.id === current?.id ? "selected" : ""}`}
                 onClick={() => pick(item)} role="option" aria-selected={item.id === current?.id} title={`${item.name} (T${item.rarity})`}>
                 {toolArt[item.id] ? <img class="art" src={toolArt[item.id]} width={52} height={52} alt={item.name} draggable={false} /> : <ItemIcon item={item} size={52} bare />}

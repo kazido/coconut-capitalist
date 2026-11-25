@@ -1,21 +1,16 @@
 // The type sheet: every font pairing set on real game text, side by side, so the owner can pick one. "Use this" makes it the
 // game's font (the `fonts` setting); the default is theme/fonts.ts DEFAULT_PAIRING.
-import { useState } from "preact/hooks";
+import { usePaged } from "../Sidebar";
 import { updateSettings, useSettings } from "../settings";
 import { PAIRINGS, type Pairing } from "../theme/fonts";
 import { Icon } from "../ui/Icon";
 
 export function TypeSheet() {
   const s = useSettings();
-  const [i, setI] = useState(Math.max(0, PAIRINGS.findIndex((p) => p.id === s.fonts)));
-  const step = (d: number) => setI((i + d + PAIRINGS.length) % PAIRINGS.length);
+  const paged = usePaged(PAIRINGS, 1); // one pairing a page: the sidebar's [ / ] keys and arrows step through them
+  const i = paged.page;
   return (
     <div class="type-sheet">
-      <div class="type-nav">
-        <button onClick={() => step(-1)} aria-label="Previous pairing">‹</button>
-        <span class="num">{i + 1} / {PAIRINGS.length}</span>
-        <button onClick={() => step(1)} aria-label="Next pairing">›</button>
-      </div>
       <Sample p={PAIRINGS[i]} chosen={s.fonts === PAIRINGS[i].id} />
     </div>
   );

@@ -4,6 +4,7 @@
 // Keys: arrows move in the grid, Space equips (slots are clicked: no keys needed just to look).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiUrl, get, LoggedOut, post } from "../api";
+import { usePaged } from "../Sidebar";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
@@ -43,12 +44,14 @@ export function Tools({ onLoggedOut }: { onLoggedOut: () => void }) {
   }, []);
 
   const skill = SLOTS[slot].skill;
-  const mine = (tools ?? []).filter((t) => t.skill === skill);
+  const all = (tools ?? []).filter((t) => t.skill === skill);
+  const paged = usePaged(all, 6, slot);
+  const mine = paged.items;
   const held = (s: string) => (tools ?? []).find((t) => t.skill === s && t.equipped);
   const current = mine[Math.min(pick, mine.length - 1)] ?? null;
 
   // a new slot starts on the tool it holds
-  useEffect(() => { setPick(Math.max(0, mine.findIndex((t) => t.equipped))); }, [slot, tools === null]);
+  useEffect(() => { setPick(Math.max(0, mine.findIndex((t) => t.equipped))); }, [slot, tools === null, paged.page]);
   useEffect(() => { grid.current?.querySelector(".tool-tile.selected")?.scrollIntoView({ block: "nearest" }); }, [pick, slot]);
 
   const equip = () => {

@@ -10,7 +10,7 @@ import { SkillsPage } from "./pages/Skills";
 import { Tools } from "./pages/Tools";
 import type { Me } from "./types";
 import { Icon } from "./ui/Icon";
-import { KeysOff } from "./ui/keys";
+import { Key, KeysOff } from "./ui/keys";
 
 export type Tab = "inventory" | "bestiary" | "tools" | "skills" | "settings" | "dev";
 export const TABS: { tab: Tab; label: string; art: string[]; glyph: string }[] = [
@@ -38,6 +38,27 @@ export function stepSidebarTab(d: number, dev: boolean): void {
   const i = Math.max(0, tabs.findIndex((t) => t.tab === state.tab));
   set({ tab: tabs[(i + d + tabs.length) % tabs.length].tab, arg: null });
 }
+// Paging: the sidebar never scrolls. A tab that has more than fits calls `usePaged`; the footer shows the page count and [ / ] step it.
+let pager = { page: 0, pages: 1 };
+const pagerListeners = new Set<() => void>();
+const setPager = (next: Partial<typeof pager>) => { pager = { ...pager, ...next }; pagerListeners.forEach((f) => f()); };
+export function stepPage(d: number): void { setPager({ page: Math.max(0, Math.min(pager.pages - 1, pager.page + d)) }); }
+function usePager() {
+  const [, tick] = useState(0);
+  useEffect(() => { const f = () => tick((n) => n + 1); pagerListeners.add(f); return () => { pagerListeners.delete(f); }; }, []);
+  return pager;
+}
+/** The items on the current page (`perPage` at a time). `resetKey` jumps back to page 1 when it changes (a new filter). */
+export function usePaged<T>(items: T[], perPage: number, resetKey: unknown = null): { items: T[]; page: number; pages: number; from: number } {
+  const p = usePager();
+  const pages = Math.max(1, Math.ceil(items.length / perPage));
+  useEffect(() => { setPager({ pages }); return () => setPager({ page: 0, pages: 1 }); }, [pages]);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setPager({ page: 0 }); }, [resetKey]);
+  const page = Math.min(p.page, pages - 1);
+  return { items: items.slice(page * perPage, (page + 1) * perPage), page, pages, from: page * perPage };
+}
+
 export function useSidebar(): State {
   const [, tick] = useState(0);
   useEffect(() => { const f = () => tick((n) => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []);
@@ -46,6 +67,7 @@ export function useSidebar(): State {
 
 export function Sidebar({ me, onWallet, onLoggedOut, onChanged }: { me: Me | null; onWallet: () => void; onLoggedOut: () => void; onChanged: () => void }) {
   const side = useSidebar();
+  const pg = usePager();
   // stays mounted a moment after closing so it can slide out
   const [shown, setShown] = useState(side.open);
   const timer = useRef(0);
@@ -67,7 +89,7 @@ export function Sidebar({ me, onWallet, onLoggedOut, onChanged }: { me: Me | nul
         ))}
       </nav>
       <KeysOff.Provider value={true}>
-        <div class="sidebar-content" key={tab}>
+        <div class={`sidebar-content ${tab === "dev" ? "scrolls" : ""}`} key={tab}>
           {tab === "inventory" && <Inventory selected={side.arg} onWallet={onWallet} onLoggedOut={onLoggedOut} />}
           {tab === "bestiary" && <Bestiary want={side.arg} onLoggedOut={onLoggedOut} />}
           {tab === "tools" && <Tools onLoggedOut={onLoggedOut} />}
@@ -76,7 +98,12 @@ export function Sidebar({ me, onWallet, onLoggedOut, onChanged }: { me: Me | nul
           {tab === "dev" && <DevPage me={me} onChanged={onChanged} />}
         </div>
       </KeysOff.Provider>
-      <div class="sidebar-hint muted small">Q / E tabs · Tab or Esc closes</div>
+      <footer class="sidebar-foot">
+        <button class="small" onClick={() => stepPage(-1)} disabled={pg.page === 0} aria-label="Previous page">‹ <Key k="[" /></button>
+        <span class="num small" title="Page">{pg.page + 1} / {pg.pages}</span>
+        <button class="small" onClick={() => stepPage(1)} disabled={pg.page >= pg.pages - 1} aria-label="Next page"><Key k="]" /> ›</button>
+        <span class="sidebar-hint muted small">Q / E tabs · Tab closes</span>
+      </footer>
     </aside>
   );
 }
