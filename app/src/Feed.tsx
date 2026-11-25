@@ -66,7 +66,8 @@ export function Feed({ me, docked, open, onOpen, onClose, onUnread, onLoggedOut 
 
   const send = (e: Event) => {
     e.preventDefault();
-    if (!text.trim() || socket.current?.readyState !== WebSocket.OPEN) return;
+    if (!text.trim()) return leave(); // Enter on an empty box just closes the chat
+    if (socket.current?.readyState !== WebSocket.OPEN) return;
     socket.current.send(JSON.stringify({ type: "chat", text }));
     setText("");
     leave(); // (back to the game: its keys work again)
