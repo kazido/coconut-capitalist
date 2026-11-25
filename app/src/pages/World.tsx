@@ -359,6 +359,12 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     s.busy = true;
     s.actedAt = now;
     s.lastSent = now;
+    // The swing feels instant: a strike on a live tree or rock squashes, chips and sounds NOW, before the server answers. The server
+    // still decides everything (damage, crit, loot); the reply only adds the crit extras and the numbers.
+    const before = s.nodes.get(k(target[0], target[1]));
+    const instant = !!s.work && s.work.kind !== "fish" && !!before && !before.gone && !(before.down_for > 0);
+    const rockAt = s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining";
+    if (instant) hitFx(target, false, rockAt);
     try {
       const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot });
       if (s.work && s.work.kind !== "fish") {
@@ -366,7 +372,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         const n = r.node;
         if (r.reward || r.kind !== "hit" || !n || n.gone || n.down_for > 0 || r.mined?.collapsed) { s.work = null; s.queue = []; } // done: it fell
       }
-      if (r.kind === "hit") hitFx(target, r.crit, s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining");
+      if (r.kind === "hit" && !(instant && !r.crit)) hitFx(target, r.crit, rockAt, !instant); // (already played on swing, unless it turned out a crit)
       if (r.node) {
         s.nodes.set(k(r.node.x, r.node.y), r.node);
         s.nodesAt = performance.now();
@@ -411,10 +417,11 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       s.parts.push({ x: (at[0] + 0.5) * TILE, y: (at[1] + 0.4) * TILE, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, at: performance.now(), color, size: 2 + Math.random() * 3 });
     }
   };
-  const hitFx = (at: [number, number], crit: boolean, rock: boolean) => {
+  /** `sound` is false when the swing already played its sound the instant it started (see act). */
+  const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true) => {
     const s = g.current;
     s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
-    sfx("hit");
+    if (sound) sfx("hit");
     burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
     if (crit) s.shakeAt = performance.now();
   };
