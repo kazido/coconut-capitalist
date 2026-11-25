@@ -3,8 +3,8 @@
 import { useEffect, useState } from "preact/hooks";
 import { settings } from "./settings";
 
-export type Page = "map" | "world" | "mine" | "fishing" | "inventory" | "tools" | "skills" | "settings" | "dev" | "editor" | "scene";
-export const ORDER: Page[] = ["world", "map", "mine", "fishing", "inventory", "tools", "skills", "settings", "dev", "editor", "scene"];
+export type Page = "map" | "world" | "mine" | "fishing" | "inventory" | "tools" | "skills" | "settings" | "dev" | "editor" | "scene" | "location";
+export const ORDER: Page[] = ["world", "map", "mine", "fishing", "inventory", "tools", "skills", "settings", "dev", "editor", "scene", "location"];
 
 /** The old top-down World is hidden unless the devWorld setting is on; "world" then means the Map page (the UI game's home). */
 const resolve = (page: Page): Page => (page === "world" && !settings().devWorld ? "map" : page);

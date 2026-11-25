@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .models import HandMap, Island, Npc, TileKind, WorldRules, NamedRules, QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
+from .models import HandMap, Island, Scene, Npc, TileKind, WorldRules, NamedRules, QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -104,6 +104,7 @@ class Registry:
         named_weapons: NamedRules | None = None,
         world: WorldRules | None = None,
         islands: list[Island] | None = None,
+        scenes: list[Scene] | None = None,
     ):
         # Player news, newest first (a stable sort keeps the file order for entries of the same day, so write new ones at the top).
         self.notices: list[Notice] = sorted(notices or [], key=lambda n: n.date, reverse=True)
@@ -134,6 +135,7 @@ class Registry:
         self.quests = quests  # the story and side quests (configs/quests.toml)
         self.named_weapons = named_weapons or NamedRules()  # rare named Cores/Bindings and their weapons (configs/named_weapons.toml)
         self.islands: dict[str, Island] = {i.id: i for i in islands or []}  # area id -> its painted scene (configs/islands.toml)
+        self.scenes: dict[str, Scene] = {sc.id: sc for sc in scenes or []}  # location scenes (configs/scenes.toml)
         self.world = world  # the tile grid: legend, people, hand-made maps (configs/world.toml, configs/maps/)
         self.levels = levels  # what every skill level pays (configs/levels.toml)
         self.scrolls = scrolls
@@ -200,6 +202,8 @@ class Registry:
         area_ids = {a.id for a in self.areas.areas} if self.areas else None
         for m in self.world.maps.values():
             problems += self.world.problems(m, area_ids)
+        for scene in self.scenes.values():
+            problems += scene.problems(set(self.world.npcs))
         for island in self.islands.values():
             problems += island.problems(area_ids or set(), set(self.world.npcs))
         return problems
@@ -666,11 +670,12 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
         raise RegistryError(f"notices.toml: duplicate id(s) {dupes} (seen ids are stored per player, so every notice needs its own)")
     world = _load_world(config_dir)
     islands = _build(Island, "islands", ((f"island.{k}", {"id": k, **v}) for k, v in _read(config_dir, "islands").get("island", {}).items()))
+    scenes = _build(Scene, "scenes", ((f"scene.{k}", {"id": k, **v}) for k, v in _read(config_dir, "scenes").get("scene", {}).items()))
     changelog = _build(ChangelogEntry, "changelog", ((f"entry {i + 1}", e) for i, e in enumerate(_read(config_dir, "changelog").get("entry", []))))
     return Registry(items, pets, enemies, ranks, enchants, mining, economy, farming, foraging, fishing, combat, drops, bestiary, mastery, tools,
                     shipments, scrolls, recipes, pet_score, areas, locations, notices=notices, changelog=changelog, smithing=smithing,
                     legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels, quests=quests,
-                    named_weapons=named_weapons, world=world, islands=islands)
+                    named_weapons=named_weapons, world=world, islands=islands, scenes=scenes)
 
 
 def _load_world(config_dir: Path) -> WorldRules:

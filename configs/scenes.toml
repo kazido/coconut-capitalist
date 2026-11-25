@@ -1,0 +1,52 @@
+# Scenes: one illustrated point-and-click picture per location, with clickable spots (docs: app Location page).
+# `width` x `height` is the picture's pixel grid (drawn at an integer scale). A spot is a rectangle in PERCENT of the scene
+# (x, y, w, h), a `key` (one character, unique in the scene) and an `action`:
+#   mine | sell | npc:<id> | locked      (locked shows "<unlock_skill> <unlock_level>" and does nothing yet)
+# `unlock_level` > 0 hides the spot's action until your `unlock_skill` level reaches it.
+
+[scene.slime_hill]
+name = "Slime Hill"
+width = 320
+height = 180
+
+[[scene.slime_hill.spot]]
+id = "rock_face"
+label = "Rock face"
+key = "1"
+x = 6
+y = 30
+w = 34
+h = 44
+action = "mine"
+
+[[scene.slime_hill.spot]]
+id = "cart"
+label = "Ore cart"
+key = "2"
+x = 48
+y = 56
+w = 16
+h = 22
+action = "sell"
+
+[[scene.slime_hill.spot]]
+id = "miner"
+label = "Old miner"
+key = "3"
+x = 72
+y = 44
+w = 8
+h = 30
+action = "npc:miner"
+
+[[scene.slime_hill.spot]]
+id = "hidden_vein"
+label = "Hidden vein"
+key = "4"
+x = 84
+y = 12
+w = 12
+h = 20
+action = "locked"
+unlock_skill = "mining"
+unlock_level = 10

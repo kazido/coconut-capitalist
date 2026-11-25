@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { API_VERSION, get, GameError, LoggedOut, post, savedToken, saveToken } from "./api";
 import { Feed } from "./Feed";
 import { Login } from "./Login";
+import { Location } from "./pages/Location";
 import { DevPage } from "./pages/Dev";
 import { MapEditor } from "./pages/MapEditor";
 import { Island } from "./pages/Island";
@@ -142,6 +143,7 @@ export function App() {
               )}
               <div class="page-content" key={over.page}>
               {over.page === "map" && <SeaMap onSailed={refreshMe} onLoggedOut={loggedOut} />}
+              {over.page === "location" && over.arg && <Location id={over.arg} me={me} onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "scene" && (me?.dev ? <div class="grid-test"><Island onBanked={refreshMe} onLoggedOut={loggedOut} /></div>
                 : <div class="page-pad"><div class="card muted">The painted island scene is a dev test.</div></div>)}
@@ -173,7 +175,7 @@ const MENU: { page: Page; label: string; art: string[]; glyph: string }[] = [
 ];
 
 /** Pages that are full scenes of their own: they cover the island entirely (the rest are panels you can see the island behind). */
-const SCENES: Page[] = ["mine", "fishing", "editor", "scene"];
+const SCENES: Page[] = ["mine", "fishing", "editor", "scene", "location"];
 
 /** On the log-in page: change the server address (e.g. a friend's hosted server) before logging in. */
 function LoginServer() {
