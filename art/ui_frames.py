@@ -12,8 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-C = ["#0b0d10", "#111418", "#191d23", "#29303a", "#3d4651", "#5c6672", "#8c96a3", "#e8ecf1",
-     "#f2b705", "#e07a2e", "#e2574c", "#5cc56a", "#4a9ae0", "#b06be0", "#7ad0e0", "#d8b26a"]
+C = ["#1f1410", "#2b1d16", "#3d2a1e", "#5a3d28", "#7a5436", "#a07a4c", "#c9a56a", "#f4e4bc", "#f0b323", "#d9712b", "#c4382f", "#4fa84a", "#2f8f9e", "#8f5bb0", "#7fd1c8", "#e8c98a"]
 TIER = [C[6], C[11], C[12], C[13], C[8], C[9], C[10]]  # T1..T7 (the --r1..--r7 tokens)
 S = 24  # source size
 K = 8  # slice
@@ -57,10 +56,10 @@ def _stud(d, ox, oy, c_hi, c, c_lo):
 
 def panel(ornate: bool) -> Image.Image:
     im, d = _new()
-    _frame(d, C[0], C[6], C[4], C[3], C[0], C[2])
+    _frame(d, C[0], C[5], C[3], C[1], C[0], C[2])
     if ornate:
-        for ox, oy in ((0, 0), (S - 5, 0), (0, S - 5), (S - 5, S - 5)):  # a gold stud in each corner
-            _stud(d, ox, oy, C[15], C[8], C[9])
+        for ox, oy in ((0, 0), (S - 5, 0), (0, S - 5), (S - 5, S - 5)):  # a brass nail in each corner
+            _stud(d, ox, oy, C[15], C[6], C[4])  # a brass nail
         # the frame behind the stud is cut so it reads as an overlay
     return im
 
@@ -69,11 +68,11 @@ def button(kind: str) -> Image.Image:
     """kind: 'raised', 'pressed', 'primary' (gold)."""
     im, d = _new()
     if kind == "raised":
-        _frame(d, C[0], C[6], C[4], C[3], C[3], C[4])
+        _frame(d, C[0], C[6], C[4], C[2], C[3], C[4])
     elif kind == "primary":
         _frame(d, C[0], C[15], C[8], C[9], C[9], C[8])
     else:  # pressed: the bevel flips, so it looks pushed in
-        _frame(d, C[0], C[3], C[3], C[6], C[0], C[2])
+        _frame(d, C[0], C[2], C[2], C[5], C[0], C[1])
     return im
 
 
@@ -91,10 +90,10 @@ def tile(tier: int) -> Image.Image:
 
 
 def menu() -> Image.Image:
-    """A pop-up menu / expandable header: a lighter bevel with a gold top rule."""
+    """A pop-up menu / expandable header: a lighter bevel with a palm-green top rule."""
     im, d = _new()
-    _frame(d, C[0], C[6], C[5], C[3], C[0], C[3])
-    d.line([(4, 4), (S - 5, 4)], fill=C[8]); d.line([(5, 5), (S - 6, 5)], fill=C[9])
+    _frame(d, C[0], C[6], C[5], C[2], C[0], C[3])
+    d.line([(4, 4), (S - 5, 4)], fill=C[11]); d.line([(5, 5), (S - 6, 5)], fill=C[8])
     return im
 
 

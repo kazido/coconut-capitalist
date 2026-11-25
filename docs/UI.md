@@ -1,6 +1,7 @@
 # UI design philosophy (the owner's decisions, 2026-11-25)
 
-Status: law for every app page. The goal: a polished pixel-art system, not a glowy "corporate/AI" UI.
+Status: law for every app page. The goal: a polished retro pixel-art system for a tropical trading game (wood, parchment, palm,
+brass), not a glowy "corporate/AI/sci-fi" UI. (Revised 2026-11-25: the cold slate theme read as high-tech; it is now warm wood.)
 
 ## Layout
 - **Fixed grid, centred.** Controls and tiles have set sizes on the 4px spacing scale (`--s1..--s7`). Content sits in a centred,
@@ -18,8 +19,8 @@ Status: law for every app page. The goal: a polished pixel-art system, not a glo
 - **Palette: 16 colours** (`--c0..--c15` in `app/src/theme/tokens.css`). No other hex in a page or stylesheet; semantic tokens
   (`--panel`, `--accent`, `--r1..r7`) point into the palette. Scene art and area tints are the only exceptions.
 - **Square corners** (all radii are 0), **hard offset shadows**, no blur, no glow, no gradients on UI chrome.
-- **Ornate border sprites:** panels and buttons are framed with 9-slice pixel borders drawn in code by the art pipeline in the
-  palette (one frame style per surface kind: panel, button, tile, menu). Until they land, the notched 2px frame (`--pixel`) stands in.
+- **Ornate border sprites:** panels, buttons, menus and tiles are framed with 9-slice pixel borders drawn in code (`art/ui_frames.py`,
+  `npm run export-ui` -> `app/public/ui`, used through CSS `border-image`): wood planks, brass nails, palm-green menu rules.
 - Whole-pixel art scaling only (`image-rendering: pixelated`, integer multiples).
 
 ## Type

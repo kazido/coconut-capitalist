@@ -1,13 +1,13 @@
 /* THE PALETTE: the whole app is these 16 colours (docs/UI.md). Pages never write a hex; they use the semantic tokens below, which
    point here. A new colour means changing this list, on purpose. */
 :root {
-  --c0: #0b0d10; --c1: #111418; --c2: #191d23; --c3: #29303a; --c4: #3d4651; --c5: #5c6672; --c6: #8c96a3; --c7: #e8ecf1;
-  --c8: #f2b705; --c9: #e07a2e; --c10: #e2574c; --c11: #5cc56a; --c12: #4a9ae0; --c13: #b06be0; --c14: #7ad0e0; --c15: #d8b26a;
+  --c0: #1f1410; --c1: #2b1d16; --c2: #3d2a1e; --c3: #5a3d28; --c4: #7a5436; --c5: #a07a4c; --c6: #c9a56a; --c7: #f4e4bc;
+  --c8: #f0b323; --c9: #d9712b; --c10: #c4382f; --c11: #4fa84a; --c12: #2f8f9e; --c13: #8f5bb0; --c14: #7fd1c8; --c15: #e8c98a;
 }
 /* The design tokens: EVERY colour, space, radius, shadow and speed the app uses lives here. Change one and every page follows.
    Pages never write a raw colour; they use these variables. */
 :root {
-  /* surfaces (slate: cool blue-grey neutrals, so the art and the rarity colours carry the warmth) */
+  /* surfaces (warm wood and parchment: a tropical trading-post, retro RPG menu) */
   --bg: var(--c1);
   --bg-deep: var(--c0);
   --panel: var(--c2);
@@ -22,8 +22,8 @@
   --faint: var(--c5);
 
   /* the overlay dims (a panel over the island) and glass (a box over a scene) */
-  --scrim: rgba(8, 10, 13, 0.55);
-  --glass: rgba(17, 20, 24, 0.9);
+  --scrim: rgba(31, 20, 16, 0.6);
+  --glass: rgba(43, 29, 22, 0.92);
   --glass-line: var(--c4);
 
   /* meaning */

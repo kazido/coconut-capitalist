@@ -2,7 +2,7 @@
 
 * { box-sizing: border-box; }
 html { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 16px; }
-body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at top, #1a2028 0%, var(--bg) 60%) fixed; }
+body { margin: 0; min-height: 100vh; background: var(--bg); }
 h1, h2, h3 { margin: 0 0 var(--s2); line-height: 1.15; }
 h1 { font-size: var(--t-xl); }
 h2 { font-size: var(--t-lg); }
