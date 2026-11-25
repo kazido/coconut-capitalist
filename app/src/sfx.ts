@@ -6,6 +6,7 @@ import { settings } from "./settings";
 const FILES = {
   hit: ["hit_1", "hit_2", "hit_3"], // a strike landing on a rock (one picked at random)
   chop: ["chop"], // an axe bite into a tree (pitch varies a little each time, so a run of chops doesn't sound identical)
+  crit: ["crit"], // a crit strike (plays over the chop; pitch varies like the chop)
   miss: ["miss"], // a whiff
   loot: ["loot"], // items land in the pack
   rare: ["rare"], // a rare find (the chest)

@@ -421,7 +421,9 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true) => {
     const s = g.current;
     s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
-    if (sound) sfx(rock ? "hit" : "chop", !rock);
+    // A crit always plays its own sound, even when the swing already played the chop (the crit comes back from the server later).
+    if (crit) sfx("crit", true);
+    else if (sound) sfx(rock ? "hit" : "chop", !rock);
     burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
     if (crit) s.shakeAt = performance.now();
   };
