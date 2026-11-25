@@ -14,7 +14,7 @@ import { useFade } from "../ui/fade";
 import { CocoTools } from "../world/CocoTools";
 import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
-import { QTE_CHANCE, QTE_MS, QTE_SLOW } from "./StrikeBar";
+import { QTE_CHANCE, QTE_MS } from "./StrikeBar";
 import type { Item } from "../types";
 import { artUrl, Icon } from "../ui/Icon";
 import { sfx, type Sfx } from "../sfx";
@@ -44,6 +44,7 @@ const WALK = 5, RUN = 9; // tiles a second, by the clock (never by the frame rat
 const STRIDE = 0.5; // tiles walked per step of the walk cycle
 const BAR_MS = 2400; // the mining bar's marker crosses and comes back in this long (slow enough to learn)
 const HIT_MS = 380; // after a strike the bar shows where it landed for this long, shaking, with the word
+const QTE_TIME = 0.25; // inside a quick window the world (the harvest, the sparks) runs at this speed; the bar's marker does not slow
 const QUEUE_MAX = 8; // presses waiting to be sent: a spammer's presses wait their turn instead of vanishing
 const BAR_HALF = 0.25; // how far from the bar's centre a press still counts at all (quality falls to 0 there)
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -527,10 +528,15 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const next = (s.spot + dir + n) % n; // wraps, so the carousel always has a spot either side
     if (next !== s.spot) { s.spot = next; s.spotUntil = performance.now() + 220; s.queue = []; }
   };
-  const barPos = (now: number) => { // the marker: across and back, 0..1; slower inside a quick window
+  /** How long ago something happened, on the world's clock: time inside a quick window runs at QTE_TIME, so the harvest slows down. */
+  const worldAge = (at: number, now: number) => {
+    const until = g.current.qteUntil;
+    const slowed = Math.max(0, Math.min(now, until) - Math.max(at, until - QTE_MS));
+    return now - at - slowed * (1 - QTE_TIME);
+  };
+  const barPos = (now: number) => { // the marker: across and back, 0..1 (at the same speed, slow or not)
     const s = g.current;
-    const period = BAR_MS * (now < s.qteUntil ? QTE_SLOW : 1);
-    const t = (((now - s.bar.start) % period) + period) % period / period;
+    const t = (((now - s.bar.start) % BAR_MS) + BAR_MS) % BAR_MS / BAR_MS;
     return t < 0.5 ? t * 2 : 2 - t * 2;
   };
   useKeys("World", [
@@ -662,7 +668,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
           }
         }
         const ox = 0;
-        const sq = s.squash && s.squash.x === x && s.squash.y === y && !low.current ? (now - s.squash.at) / 180 : 1; // (0..1: a hit just landed)
+        const sq = s.squash && s.squash.x === x && s.squash.y === y && !low.current ? worldAge(s.squash.at, now) / 180 : 1; // (0..1: a hit just landed)
         if (node?.rare) {
           const pulse = low.current ? 0.6 : 0.45 + 0.25 * Math.sin(now / 300);
           ctx.fillStyle = `rgba(255, 220, 90, ${pulse})`;
@@ -712,10 +718,10 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       }
     }
     // chips and sparks: a little gravity, then gone
-    s.parts = s.parts.filter((pt) => now - pt.at < 700);
+    s.parts = s.parts.filter((pt) => worldAge(pt.at, now) < 700);
     for (const pt of s.parts) {
-      const t = (now - pt.at) / 1000;
-      ctx.globalAlpha = 1 - (now - pt.at) / 700;
+      const t = worldAge(pt.at, now) / 1000;
+      ctx.globalAlpha = 1 - worldAge(pt.at, now) / 700;
       ctx.fillStyle = pt.color;
       ctx.fillRect(pt.x + pt.vx * t - cx, pt.y + pt.vy * t + 420 * t * t - cy, pt.size, pt.size);
     }
