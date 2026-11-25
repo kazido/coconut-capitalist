@@ -4,7 +4,7 @@ import type { Icon as IconData } from "../../types";
 
 export interface BUnit { id: string; name: string; side: string; x: number; y: number; facing: string; hp: number; max_hp: number; shield: number; alive: boolean; art: string[]; icon: IconData; boss: boolean }
 export interface BSkill { id: string; name: string; short: string; description: string; ready: boolean; cooldown: number; pattern: number[][]; move: number; power: number; shape: string; range: number; area: number[][]; through: boolean; chain: number; charged: boolean }
-export interface BEvent { t: string; unit?: string; amount?: number; crit?: boolean; x?: number; y?: number; kind?: string; quality?: number; to?: number[]; tiles?: number[][]; skill?: string }
+export interface BEvent { t: string; unit?: string; amount?: number; hp?: number; crit?: boolean; x?: number; y?: number; kind?: string; quality?: number; to?: number[]; tiles?: number[][]; skill?: string }
 export interface BView {
   board: { w: number; h: number }; outcome: string | null; units: BUnit[]; order: string[]; your_turn: boolean; you: string; move: number;
   reachable: number[][]; skills: BSkill[]; charges: { unit: string; yours: boolean; tiles: number[][] }[]; press: { kind: string } | null;

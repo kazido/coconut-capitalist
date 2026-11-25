@@ -268,3 +268,19 @@ def test_aim_buff_empowers_the_next_shot_once():
     b2 = battle(archer(speed=200), foe(speed=1), place=place)
     b2.act("quick_shot", facing="right")
     assert boosted > 100 - b2.unit("e1").hp
+
+
+def test_hit_events_say_what_hp_is_left_and_the_state_never_heals_a_foe():
+    place = {"p1": ((1, 2), "right"), "e1": ((2, 2), "left")}
+    b = battle(hero(), foe(speed=60), place=place)
+    seen = []
+    for _ in range(6):
+        if b.outcome:
+            break
+        b.act("slash", move=None, facing="right") if b.pos["p1"] == (1, 2) and b.pos["e1"] == (2, 2) else b.act(None)
+        for e in b.events:
+            if e["t"] == "hit" and e["unit"] == "e1":
+                assert e["hp"] == b.unit("e1").hp or e["hp"] > b.unit("e1").hp  # what was left right then
+                seen.append(e["hp"])
+        assert b.unit("e1").hp <= 100
+    assert seen and seen == sorted(seen, reverse=True)  # only ever falls, a foe's move never resets it

@@ -232,7 +232,7 @@ class TacticalBattle:
         target.shield -= absorbed
         target.hp = max(0, target.hp - (amount - absorbed))
         x, y = self.pos[target.id]
-        self.events.append({"t": "hit", "unit": target.id, "amount": amount, "crit": crit, "x": x, "y": y})
+        self.events.append({"t": "hit", "unit": target.id, "amount": amount, "hp": target.hp, "crit": crit, "x": x, "y": y})  # hp = what is left, so a client never has to subtract
         if not target.alive:
             self.events.append({"t": "down", "unit": target.id})
         self._check_end()

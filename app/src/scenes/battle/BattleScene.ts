@@ -139,21 +139,29 @@ export const battleScene: SceneFactory = (Phaser, rawBridge) => {
       glow(t.danger, C.danger, 1);
       glow(t.aim, t.aimBad ? 0xbdab8f : t.aimLocked ? C.aimHi : C.aim, t.aimLocked ? 1.2 : 0.9);
       if (!this.playing) {
-        for (const [x, y] of t.reach) {
-          const d = Math.max(4, Math.round(T / 12)), hov = !!t.hover && t.hover[0] === x && t.hover[1] === y, s = hov ? d * 2.5 : d;
-          g.fillStyle(C.dot, hov ? 1 : 0.8).fillRect(Math.round(this.cx(x) - s / 2), Math.round(this.cy(y) - s / 2), s, s);
+        for (const [x, y] of t.reach) { // every tile you can walk to: a small faint fill in the cell's centre (a touch brighter under the mouse)
+          const hov = !!t.hover && t.hover[0] === x && t.hover[1] === y, m = Math.round(T * (hov ? 0.22 : 0.3));
+          g.fillStyle(C.dot, hov ? 0.3 : 0.13).fillRect(this.ox + x * T + m, this.oy + y * T + m, T - 2 * m, T - 2 * m);
         }
-        const pts = t.path, dd = Math.max(3, Math.round(T / 18));
-        for (let i = 1; i < pts.length; i++) { // a dotted line, three dots between two tile centres
-          const a = pts[i - 1], b = pts[i];
-          for (let k = 0; k < 3; k++) {
-            const f = k / 3;
-            g.fillStyle(C.white, 0.9).fillRect(Math.round(this.cx(a[0]) + (this.cx(b[0]) - this.cx(a[0])) * f - dd / 2), Math.round(this.cy(a[1]) + (this.cy(b[1]) - this.cy(a[1])) * f - dd / 2), dd, dd);
+        const pts = t.path, dd = Math.max(3, Math.round(T / 16));
+        const layers: [number, number][] = bridge.lowFx ? [[dd, 0.9]] : [[dd * 3, 0.1], [dd * 2, 0.18], [dd, 0.95]]; // a soft pixel glow around a bright core
+        for (let i = 1; i < pts.length; i++) { // follows the real path, tile centre to tile centre
+          const ax = this.cx(pts[i - 1][0]), ay = this.cy(pts[i - 1][1]), bx = this.cx(pts[i][0]), by = this.cy(pts[i][1]);
+          const n = Math.max(1, Math.round(T / dd));
+          for (let k = 0; k <= n; k++) {
+            const px = Math.round(ax + ((bx - ax) * k) / n), py = Math.round(ay + ((by - ay) * k) / n);
+            for (const [size, alpha] of layers) g.fillStyle(C.white, alpha).fillRect(px - Math.floor(size / 2), py - Math.floor(size / 2), size, size);
           }
         }
         if (pts.length) { const e = pts[pts.length - 1]; g.fillStyle(C.white, 1).fillRect(Math.round(this.cx(e[0]) - dd), Math.round(this.cy(e[1]) - dd), dd * 2, dd * 2); }
       }
       this.drawGhost();
+      if (!this.playing && !bridge.feed.length && bridge.view) { // at rest, every bar shows exactly what the server says
+        for (const u of bridge.view.units) {
+          const s = this.sprites.get(u.id);
+          if (s && (s.hp !== u.hp || s.max !== u.max_hp)) { s.hp = u.hp; s.max = u.max_hp; this.drawBar(s); }
+        }
+      }
       if (!this.playing && bridge.feed.length) {
         const item = bridge.feed.shift()!;
         this.playing = true;
@@ -214,7 +222,7 @@ export const battleScene: SceneFactory = (Phaser, rawBridge) => {
 
     private async hit(s: Sprite, e: BEvent, events: BEvent[], u?: BUnit) {
       const amount = e.amount ?? 0, crit = !!e.crit;
-      s.hp = Math.max(0, s.hp - amount);
+      s.hp = e.hp ?? Math.max(0, s.hp - amount); // the server says what is left
       this.drawBar(s);
       sfx(crit ? "perfect" : "chop");
       const px = s.box.x, py = s.box.y;
