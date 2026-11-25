@@ -272,6 +272,15 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const m = s.visit!.map;
     return !!s.ground.get(m.ground[y][x])?.walk && (!!s.objects.get(m.objects[y][x])?.walk || rubble(s.nodes.get(k(x, y))));
   };
+  /** A straight walk from (ax, ay) to (bx, by), in tile units, touches only walkable tiles (with a body's width, so no corner clipping). */
+  const clear = (ax: number, ay: number, bx: number, by: number) => {
+    const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 6), r = 0.3;
+    for (let i = 0; i <= n; i++) {
+      const x = ax + ((bx - ax) * i) / Math.max(1, n), y = ay + ((by - ay) * i) / Math.max(1, n);
+      for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) if (!walkable(Math.floor(x + ox), Math.floor(y + oy))) return false;
+    }
+    return true;
+  };
   /** A broken rock you can walk on (until its timer runs out: then it has grown back; -1 = never, cave rock). */
   const rubble = (n: NodeView | undefined) => !!n?.gone && (n.down_for < 0 || (performance.now() - g.current.nodesAt) / 1000 < n.down_for);
   const actionable = (x: number, y: number) => {
@@ -503,6 +512,8 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       let budget = (s.run ? RUN : WALK) * dt;
       s.moving = false;
       while (budget > 0 && s.path.length) {
+        // free movement: head straight for the furthest tile of the path in a clear line (off the grid), landing on the last one
+        while (s.path.length > 1 && clear(s.x, s.y, s.path[1][0] + 0.5, s.path[1][1] + 0.5)) s.path.shift();
         const [nx, ny] = s.path[0];
         if (!walkable(nx, ny)) { s.path = []; s.then = null; break; } // (something grew back in the way)
         const dx = nx + 0.5 - s.x, dy = ny + 0.5 - s.y, d = Math.hypot(dx, dy);
@@ -518,6 +529,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         } else {
           s.x += (dx / d) * budget;
           s.y += (dy / d) * budget;
+          if (walkable(Math.floor(s.x), Math.floor(s.y))) s.pos = [Math.floor(s.x), Math.floor(s.y)]; // (the tile you stand in, mid-glide)
           s.dist += budget;
           budget = 0;
         }
