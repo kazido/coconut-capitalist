@@ -11,6 +11,18 @@ This file loads every turn, so it stays short. More detail loads only when neede
 - Plans for new work go in `docs/plans/` (one file each, with a `Status:` line). **Staleness rule:** when work merges, in the same commit
   delete its plan, remove its line from STATUS.md and fix any doc it made wrong. History lives in git, not in docs.
 
+## This folder: the `app` branch (`../coconut-capitalist-next`, a worktree of the main repo)
+
+The app is now the main game; the Discord bot becomes a progress/AFK companion. Plan: `docs/plans/app-first.md` (read it first).
+- Client in `app/` (Vite + TS + Preact; Phaser for scenes; Tauri for Mac/Windows; the same build runs in the browser). Server: `cococap/api/`.
+- Python: `/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python` (the venv lives in the master checkout). Rust/cargo:
+  `/opt/homebrew/opt/rustup/bin` (Homebrew rustup; not on PATH by default). Dev save: `data/dev.db` (a copy; NEVER point this folder at
+  the live `../coconut-capitalist/data/cococap.db`). Start both with the `api-dev` and `app` entries in `.claude/launch.json`, then play
+  in the browser pane; screenshots are how work is shown to the owner.
+- This branch is rough development; it merges into `master` only when the owner says the app is ready. Agents work on short
+  `app-<skill>` branches off `app` in their own worktrees (owner approved), merged here by the lead.
+- The Windows paths and `.venv/Scripts` below are from the owner's old Windows setup; on this Mac use the paths above.
+
 ## How the lead works (usage is tight)
 
 - Default model is Sonnet; Opus only for hard design. Do small changes (<= ~3 files) inline: no plan mode, no subagents, no `delegate` skill.
