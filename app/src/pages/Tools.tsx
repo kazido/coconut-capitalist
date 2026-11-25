@@ -1,7 +1,7 @@
 // The tool loadout (a menu tab): the four tool slots (one per world skill) across the top, the tools you own for the picked slot
 // as a grid below, and the picked tool's card with the one action, Equip. A smithed tool is two parts, each with its own tier, so
 // it shows as "5/6" (working end / handle), never one tier, and its picture is drawn in those two tiers' colours by the server.
-// Keys: 1-4 pick a slot, arrows move in the grid, Space equips.
+// Keys: arrows move in the grid, Space equips (slots are clicked: no keys needed just to look).
 import { useEffect, useRef, useState } from "preact/hooks";
 import { apiUrl, get, LoggedOut, post } from "../api";
 import type { Item } from "../types";
@@ -61,7 +61,6 @@ export function Tools({ onLoggedOut }: { onLoggedOut: () => void }) {
   const move = (d: number) => setPick((p) => Math.max(0, Math.min(mine.length - 1, p + d)));
 
   useKeys("Tools", [
-    { keys: ["1", "2", "3", "4"], label: "Pick a tool slot", run: (e) => setSlot(Number(e.key) - 1) },
     { keys: ["arrowleft"], label: "Move the selection (arrow keys)", run: () => move(-1), repeat: true },
     { keys: ["arrowright"], label: "Move", run: () => move(1), repeat: true, hidden: true },
     { keys: ["arrowup"], label: "Move", run: () => move(-cols()), repeat: true, hidden: true },
@@ -78,7 +77,7 @@ export function Tools({ onLoggedOut }: { onLoggedOut: () => void }) {
           const t = held(s.skill);
           return (
             <button class={`tool-slot ${i === slot ? "on" : ""}`} role="tab" aria-selected={i === slot} onClick={() => setSlot(i)}>
-              <span class="tool-slot-head"><Key k={String(i + 1)} /> {s.label}</span>
+              <span class="tool-slot-head">{s.label}</span>
               <span class="tool-slot-art">{t ? <ToolArt tool={t} size={64} /> : <Icon art={s.art} icon={{ url: null, text: s.glyph }} size={32} />}</span>
               <span class="tool-slot-parts num">{t ? t.parts : "Empty"}</span>
             </button>

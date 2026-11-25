@@ -601,17 +601,17 @@ select { padding-right: 30px; background-position: right 8px center; }
 
 /* Tools (pages/Tools.tsx): four equal slots across the top, the picked slot's tools as a fixed grid, the picked tool's card */
 .tools { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
-/* minmax(0, 1fr): a long label (Pickaxe) must not widen its column and push the last slot out of the drawer */
+/* minmax(0, 1fr): a long label (Pickaxe) must not widen its column and push the last slot out of the drawer.
+   Heights: the slot's 8px frame + 4px padding each side leave 120 = 20 + 64 + 20 + two 8px gaps. */
 .tool-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
-.tool-slot { display: grid; grid-template-rows: 20px 72px 20px; justify-items: center; align-items: center; gap: var(--s1); height: 128px; padding: var(--s2); color: var(--muted); position: relative; }
-.tool-slot-head .key { position: absolute; top: 34px; left: 6px; } /* in the art's corner, so the label has the slot's full width */
+.tool-slot { display: grid; grid-template-rows: 20px 64px 20px; justify-items: center; align-items: center; gap: var(--s1); height: 144px; padding: var(--s1); color: var(--muted); position: relative; }
 .tool-slot.on { color: var(--text); outline: 2px solid var(--accent); outline-offset: 0; }
 .tool-slot-head { display: inline-flex; align-items: center; gap: var(--s1); font-family: var(--font-display); font-size: var(--t-sm); }
-.tool-slot-art { display: grid; place-items: center; width: 72px; height: 72px; }
+.tool-slot-art { display: grid; place-items: center; width: 64px; height: 64px; }
 .tool-slot-parts { font-family: var(--font-display); font-size: var(--t-sm); }
 .tool-pick { min-height: 0; overflow-y: auto; background: var(--panel); padding: var(--s3); }
-.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, 72px); justify-content: center; gap: var(--s3); }
-.tool-tile { position: relative; display: grid; grid-template-rows: 48px 16px; justify-items: center; align-content: center; width: 72px; height: 72px; padding: 0; border-image: url("/ui/tile_1.png") 12 fill / 12px stretch; }
+.tool-grid { display: grid; grid-template-columns: repeat(auto-fill, 80px); justify-content: center; gap: var(--s3); }
+.tool-tile { position: relative; display: grid; grid-template-rows: 44px 16px; justify-items: center; align-content: center; width: 80px; height: 80px; padding: 0; /* 8px frame each side leaves 64: 44 art row + 16 label (+ the button's own gap) */ border-image: url("/ui/tile_1.png") 12 fill / 12px stretch; }
 .tool-tile.selected { outline: 2px solid var(--accent); outline-offset: 0; }
 .tool-tile.held::after { content: "E"; position: absolute; top: 2px; right: 4px; font-family: var(--font-display); font-size: var(--t-xs); color: var(--accent); }
 .tool-tile-parts { font-family: var(--font-display); font-size: var(--t-xs); color: var(--text); }
