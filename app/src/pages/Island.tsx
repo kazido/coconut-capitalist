@@ -136,7 +136,7 @@ export function Island({ active = true, onBanked, onLoggedOut }: { active?: bool
         ))}
       </div>
       {talkShown && (
-        <Dialogue key={`${talkShown.name}:${talkShown.i}`} leaving={talkLeaving} name={talkShown.name} portrait={talkShown.portrait}
+        <Dialogue key={talkShown.name} leaving={talkLeaving} name={talkShown.name} portrait={talkShown.portrait}
           line={talkShown.lines[talkShown.i]} last={talkShown.i + 1 >= talkShown.lines.length} typing={!lowEffects}
           onNext={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))} onClose={() => setTalk(null)} />
       )}

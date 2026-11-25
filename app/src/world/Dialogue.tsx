@@ -1,5 +1,5 @@
 // The talk box: shared by the island scenes and the grid (people talking).
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { KeyButton, useKeys } from "../ui/keys";
 import { tileUrl } from "./tiles";
 
@@ -9,6 +9,8 @@ export function Dialogue({ name, portrait, line, last, typing, leaving, onNext, 
   name: string; portrait: string; line: string; last: boolean; typing: boolean; leaving: boolean; onNext: () => void; onClose: () => void;
 }) {
   const [shown, setShown] = useState(typing ? 0 : line.length);
+  // The box stays mounted across a speaker's lines (no pop-up again), so each new line restarts the typing here.
+  useLayoutEffect(() => setShown(typing ? 0 : line.length), [line]);
   useEffect(() => {
     if (shown >= line.length) return;
     const t = setTimeout(() => setShown((n) => Math.min(line.length, n + 2)), 22);
