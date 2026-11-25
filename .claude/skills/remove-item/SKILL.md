@@ -16,7 +16,7 @@ Removing/renaming item ids changes the registry shape: it lands on `master` FIRS
 4. Migration: copy the shape of `migrations/versions/0010_cut_zone_materials.py` (IDS with star suffixes, GIFT per distinct kind, upsert into
    `user_items`, then DELETE). Number = highest in `migrations/versions/` + 1; `down_revision` = the previous one. A rename is an UPDATE of
    `item_id` (merge with the upsert if the new id may already exist). Tool instances and pets may hold ids too: check `cococap/db/tables.py`.
-5. Art: delete the sprite and `art/out/<id>*`; remove Discord emoji with `scripts/upload_emojis.py --delete <name>` (dry run, then `--yes`).
+5. Art: delete the sprite and `art/out/<id>*`, then re-run the art export (`app/scripts/export-art.mjs`).
 6. Tests: drop the ids from any test list that enumerates a category. Run `python -m scripts.quick_tests` plus `tests/test_registry.py
    tests/test_item_features.py tests/test_db_migrations.py`, and ruff.
 7. Fix the DESIGN.md and STATUS.md lines, then commit (say what players get).

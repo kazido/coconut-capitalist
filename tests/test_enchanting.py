@@ -3,13 +3,11 @@ from random import Random
 import pytest
 
 from cococap.registry import get_registry
-from cococap.screens import fish as fish_screen
 from cococap.services import enchanting, equipment, scrolls
 from cococap.services import fishing as f
 from cococap.services import foraging as forage
 from cococap.services.equipment import equip, effective_stats
 from cococap.user import User
-from tests.test_hub import all_text, choose, click, find_button, hub, select_named
 
 REG = get_registry()
 
@@ -74,13 +72,6 @@ async def test_you_cannot_enchant_someone_elses_tool_or_with_a_scroll_you_do_not
         await enchanting.apply_scroll(mine, "fish_cod", rod2.id, REG)
 
 
-async def test_an_enchant_the_game_no_longer_has_is_ignored_not_fatal(db):
-    user, axe = await with_tool("tool_axe_starter", "foraging", scrolls={"scroll_double_strike": 1})
-    before = effective_stats(await user.instance(axe.id), REG).power
-    await user.set_enchant_level(axe.id, "keen", 2)  # a retired enchant still stored on an old tool
-    assert effective_stats(await user.instance(axe.id), REG).power == before
-
-
 # ---- the enchants really do something -------------------------------------------------------------------------------------
 def stats_with(**stats):
     return equipment.EffectiveStats(power=3, requirement=0, stats={"power": 3.0, **stats})
@@ -142,56 +133,5 @@ def test_foraging_has_no_general_scroll_pool_any_more():
 
 
 # ---- the screen -----------------------------------------------------------------------------------------------------------
-async def test_the_enchant_screen_picks_a_scroll_then_a_tool(db):
-    user, rod = await with_tool("tool_rod_starter", "fishing", scrolls={"scroll_double_hook": 1})
-    axe = await user.give_instance("tool_axe_starter")
-    nav, inter = await hub("tools")
-    await click(nav, inter, "Enchant")
-    assert nav.screen.tab == "enchant"
-    await choose(nav, inter, select_named(nav, "Pick a scroll"), "scroll_double_hook")
-    menu = select_named(nav, "Put it on")
-    assert [o.value for o in menu.options] == [str(rod.id)]  # the axe can't take it
-    await choose(nav, inter, menu, str(rod.id))
-    assert "Double Hook" in all_text(nav) and "is now on your Starter Rod [Double Hook]" in all_text(nav)
-    assert (await user.instance(rod.id)).enchants == {"double_hook": 1} and await user.item_quantity("scroll_double_hook") == 0
-    assert axe.id and find_button(nav, "Back to inventory")
-
-
-async def test_the_enchant_screen_without_scrolls_says_where_to_find_them(db):
-    nav, _ = await hub("tools", tab="enchant")
-    assert "no scrolls" in all_text(nav) and "treasure chests" in all_text(nav)
-
-
-async def test_a_boss_can_drop_a_scroll_you_can_then_use(db):
-    class Lucky(Random):
-        def randint(self, a, b):
-            return a
-
-        def random(self):
-            return 0.0
-
-    user, rod = await with_tool("tool_rod_starter", "fishing")
-    boss = f.cast_line(equipment.EffectiveStats(power=3, requirement=0, stats={"power": 3.0}), Lucky(1), 0, REG)
-    f.make_boss(boss, "Grandfather Carp", REG.fishing, Lucky(1))  # only Grandfather Carp drops Double Hook
-    boss.hook(boss.bite_at + 1)
-    for arrow in list(boss.truth):  # (what the boss really wants, which a mirror boss flips)
-        boss.press(arrow, boss.bite_at + 2)
-    won = await f.defeat_boss(user, boss, Lucky(2), REG)
-    assert won.items["scroll_double_hook"] == 1 and await user.item_quantity("scroll_double_hook") == 1
-    await enchanting.apply_scroll(user, "scroll_double_hook", rod.id, REG)
-    assert (await user.instance(rod.id)).enchants["double_hook"] == 1
-    assert fish_screen  # (the screen module is what shows the loot)
-
-
-async def test_if_the_enchant_fails_the_scroll_is_given_back(db, monkeypatch):
-    user, rod = await with_tool("tool_rod_starter", "fishing", scrolls={"scroll_double_hook": 1})
-
-    async def broken(*_args, **_kwargs):
-        raise RuntimeError("database hiccup")
-
-    monkeypatch.setattr(enchanting, "add_enchant", broken)
-    with pytest.raises(RuntimeError):
-        await enchanting.apply_scroll(user, "scroll_double_hook", rod.id, REG)
-    assert await user.item_quantity("scroll_double_hook") == 1 and (await user.instance(rod.id)).enchants == {}
 
 

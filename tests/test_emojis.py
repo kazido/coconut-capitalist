@@ -117,15 +117,6 @@ def test_lazy_emoji_is_read_when_used_not_when_defined():
     assert Page.emoji == "<:autominer:9>"
 
 
-def test_the_xp_bar_uses_the_bots_emojis_and_falls_back_to_text():
-    from cococap.ui.components import xp_bar
-
-    assert xp_bar(0.5, 4) == "▰▰▱▱"  # nothing uploaded
-    emojis.load([Emoji("xp_bar_left", 1), Emoji("xp_bar_full", 2), Emoji("xp_bar_empty", 3), Emoji("xp_bar_right", 4)])
-    assert xp_bar(0.5, 4) == "<:xp_bar_left:1><:xp_bar_full:2><:xp_bar_full:2><:xp_bar_empty:3><:xp_bar_empty:3><:xp_bar_right:4>"
-    assert xp_bar(1.0, 2).count("xp_bar_full") == 2 and xp_bar(0.0, 2).count("xp_bar_empty") == 2
-
-
 def test_image_url_gives_the_big_cdn_picture_or_none():
     assert emojis.image_url("item", "material_iron_ore") is None  # nothing uploaded: no thumbnail
     emojis.load([Emoji("fish_cod", 11), Emoji("pet_ember", 22, animated=True), Emoji("material_iron_ore", 33)])

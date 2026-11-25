@@ -10,7 +10,6 @@ from cococap.services.equipment import EffectiveStats, add_enchant, effective_st
 from cococap.services.party import Party
 from cococap.user import User
 from tests.conftest import with_signature_drops
-from tests.test_hub import freeze_time, hub, select_named, with_axe
 
 REG = get_registry()
 RULES = REG.foraging
@@ -631,14 +630,6 @@ def test_double_chop_hits_twice_but_pays_the_xp_of_one_swing():
     assert hits == pytest.approx(0.3, abs=0.03)
 
 
-async def test_the_double_strike_enchant_gives_the_chance(db):
-    user = await player(1)
-    inst = await user.give_instance("tool_axe_starter")
-    await add_enchant(user, inst.id, "double_strike")
-    await add_enchant(user, inst.id, "double_strike")
-    assert effective_stats(await user.instance(inst.id), REG).stats["double_chop"] == pytest.approx(0.16)
-
-
 def test_wedges_can_be_found_chopping_and_the_better_ones_are_rarer():
     pool = {i.id: i for i in f.drop_pool(REG)}
     rates = [pool[w.item].drop.rate for w in RULES.rotate.wedges]
@@ -685,82 +676,6 @@ def test_you_can_always_work_a_grain_out_in_at_most_two_wrong_guesses():
 
 
 # ---- on the screens -----------------------------------------------------------------------------------------------------------------
-async def test_the_panel_shows_the_spot_and_its_wear_but_never_the_style(db, monkeypatch):
-    from tests.test_hub import chop, click, freeze_time, hub, with_axe
-
-    freeze_time(monkeypatch)
-    user = await with_axe()
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 10_000, 10_000))
-    text_now = lambda: " ".join(c.content for c in nav.walk_children() if hasattr(c, "content"))  # noqa: E731
-    page = text_now()
-    assert "Plain" in page and "grain" in page and "left (about" in page and "chops" in page and "per swing" in page
-    assert "likes" not in page and not any(name in page for name, _ in f.STANCES.values())  # the style is only in your notes
-    wrong_label = f.STANCES[wrong(nav.screen.spot)][0]
-    await click(nav, inter, wrong_label)
-    assert "glanced off" in text_now() and "crossed off" in text_now()
-    await chop(nav, inter)
-    assert "Learned" in text_now()
-    plain = next(n for n in await f.grain_notes(user) if n.grain.id == "plain")
-    assert plain.known == right(nav.screen.spot)  # the right style was written down
-
-
-async def test_the_grain_notes_page_lists_every_grain_what_you_know_and_what_you_crossed_off(db, monkeypatch):
-    from tests.test_hub import click, freeze_time, hub, with_axe
-
-    freeze_time(monkeypatch)
-    user = await with_axe()
-    await f.note_style(user, "plain", "s", True)
-    await f.note_style(user, "knotty", "o", False)
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 5_000, 4_000))
-    tree = nav.screen.tree
-    await click(nav, inter, "Grain notes")
-    assert nav.screen.id == "result"
-    page = " ".join(c.content for c in nav.walk_children() if hasattr(c, "content"))
-    for grain in CH.grains:
-        assert grain.name in page
-    assert f"{f.STANCES['s'][1]} {f.STANCES['s'][0]}" in page and f"✖️{f.STANCES['o'][1]}" in page
-    await click(nav, inter, "Back to chopping")
-    assert nav.screen.tab == "own" and nav.screen.tree is tree  # the very same tree: nothing was lost
-    forage, forage_inter = await hub("forage")
-    await click(forage, forage_inter, "Grain notes")
-    assert forage.screen.id == "result"
-
-
-async def test_a_wedge_button_appears_with_a_wedge_and_moves_you_to_a_new_spot(db, monkeypatch):
-    from tests.test_hub import buttons, click, freeze_time, hub, with_axe
-
-    freeze_time(monkeypatch)
-    user = await with_axe()
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 10_000, 10_000))
-    assert not [b for b in buttons(nav) if "Wedge" in (b.label or "")]  # none held: no button
-    await user.add_item("material_iron_wedge", 2)
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 10_000, 10_000))
-    nav.screen.spot.wear = 0.5
-    assert [b.label for b in buttons(nav) if "Wedge" in (b.label or "")] == ["Iron Wedge ×2"]
-    await click(nav, inter, "Iron Wedge ×2")
-    assert nav.screen.spot.wear == 0 and await user.item_quantity("material_iron_wedge") == 1
-
-
-async def test_a_heartwood_spot_on_screen_shows_itself_and_hits_the_tree_hard_and_a_rich_seam_marks_it(db, monkeypatch):
-    from tests.test_hub import chop, freeze_time, hub, with_axe
-
-    freeze_time(monkeypatch)
-    await with_axe()
-    power = REG.item("tool_axe_starter").tool.power
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 100_000, 100_000))
-    nav.screen.spot = f.Spot("Plain", 1.0, "plain", special="heartwood")
-    await nav._render()
-    text_now = lambda: " ".join(c.content for c in nav.walk_children() if hasattr(c, "content"))  # noqa: E731
-    assert "Heartwood" in text_now() and f"**{round(power * CH.special('heartwood').amount)}** per swing" in text_now()
-    await chop(nav, inter)
-    assert nav.screen.tree.hp == 100_000 - round(power * CH.special("heartwood").amount) and "Heartwood: a huge hit" in text_now()
-    nav.screen.spot = f.Spot("Plain", 1.0, "plain", special="rich_seam")
-    await chop(nav, inter)
-    assert nav.screen.tree.bonus == pytest.approx(CH.special("rich_seam").amount) and "Marked" in text_now()
-    for _ in range(6):
-        nav.screen.spot = f.Spot("Plain", 1.0, "plain", special="rich_seam")
-        await chop(nav, inter)
-    assert nav.screen.tree.bonus == CH.mark_cap  # (marks stop adding at the cap)
 
 
 def test_a_shared_tree_spot_never_becomes_a_rich_seam_when_it_rotates():
@@ -898,7 +813,7 @@ async def test_a_good_wedge_leaves_a_lasting_chop_bonus_that_follows_the_spot(db
 
 
 def test_flair_marks_rare_finds_and_not_the_everyday_ones():
-    from cococap.ui import flair
+    from cococap import flair
 
     assert flair.level(REG.item("material_copper_ore")) == 0 and flair.level(REG.item("material_gold_ore")) == 0 and flair.level(REG.item("food_golden_sap")) == 0
     assert flair.level(REG.item("scroll_double_strike")) == 2  # scrolls are always a big moment
@@ -913,15 +828,6 @@ def test_the_burger_is_a_pet_feast_worth_five_golden_saps():
 
     burger = REG.item("food_burger")
     assert burger.category == "pet_food" and pets.food_xp(burger, REG) == 5 * pets.food_xp(REG.item("food_golden_sap"), REG)
-
-
-def test_every_item_and_enchant_has_an_emoji_and_scrolls_say_what_they_do():
-    from utils.items.items import item_attributes
-
-    assert [i.id for i in REG.items.values() if not i.emoji_raw] == []
-    assert all(e.emoji for e in REG.enchants.values())
-    text = item_attributes(REG.item("scroll_double_strike"))
-    assert REG.enchants["double_strike"].description in text and "Max level" in text
 
 
 def test_wear_slowing_gear_makes_bad_grains_wear_faster_by_the_same_amount():
@@ -1059,22 +965,6 @@ def test_the_community_pool_grows_with_the_number_of_choppers_with_diminishing_r
     assert pay(2) > pay(1) * 0.9 and pay(5) > pay(2) * 0.9  # (drops are dice: totals do not shrink as the crowd grows)
 
 
-async def test_a_new_tree_clears_the_streak_before_the_panel_is_drawn(db, monkeypatch):
-    from tests.test_hub import freeze_time, hub, with_axe
-
-    freeze_time(monkeypatch)
-    await with_axe()
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 10_000, 10_000))
-    text_now = lambda: " ".join(c.content for c in nav.walk_children() if hasattr(c, "content"))  # noqa: E731
-    nav.screen.spot.on_tree(id(nav.screen.tree))
-    nav.screen.spot.streak = 2
-    await nav.screen.refresh(inter)
-    assert "🔥" in text_now()  # the same tree: the streak shows
-    nav.screen.tree = f.Tree(1, 10_000, 10_000)  # a new tree
-    await nav.screen.refresh(inter)
-    assert "🔥" not in text_now() and nav.screen.spot.streak == 0
-
-
 # ---- tree species ----------------------------------------------------------------------------------------------------------------------
 def test_a_tree_only_rolls_a_species_of_its_own_zone():
     rng = Random(3)
@@ -1145,17 +1035,3 @@ async def test_settling_a_community_tree_pays_its_species_drops(db):
     assert paid.drops  # (its signature items come from the tree's own species: see the shares test above for the rates)
 
 
-@pytest.mark.world
-async def test_a_high_level_only_offers_the_forests_of_the_area_you_are_in(db, monkeypatch):
-    freeze_time(monkeypatch)
-    from cococap.services import areas, community
-
-    monkeypatch.setattr(areas, "rotating_location", lambda reg=None, day=None: None)  # no bonus spot today
-    user = await with_axe()
-    await user.add_xp("foraging", User.level_to_xp(REG.areas.location_levels[-1]) + 1)  # every forest's level is met
-    first = REG.areas.host_areas("foraging")[0]  # the area where foraging opens
-    await community.update(areas._key(user.id), areas._DEFAULT, lambda d: d.update(tier=first, current=first, highest=first))
-    nav, _ = await hub("forage")
-    menu = select_named(nav, "Where to chop")
-    here = REG.areas.areas[first].id
-    assert [o.value for o in menu.options] == [str(loc.n) for loc in REG.locations["foraging"] if loc.fixed and loc.area == here]

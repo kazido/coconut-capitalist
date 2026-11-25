@@ -189,63 +189,6 @@ async def test_smithing_a_tool_counts_for_quests(db):
 
 
 # ---- the Map's three tabs ----------------------------------------------------------------------------------------------------------
-@pytest.mark.parametrize("tab", ["map", "shops", "quests"])
-async def test_every_map_tab_renders_valid_layout(db, tab):
-    from tests.test_hub import hub
-
-    nav, _ = await hub("map", tab=tab)
-    assert nav.screen.tab == tab
-    nav.to_components()
-    assert nav.total_children_count <= 40 and nav.content_length() <= 4000
-
-
-@pytest.mark.parametrize("area_id", AREAS)
-async def test_the_quests_tab_fits_in_discord_for_every_area(db, area_id):
-    from tests.test_hub import hub
-
-    user = await User.get(1)
-    await reach(user, area_id)
-    nav, _ = await hub("map", tab="quests")
-    nav.to_components()
-    assert nav.total_children_count <= 40 and nav.content_length() <= 4000
-
-
-async def test_the_quests_tab_claims_a_finished_quest_with_its_dialogue(db):
-    from tests.test_hub import all_text, click, hub
-
-    user = await User.get(1)
-    await quests.refresh(user, REG)
-    nav, inter = await hub("map", tab="quests")
-    assert FIRST.title in all_text(nav)
-    await click(nav, inter, "Talk")  # the intro
-    for _ in FIRST.intro:
-        assert nav.screen.id == "dialogue"
-        await click(nav, inter, "Continue")
-    assert nav.screen.id == "map" and nav.screen.tab == "quests"
-    await finish_fish(user, FIRST.goal.target)
-    nav, inter = await hub("map", tab="quests")
-    before = (await User.get(1)).purse
-    await click(nav, inter, "Claim")
-    for _ in FIRST.outro:
-        assert nav.screen.id == "dialogue"
-        await click(nav, inter, "Continue")
-    assert nav.screen.id == "map" and "done" in all_text(nav)
-    assert (await User.get(1)).purse == before + quests.reward_bits(FIRST, REG)
-
-
-async def test_the_map_tab_says_when_a_quest_is_ready_and_home_lights_the_map(db):
-    from tests.test_hub import all_text, hub
-
-    user = await User.get(1)
-    await quests.refresh(user, REG)
-    await finish_fish(user, FIRST.goal.target)
-    nav, _ = await hub("map")
-    assert "Quest ready" in all_text(nav)
-    nav, _ = await hub("home")
-    import discord
-
-    sections = [c for c in nav.walk_children() if isinstance(c, discord.ui.Section) and "Map" in " ".join(getattr(t, "content", "") for t in c.children)]
-    assert sections[0].accessory.style == discord.ButtonStyle.success
 
 
 # ---- quest items, side-quest stories, tabs ----------------------------------------------------------------------------------------------
@@ -295,11 +238,3 @@ async def test_a_quest_item_turns_up_only_while_its_quest_is_open_and_is_handed_
     assert await quests.roll_finds(user, quest.find.skill, lucky, REG) == {}  # (claimed: never again)
 
 
-async def test_the_map_tabs_are_buttons_and_the_map_lists_places_by_name(db):
-    from tests.test_hub import all_text, buttons, hub
-
-    nav, _ = await hub("map")
-    labels = [b.label for b in buttons(nav)]
-    assert {"Map", "Shops", "Quests"} <= set(labels)
-    first = REG.locations["fishing"][0]
-    assert first.name in all_text(nav)

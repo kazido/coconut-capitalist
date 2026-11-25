@@ -15,7 +15,6 @@ from cococap.services import party_tree, releaf
 from cococap.services.party import xp_multiplier
 from cococap.user import User
 from tests.conftest import reach_area
-from tests.test_hub import all_text, buttons, choose, click, find_button, freeze_time, hub, select_named, with_axe
 
 REG = get_registry()
 R = REG.foraging.releaf
@@ -271,16 +270,6 @@ async def test_the_bloom_boosts_foraging_xp_for_anyone_and_only_foraging_and_onl
     assert await releaf.xp_bonus(REG, time.time() + R.bloom_hours * 3600 + 5) == 0
 
 
-async def test_a_felled_private_tree_pays_more_xp_in_a_bloom(db):
-    user = await with_axe(1)
-    tree = lambda: f.Tree(1, 100, 0, effort=10.0)  # noqa: E731
-    plain = await f.fell_private(user, tree(), Random(1), REG)
-    await fill(time.time())
-    boosted = await f.fell_private(user, tree(), Random(1), REG)
-    assert boosted.xp == round(10.0 * REG.foraging.xp_per_swing * (await xp_multiplier(user.id, REG, "foraging")))
-    assert boosted.xp > plain.xp
-
-
 def test_the_drop_boost_raises_drop_chances_and_zero_boost_changes_nothing():
     reg = REG
     same = f.roll_drops(300, Random(4), reg)
@@ -291,101 +280,7 @@ def test_the_drop_boost_raises_drop_chances_and_zero_boost_changes_nothing():
     assert boosted > plain * 1.5
 
 
-async def test_a_bloom_boosts_drops_on_private_community_and_party_trees(db):
-    now = time.time()
-    user = await with_axe(1)
-    # the community hour is only open for its first minutes, so start the Bloom inside an open window
-    now = f.window_of(now) * f.HOUR + 60
-    # private: the boost is read inside fell_private
-    seen = []
-    real = f.roll_drops
-
-    def spy(*args, **kwargs):
-        seen.append(kwargs.get("boost", args[5] if len(args) > 5 else 0.0))
-        return real(*args, **kwargs)
-
-    f.roll_drops = spy
-    try:
-        await f.fell_private(user, f.Tree(1, 100, 0), Random(1), REG)
-        assert seen[-1] == 0
-        await fill(now)
-        await f.fell_private(user, f.Tree(1, 100, 0), Random(1), REG)
-        assert seen[-1] == R.bloom_drops
-    finally:
-        f.roll_drops = real
-    # community shares and party trees take the boost too
-    shares = f.community_shares(10_000, True, {1: 10_000}, REG.foraging, Random(3), REG, 1, boost=R.bloom_drops)
-    assert 1 in shares
-    blooms = await releaf.windows()
-    hour = f.window_times(f.window_of(now), REG.foraging)
-    assert releaf.boost_between(blooms, *hour, R) == R.bloom_drops
-    assert releaf.boost_between(blooms, now - 7200, now - 3600, R) == 0
-    assert party_tree.releaf is releaf  # (the party tree stores the Bloom it chopped under on the tree)
-
-
 # ---- screens ---------------------------------------------------------------------------------------------------------------------
-@pytest.mark.world
-async def test_the_releaf_screen_is_reachable_from_foraging_in_its_area(db, monkeypatch):
-    freeze_time(monkeypatch)
-    await with_axe(1)
-    low, _ = await hub("forage")
-    assert not [b for b in buttons(low) if b.label == "Releaf Foundation"]
-    user = await forager(2)
-    await reach_area(user, "star_kingdom")
-    await reach_area(user, "aerial_glades", go=True)  # (stand where foraging opens)
-    inst = await user.give_instance("tool_axe_starter")
-    from cococap.services.equipment import equip
-
-    await equip(user, "foraging", inst.id)
-    nav, inter = await hub("forage", user_id=2)
-    await click(nav, inter, "Releaf Foundation")
-    assert nav.screen.id == "releaf" and f"0/{await goal_now()}" in all_text(nav)
-
-
-async def test_giving_from_the_screen_shows_the_loss_and_the_tallies(db):
-    user = await forager(1, items={MID: 4})
-    nav, inter = await hub("releaf")
-    goal = await goal_now()
-    await choose(nav, inter, select_named(nav, "Give"), MID)
-    text = all_text(nav)
-    assert f"{REG.item(MID).sell_price * 4:,}" in text  # what you would lose
-    await click(nav, inter, "Give 1")
-    assert await user.item_quantity(MID) == 3 and f"{MID_POINTS}/{goal}" in all_text(nav)
-    await click(nav, inter, "Give all (3)")
-    assert await user.item_quantity(MID) == 0 and f"{4 * MID_POINTS}/{goal}" in all_text(nav)
-    assert f"{4 * MID_POINTS}/{CAP}" in all_text(nav)
-    assert f"{goal // R.share_points} foragers" in all_text(nav)  # the goal says why it is that size
-
-
-async def test_the_screen_shows_the_bloom_and_closes_giving(db):
-    await fill(time.time())
-    await forager(1, items={RARE: 2})
-    nav, inter = await hub("releaf")
-    assert "Bloom is up" in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Give"), RARE)
-    assert all(b.disabled for b in buttons(nav) if b.label and b.label.startswith("Give"))
-    forage, _ = await hub("forage")
-    assert "Bloom" in all_text(forage)
-
-
-async def test_the_old_donate_buttons_are_gone_from_the_reward_pages(db, monkeypatch):
-    freeze_time(monkeypatch)
-    user = await forager(items={})
-    inst = await user.give_instance("tool_axe_starter")
-    from cococap.services.equipment import equip
-
-    await equip(user, "foraging", inst.id)
-    nav, inter = await hub("trees", tab="own", tree=f.Tree(1, 1, 1))
-
-    class Lucky(Random):
-        def random(self):
-            return 0.0
-
-    nav.screen.rng = Lucky(1)
-    await click(nav, inter, "Overhead")
-    assert nav.screen.id == "result" and "TIMBER" in all_text(nav) and not nav.screen.shown.actions
-    assert not [b for b in buttons(nav) if b.label and "onate" in b.label]
-    assert "Re-leaf" not in all_text(nav) and "double tree" not in all_text(nav).lower()
 
 
 def test_old_saves_with_the_legacy_double_tree_fields_still_load():

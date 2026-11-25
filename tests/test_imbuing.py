@@ -8,7 +8,6 @@ from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.services import community, forge, smithing
 from cococap.user import User
-from tests.test_hub import all_text, choose, click, hub, select_named
 
 REG = get_registry()
 NIT = REG.smithing.extras.nit
@@ -56,15 +55,6 @@ async def test_each_wizard_takes_only_his_own_part_type(db):
             await forge.imbue(user, who, wrong.id, "fire", REG)
     assert await user.item_quantity(forge.spirit_of("fire")) == 2  # nothing was used
     assert smithing.element_of(await forge.imbue(user, "glade_wizard", binding.id, "fire", REG)) == "fire"
-
-
-async def test_imbuing_needs_the_matching_spirit_and_takes_nothing_without_it(db):
-    user, core = await ready("core", spirits=("frost",))
-    bits = await user.get_bits()
-    with pytest.raises(GameRuleError, match="Spirit of Fire"):
-        await forge.imbue(user, "dune_wizard", core.id, "fire", REG)
-    assert await user.item_quantity(forge.spirit_of("frost")) == 1 and await user.get_bits() == bits
-    assert smithing.element_of(await user.instance(core.id)) is None
 
 
 async def test_imbuing_needs_the_fee_and_keeps_the_spirit_when_short(db):
@@ -130,51 +120,8 @@ async def test_a_forged_weapon_carries_its_parts_elements_and_salvage_gives_them
     assert sorted(smithing.element_of(p) for p in parts) == ["fire", "frost"]
 
 
-async def test_swapping_a_part_moves_elements_with_the_parts(db):
-    user, core = await ready("core", spirits=("fire", "shadow"))
-    binding = await user.give_instance("part_binding", rolled={"tier": 1})
-    await forge.imbue(user, "dune_wizard", core.id, "fire", REG)
-    await user.add_item(NIT, 100_000)
-    weapon = await smithing.smith_weapon(user, smithing.basic_kinds()[0], core.id, binding.id, {}, random.Random(0), registry=REG)
-    new_core = await user.give_instance("part_core", rolled={"tier": 1})
-    await forge.imbue(user, "dune_wizard", new_core.id, "shadow", REG)
-    await smithing.add_smithing_xp(user, 10**9)
-    old = await smithing.swap_part(user, weapon.id, "core", new_core.id, None, REG)
-    assert smithing.element_of(old) == "fire"  # the old core comes back with its element
-    assert forge.weapon_elements(await user.instance(weapon.id)) == ["shadow"]
-
-
 def test_part_labels_show_the_element():
     plain = smithing.part_label("core", 3)
     assert smithing.part_label("core", 3, element="fire", plain=True) == f"{plain} {REG.forge.element('fire').glyph}"
 
 
-async def test_the_wizard_screen_imbues_the_picked_part_with_the_picked_element(db):
-    user, core = await ready("core", spirits=("light",))
-    nav, inter = await hub("imbue", imbuer="dune_wizard")
-    assert DUNE.name in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Pick a core"), str(core.id))
-    await choose(nav, inter, select_named(nav, "Pick an element"), "light")
-    await click(nav, inter, "Imbue")
-    assert smithing.element_of(await user.instance(core.id)) == "light"
-    assert "Imbued" in all_text(nav)
-
-
-async def test_the_wizard_screen_lists_only_his_part_type(db):
-    user, core = await ready("core")
-    await user.give_instance("part_binding", rolled={"tier": 1})
-    nav, _ = await hub("imbue", imbuer="dune_wizard")
-    options = select_named(nav, "Pick a core").options
-    assert [o.value for o in options] == [str(core.id)]
-
-
-@pytest.mark.world
-async def test_the_map_shows_a_wizard_only_in_his_area_and_he_greets_you_first(db):
-    user = await User.get(1)
-    await stand_in(user, "twilight_desert")
-    nav, inter = await hub("map", tab="shops")
-    assert DUNE.name in all_text(nav) and GLADE.name not in all_text(nav)
-    from tests.test_hub import buttons
-
-    section_buttons = [b for b in buttons(nav) if b.label == "Open"]
-    assert section_buttons

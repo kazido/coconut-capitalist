@@ -14,6 +14,6 @@ description: Wrap up a Coconut Capitalist change safely: lint, run the tests tha
    `CLAUDE.md` if the way of working changed.
    Player news: a change players will notice gets an entry in `configs/changelog.toml` (big change = its own `major` entry, small ones =
    one grouped line each); one they may have questions about also gets a notice in `configs/notices.toml` (pops up once per player).
-5. Commit on `claude/discord-bot-audit-modernize-4dd6c5` with a message that says what the player will notice, ending with the attribution line the
+5. Commit on your work branch (never `master`) with a message that says what the player will notice, ending with the attribution line the
    harness provides. Do NOT push unless the user said so.
 6. In the reply: what changed, what was verified, what was not.

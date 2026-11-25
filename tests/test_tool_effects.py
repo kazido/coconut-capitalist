@@ -9,7 +9,6 @@ from cococap.services import fishing, tool_effects
 from cococap.services.equipment import equip
 from cococap.user import User
 from tests.conftest import set_columns
-from tests.test_hub import all_text, buttons, click, hub
 
 REG = get_registry()
 STARTERS = {"pickaxe": "tool_pickaxe_rookie", "axe": "tool_axe_starter", "rod": "tool_rod_starter", "can": "tool_can_tin"}
@@ -37,16 +36,6 @@ def test_every_kind_has_a_plain_sentence_about_what_power_is_for_and_a_better_to
         assert tool_effects.HOW[kind] and tool_effects.effects(kind, 3)
     assert tool_effects.compare("pickaxe", 3, 9)[0] == "Ore per lode: ×1.00 → **×2.50**"
     assert tool_effects.summary("axe", 5).startswith("Hit points per chop 5")
-
-
-async def test_the_tools_page_shows_each_tool_with_its_power(db):
-    user = await User.get(1)
-    for kind, item in STARTERS.items():
-        await equip(user, {"pickaxe": "mining", "axe": "foraging", "rod": "fishing", "can": "farming"}[kind],
-                    (await user.give_instance(item)).id)
-    for skill in ("Mining", "Foraging", "Fishing", "Farming"):
-        nav, _ = await hub("tools", skill=skill.lower())  # one tool at a time; the skill picks which
-        assert skill in all_text(nav) and "power **" in all_text(nav), skill
 
 
 # ---- every upgrade changes several things at once -------------------------------------------------------------------------------------

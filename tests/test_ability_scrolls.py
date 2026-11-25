@@ -7,8 +7,6 @@ from random import Random
 import pytest
 
 from cococap.registry import get_registry
-from cococap.screens import mine as mine_screen
-from cococap.screens.mine import echo_note
 from cococap.services import mining as m
 from cococap.services.mining import MiningError
 from cococap.services import foraging as forage
@@ -17,8 +15,6 @@ from cococap.services import fishing as f
 from cococap.services import scrolls
 from cococap.services.equipment import equip
 from cococap.services.fishing import FishingError
-from tests.test_hub import buttons, click, hub
-from cococap.screens.forage import ember_line, timber_note
 from cococap.services import farming as fm
 from cococap.services.equipment import equip
 from cococap.user import User
@@ -70,14 +66,6 @@ def test_echo_strike_is_a_pickaxe_enchant_with_a_scroll_from_wyrm_tunnels_only()
 
 
 # ---- Echo Strike on a dig -------------------------------------------------------------------------------------------------
-def test_echo_strike_can_crack_the_tile_beside_the_dug_one_and_says_so():
-    run = calm_run(echo_strike=1.0)  # every dig
-    force_row(run, [COPPER, GOLD, GOLD, GOLD, COPPER])
-    result = run.dig()
-    assert len(result.echo) == 1 and result.echo[0] in (1, 3)
-    assert run.lodes == 2  # the dug tile and its echo
-    assert "Echo Strike" in echo_note(result)
-    assert echo_note(m.DigResult(Counter())) == ""
 
 
 def test_without_the_enchant_a_dig_never_echoes():
@@ -219,14 +207,6 @@ def test_ping_needs_the_enchant():
         run.ping()
 
 
-def test_pinged_tiles_show_their_contents_on_the_shaft():
-    run = calm_run(prospectors_ping=True)
-    run.ping()
-    shown = mine_screen.ahead_row(run, run.depth)
-    assert shown  # the row renders with the revealed tile in it
-    assert (run.depth, run.cursors[0]) in run.pinged
-
-
 async def test_second_wind_and_ping_enchants_arm_the_run(db):
     user = await User.get(1)
     pick = await user.give_instance("tool_pickaxe_rookie", enchants={"second_wind": 1, "prospectors_ping": 1})
@@ -313,13 +293,6 @@ def test_timber_topples_a_tree_into_the_next_half_chopped():
     tree = forage.roll_tree(1, Random(2), FRULES, species="pine")
     forage.topple(tree, FRULES)
     assert tree.hp == tree.max_hp - round(tree.max_hp * FRULES.chopping.timber_share) and not tree.felled
-
-
-def test_the_timber_and_ember_notes_show_only_when_they_happen():
-    assert timber_note(forage.Reward(Counter(), 0, 0, timber=True)) and timber_note(forage.Reward(Counter(), 0, 0)) == ""
-    assert ember_line(forage.Tree(1, 10, 0, smouldering=2)) == "\n🔥 Smouldering: 2 chops left"
-    assert ember_line(forage.Tree(1, 10, 0, smouldering=1)).endswith("1 chop left")
-    assert ember_line(forage.Tree(1, 10, 0)) == ""
 
 
 async def test_timber_only_happens_with_the_enchant_on_the_axe(db):
@@ -409,17 +382,6 @@ async def test_net_cast_has_a_cooldown_that_a_second_net_must_wait_out(db):
     assert await f.net_ready_in(user, 1000.0 + cool - 1, REG) == pytest.approx(1)
     await f.net_cast(user, water, REG, now=1000.0 + cool)  # ready again once the cooldown has passed
     assert await user.item_quantity(fish_id) == 6
-
-
-async def test_the_net_button_shows_its_cooldown_and_reopening_the_page_does_not_reset_it(db):
-    user = await net_rod()
-    nav, inter = await hub("fish")
-    await click(nav, inter, "Net")
-    assert await user.item_quantity(min(REG.fishing.waters[0].fish, key=REG.fishing.waters[0].fish.get)) == 3
-    nav, inter = await hub("fish")  # reopening the page is not a new trip
-    labels = [b.label for b in buttons(nav)]
-    assert any(label and label.startswith("Net ready in") for label in labels), labels
-    assert not any(label == "Net" for label in labels)
 
 
 async def test_each_boss_drops_only_its_own_scroll(db):

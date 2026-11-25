@@ -64,12 +64,3 @@ async def test_a_gate_in_an_area_you_have_not_reached_waits_for_the_trip(db):
     assert any("Smithing" in u for u in reward.unlocks)
 
 
-async def test_level_stats_reach_the_tool_stats(db):
-    from tests.test_hub import with_axe
-
-    user = await with_axe()
-    before = (await equipped_stats(user, "foraging")).stats
-    await user.update_skill("foraging", lambda s: setattr(s, "xp", User.level_to_xp(4)))  # level 3: two stats of the cycle
-    after = (await equipped_stats(user, "foraging")).stats
-    for stat, amount in levels.level_stats("foraging", 3).items():
-        assert abs(after.get(stat, 0) - before.get(stat, 0) - amount) < 1e-9

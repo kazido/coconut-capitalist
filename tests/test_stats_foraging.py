@@ -6,7 +6,6 @@ from cococap.services import foraging as f
 from cococap.services import stats_foraging
 from cococap.services.equipment import equip
 from cococap.user import User
-from tests.test_hub import all_text, choose, hub, select_named
 
 REG = get_registry()
 RULES = REG.foraging
@@ -85,9 +84,3 @@ def test_every_new_counter_is_written_in_the_services():
         assert name in services, name
 
 
-async def test_the_foraging_page_renders_in_the_stats_tab(db):
-    user = await User.get(1)
-    await user.inc_stat("wedges_used", 2)
-    nav, inter = await hub("player", tab="stats")
-    await choose(nav, inter, select_named(nav, "Pick a page"), "foraging")
-    assert "Wedges used: `2`" in all_text(nav)

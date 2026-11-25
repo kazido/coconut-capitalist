@@ -7,7 +7,6 @@ from cococap.services import mastery
 from cococap.services.equipment import equip, equipped_stats
 from cococap.services.mastery import MasteryError
 from cococap.user import User
-from tests.test_hub import all_text, buttons, choose, click, hub, select_named
 
 REG = get_registry()
 RULES = REG.mastery
@@ -179,38 +178,6 @@ async def test_fishing_mastery_changes_bites_boss_odds_and_luck(db, monkeypatch)
 
 
 # ---- the screen ----------------------------------------------------------------------------------------------------------------
-async def test_the_mastery_screen_shows_branches_and_takes_a_node(db):
-    user = await User.get(1)
-    await level_up(user, "mining", 5)
-    nav, inter = await hub("mastery", skill="mining")
-    text = all_text(nav)
-    assert "Reactor Engineer" in text and "**1** point(s)" in text
-    assert "Greedy Digger" not in text and "Gem Hunter" not in text  # one page per path: the others are behind the dropdown
-    picker = select_named(nav, "Pick a path")
-    assert [o.label for o in picker.options] == [b.name for b in REG.mastery.trees[0].branches]
-    await choose(nav, inter, picker, "1")
-    assert "Greedy Digger" in all_text(nav) and "Reactor Engineer" not in all_text(nav)
-    await choose(nav, inter, select_named(nav, "Pick a path"), "0")
-    await click(nav, inter, "Reactor Engineer: Coolant Loop")
-    assert (await user.skill("mining")).mastery == ["coolant_loop"] and "You took" in all_text(nav)
-    await click(nav, inter, "Fishing")
-    assert "Fishing Mastery" in all_text(nav) and "Angler" in all_text(nav)
-    assert not [b for b in buttons(nav) if b.label.startswith("Angler") and not b.disabled]  # no fishing points yet
-
-
-async def test_the_mastery_screen_respec_button_and_the_skill_pages_link_to_it(db):
-    user = await User.get(1)
-    await level_up(user, "mining", 5)
-    await mastery.buy(user, "mining", "coolant_loop")
-    nav, inter = await hub("mastery", skill="mining")
-    respec = next(b for b in buttons(nav) if b.label.startswith("Respec"))
-    assert not respec.disabled
-    await click(nav, inter, respec.label)
-    assert "bits" in all_text(nav) and (await user.skill("mining")).mastery == ["coolant_loop"]  # (no bits: nothing happened)
-    for screen, skill in (("mining", "mining"), ("fish", "fishing")):
-        nav, inter = await hub(screen)
-        await click(nav, inter, "Mastery")
-        assert nav.screen.id == "mastery" and nav.screen.skill == skill
 
 
 def test_rich_lode_and_vault_gem_bonuses_really_change_what_a_mine_makes():
@@ -246,32 +213,6 @@ def test_every_skill_with_a_tool_has_a_tree_of_three_branches_each_ending_in_a_c
             assert len(branch.nodes) == 5 and branch.nodes[-1].description.startswith("CAPSTONE") and branch.nodes[-1].cost == 4 and branch.nodes[-1].level == 50
             assert not any(n.description.startswith("CAPSTONE") for n in branch.nodes[:-1])
             assert [n.level for n in branch.nodes] == sorted(n.level for n in branch.nodes)
-
-
-async def test_farming_and_foraging_pages_link_to_their_mastery_and_it_opens(db):
-    from cococap.services.equipment import equip as _equip  # noqa: F401
-
-    for screen, skill in (("farm", "farming"), ("forage", "foraging")):
-        nav, inter = await hub(screen)
-        await click(nav, inter, "Mastery")
-        assert nav.screen.id == "mastery" and nav.screen.skill == skill and f"{skill.title()} Mastery" in all_text(nav)
-
-
-async def test_the_mastery_page_draws_the_path_and_reads_one_upgrade_at_a_time(db):
-    """One short line per upgrade, the full text of one (the next by default), a dropdown to read any other, and the path's picture."""
-    user = await User.get(1)
-    await level_up(user, "mining", 5)
-    nav, inter = await hub("mastery", skill="mining")
-    branch = REG.mastery.trees[0].branches[0]
-    first, cap = branch.nodes[0], branch.nodes[-1]
-    text = all_text(nav)
-    assert first.description in text and cap.description.removeprefix("CAPSTONE: ") not in text  # only the next one in full
-    assert all(n.name in text for n in branch.nodes)  # ...but every upgrade has its short line
-    assert [name for name, _ in nav._files] == ["path.png"]
-    reader = select_named(nav, "Read an upgrade")
-    assert [o.value for o in reader.options] == [n.id for n in branch.nodes]
-    await choose(nav, inter, reader, cap.id)
-    assert cap.description.removeprefix("CAPSTONE: ") in all_text(nav) and first.description not in all_text(nav)
 
 
 def test_the_path_picture_changes_with_progress(tmp_path):

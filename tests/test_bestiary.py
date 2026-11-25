@@ -6,8 +6,6 @@ from cococap.registry import get_registry
 from cococap.services import bestiary, combat
 from cococap.user import SKILL_MODELS, User
 from tests.test_combat import foe, hero
-from cococap.screens.bestiary import BestiaryScreen
-from tests.test_hub import all_text, buttons, choose, click, hub, select_named
 
 REG = get_registry()
 RULES = REG.bestiary
@@ -100,55 +98,5 @@ async def test_a_loss_records_no_kills(db):
 
 
 # ---- the page -----------------------------------------------------------------------------------------------------------------------
-async def test_the_bestiary_hides_what_you_have_not_met_and_shows_what_you_have(db):
-    user = await User.get(1)
-    nav, _ = await hub("bestiary")
-    assert "Unknown" in all_text(nav) and "Zombie" not in all_text(nav)
-    await user.update_skill("combat", lambda s: s.kills.update({"zombie": 30}))
-    nav, _ = await hub("bestiary")
-    text = all_text(nav)
-    assert "Zombie" in text and "Slain **30**" in text and "Moves: Strike" in text
-    assert f"next goal {RULES.steps[2]}" in text
-    assert "point" not in text.lower()  # (it is a record, not a reward)
 
 
-async def test_the_fishing_bestiary_page_hides_unmet_fish_and_has_a_group_picker(db):
-    user = await User.get(1)
-    fish = next(i for i in REG.items.values() if i.skill == "fishing" and i.category == "fish" and i.drop)
-    await user.update_skill("fishing", lambda s: s.stats.caught.update({fish.id: 7}))
-    nav, inter = await hub("bestiary")
-    await click(nav, inter, "Fish and sea bosses")
-    text = all_text(nav)
-    assert fish.name in text and "7 caught" in text and "❓ Unknown" in text and "Sea bosses" in text
-
-
-async def test_the_kill_counter_keeps_climbing_after_the_last_goal(db):
-    user = await User.get(1)
-    top = max(RULES.steps)
-    await user.update_skill("combat", lambda s: s.kills.update({"zombie": top + 49_000}))
-    nav, _ = await hub("bestiary")
-    assert f"Slain **{top + 49_000:,}**" in all_text(nav) and "every goal reached" in all_text(nav)
-    await user.update_skill("combat", lambda s: s.kills.update({"zombie": s.kills["zombie"] * 100}))
-    assert (await user.skill("combat")).kills["zombie"] == (top + 49_000) * 100  # the stat itself has no ceiling
-
-
-async def test_the_combat_page_and_the_more_page_lead_to_the_bestiary(db):
-    nav, inter = await hub("combat")
-    await click(nav, inter, "Bestiary")
-    assert nav.screen.id == "bestiary" and buttons(nav)
-    nav, inter = await hub("more")
-    assert "Bestiary" in all_text(nav)
-
-
-async def test_every_monster_has_its_own_bestiary_page_that_fits_discord_limits(db):
-    user = await User.get(1)
-    await user.update_skill("combat", lambda s: s.kills.update({e: 10**6 for e in REG.enemies}))
-    nav, inter = await hub("bestiary")
-    seen = set()
-    for _ in REG.enemies:
-        nav.to_components()
-        assert nav.total_children_count <= 40 and nav.content_length() <= 4000
-        seen.add(nav.screen.page)
-        if nav.screen.page < len(REG.enemies) - 1:
-            await click(nav, inter, "Next")
-    assert seen == set(range(len(REG.enemies)))

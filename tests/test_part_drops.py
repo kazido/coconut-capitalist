@@ -14,7 +14,6 @@ from cococap.services import smithing
 from cococap.user import User
 from tests.test_farming import HOUR, SURE, T0 as FARM_T0, ripe_farm
 from tests.test_fishing import T0 as FISH_T0, cast_of
-from tests.test_hub import all_text, enter_mines, hub, click
 
 REG = get_registry()
 RULES = REG.smithing
@@ -143,33 +142,6 @@ async def test_part_line_has_no_empty_trait_list_without_traits(db, monkeypatch)
     part = await smithing.maybe_drop_part(user, Random(1), REG)
     line = smithing.part_line(part, REG)
     assert "Base Part (T1)" in line and "()" not in line
-
-
-async def test_mining_result_screen_shows_the_part(db, monkeypatch):
-    fake_part_drop(monkeypatch, "trim", 3)
-    nav, inter = await enter_mines()
-    mine = nav.screen
-    mine.run.leave()
-    await mine._end(None)
-    mine._show_loot()
-    await mine.refresh(inter)
-    text = all_text(nav)
-    assert "T3" in text and "Trim Part" in text
-
-
-async def test_farm_harvest_screen_shows_the_part(db, monkeypatch):
-    from tests.test_hub import ripen, open_all_zones
-
-    fake_part_drop(monkeypatch, "trim", 2)
-    user = await User.get(1)
-    await user.update_skill("farming", lambda m: setattr(m, "starter_given", True))
-    await open_all_zones(user)
-    await user.add_item("seed_lemon", 5)
-    await ripen(user, 1)
-    nav, inter = await hub("farm")
-    await click(nav, inter, "Harvest all")
-    text = all_text(nav)
-    assert "T2" in text and "Trim Part" in text
 
 
 def test_any_skill_action_can_drop_any_element_spirit_at_the_configured_rate():

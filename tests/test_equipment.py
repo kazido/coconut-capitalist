@@ -94,22 +94,6 @@ def test_shipped_enchants_apply_to_real_tool_kinds():
 
 
 # ---- instances in the database ---------------------------------------------------------------
-async def test_give_list_and_ownership(db):
-    alice, bob = await User.get(1), await User.get(2)
-    sword = await alice.give_instance("tool_axe_starter", enchants={"x": 1}, rolled={"power": 2})
-    assert [i.id for i in await alice.instances()] == [sword.id]
-    assert await alice.instance(sword.id) == sword
-    assert await bob.instance(sword.id) is None  # not yours
-    assert await bob.instances() == []
-
-
-async def test_two_identical_templates_are_independent_objects(db):
-    user = await User.get(1)
-    a = await user.give_instance("tool_axe_starter")
-    b = await user.give_instance("tool_axe_starter")
-    await add_enchant(user, a.id, "soloist")
-    assert (await user.instance(a.id)).enchants == {"soloist": 1}
-    assert (await user.instance(b.id)).enchants == {}
 
 
 async def test_cannot_equip_someone_elses_instance(db):

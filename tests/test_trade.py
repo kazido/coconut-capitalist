@@ -4,11 +4,9 @@ import asyncio
 import time
 
 import pytest
-from discord import ui
 
 from cococap.services import trade
 from cococap.user import User
-from tests.test_hub import all_text, buttons, find_button, hub, select_named
 
 NOW = 1_800_000_000.0
 
@@ -209,77 +207,3 @@ class Member:
         self.id, self.bot = id, bot
 
 
-async def test_the_trade_page_is_reachable_from_more(db):
-    nav, inter = await hub("more")  # Trade lives on the More page (the Home page has no room for it)
-    sections = [c for c in nav.walk_children() if isinstance(c, ui.Section) and "Trade" in " ".join(getattr(t, "content", "") for t in c.children)]
-    await sections[0].accessory.callback(inter)
-    assert nav.screen.id == "trade"
-
-
-async def test_asking_from_the_page_shows_the_request_to_the_other_player_who_accepts_into_a_shared_window(db):
-    a, b = await pair(db)
-    nav, inter = await hub("trade")
-    await nav.screen._ask(inter, Member(9, bot=True))
-    assert trade.invite_for(9) is None
-    await nav.screen._ask(inter, Member(2))
-    assert "Waiting for" in all_text(nav)
-    nav2, inter2 = await hub("trade", user_id=2)
-    assert "wants to trade" in all_text(nav2)
-    await find_button(nav2, "Accept").callback(inter2)
-    assert "Trading with" in all_text(nav2)
-    nav, _ = await hub("trade")  # a's page now shows the window too
-    assert "Trading with" in all_text(nav) and find_button(nav, "Cancel trade")
-
-
-async def test_two_players_fill_and_accept_in_the_window_through_the_buttons(db):
-    a, b = await pair(db)
-    window = open_window()
-    await trade.put_items(a, "material_copper_ore", 4, now=NOW + 2)
-    nav_a, inter_a = await hub("trade", user_id=1)
-    nav_b, inter_b = await hub("trade", user_id=2)
-    assert "copper" in all_text(nav_b).lower()  # b sees what a offers
-    await find_button(nav_a, "Accept").callback(inter_a)
-    assert "accepted" in all_text(nav_a)
-    await nav_b.screen.nav.refresh(inter_b)
-    assert "accepted" in all_text(nav_b)  # ...and sees a has agreed
-    await find_button(nav_b, "Accept").callback(inter_b)
-    assert "Trading in" in all_text(nav_b) and await b.item_quantity("material_copper_ore") == 0  # the countdown runs first
-    window.countdown_ends = time.time() - 1  # (skip the wait)
-    await nav_b.screen.nav.refresh(inter_b)
-    assert "Trade complete" in all_text(nav_b) and await b.item_quantity("material_copper_ore") == 4
-    await nav_a.screen.nav.refresh(inter_a)
-    assert "Trade complete" in all_text(nav_a) and window.closed
-    await find_button(nav_a, "Continue").callback(inter_a)  # Continue goes back to the main trade menu
-    assert "Start a trade" in all_text(nav_a) and "Trade complete" not in all_text(nav_a)
-
-
-async def test_the_item_dropdown_lists_ordinary_stacks_but_never_tools_and_cancel_closes_it(db):
-    a, _ = await pair(db)
-    await a.give_instance("tool_pickaxe_rookie")
-    open_window(time.time())
-    nav, inter = await hub("trade", user_id=1)
-    values = {o.value for o in select_named(nav, "Add an item").options}
-    assert "material_copper_ore" in values and "tool_pickaxe_rookie" not in values
-    await find_button(nav, "Cancel trade").callback(inter)
-    assert trade.window_of(1) is None and "off" in all_text(nav)
-
-
-async def test_find_item_adds_any_tradable_item_by_name_and_amount(db):
-    from tests.test_hub import click, submit
-
-    a, b = await pair(db, ore=10)
-    await a.add_item("material_tin_ore", 4)
-    window = open_window(time.time())
-    nav, inter = await hub("trade", user_id=1)
-    await click(nav, inter, "Find item")
-    modal = await submit(inter, "copper 3")  # part of the name, then an amount
-    await modal.on_submit(inter)
-    assert window.offer(1)[0] == {"material_copper_ore": 3}
-    await click(nav, inter, "Find item")
-    modal = await submit(inter, "tin ore")  # no amount: all of it
-    await modal.on_submit(inter)
-    assert window.offer(1)[0]["material_tin_ore"] == 4
-    await click(nav, inter, "Find item")
-    modal = await submit(inter, "unobtainium")
-    await modal.on_submit(inter)
-    assert "no tradable item" in all_text(nav)

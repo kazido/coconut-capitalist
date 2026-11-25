@@ -1,29 +1,23 @@
 [project]
 name = "coconut-capitalist"
 version = "0.1.0"
-description = "Economy Discord bot (cococap)"
+description = "Coconut Capitalist: the game server and rules behind the app"
 readme = "README.md"
 requires-python = ">=3.11"
-# Only *direct* dependencies are listed. Transitive pins used to live in requirements.txt,
-# which also contained the unrelated `discord` shim package and a stale `soupsieve` pin.
+# Only *direct* dependencies are listed.
 dependencies = [
-    "discord.py>=2.7,<2.8",
-    "pydis-core>=11.5,<12",
     "sqlalchemy[asyncio]>=2.0,<3",
     "aiosqlite>=0.20",
     "alembic>=1.13,<2",
     "pydantic>=2.10,<3",
     "python-dotenv>=1.0",
-    "python-dateutil>=2.9",
-    "pytz>=2024.2",
-    "randfacts>=0.22",
     "pillow>=10",
-    # The app's web API (cococap/api/), served from inside the bot's process.
+    # The game server the app talks to (cococap/api/).
     "fastapi>=0.115,<1",
     "uvicorn>=0.30,<1",
     "websockets>=12",  # uvicorn needs it to serve the app's live feed (/ws)
     "argon2-cffi>=23.1",  # app account passwords
-    "httpx>=0.27",  # `python -m cococap.api` fetches the bot's emoji over Discord's REST API; the API tests use it too
+    "httpx>=0.27",  # the API tests
 ]
 
 [project.optional-dependencies]
@@ -49,7 +43,7 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 markers = [
     "bare_hands: run without the free test pickaxe (see tests/conftest.py)",
-    "levelups: pay level rewards and show the Level up! screen (see tests/conftest.py)",
+    "levelups: pay level rewards (configs/levels.toml)",
     "nits: let skill actions and fights drop nits (they drop none in tests by default; see tests/conftest.py)",
     "world: run with the real map rules (gates, spots per area, area shops) instead of the open test world (see tests/conftest.py)",
 ]
@@ -63,8 +57,8 @@ extend-exclude = ["venv", ".venv"]
 # Correctness-focused set. Style rules can be added once the existing WIP modules are cleaned up.
 select = ["E9", "F", "B", "ASYNC", "PLE"]
 ignore = [
-    "F401",  # unused imports: noisy until the cog split is finished
-    "B008",  # discord.py idiom: default args evaluated at def time are deliberate in a few embeds
+    "F401",  # unused imports
+    "B008",  # FastAPI idiom: `player: Player = Depends(current_user)`
     # Low-severity findings that only remain in unported/WIP modules; re-enable after the port.
     "F841", "B007", "B018", "F811", "ASYNC230",
 ]
@@ -73,10 +67,3 @@ ignore = [
 "tests/*" = ["B011"]
 # Art generator scripts: masks are built as lambdas in loops on purpose (each one is used right away).
 "art/gen/*" = ["B023", "B905"]
-# Pre-migration modules that are skipped at startup (constants.DISABLED_EXTENSIONS) and still
-# reference removed helpers (F821). Remove each line as the module is ported.
-"cococap/exts/skills/combat.py" = ["F821"]
-"cococap/exts/skills/foraging.py" = ["F821"]
-"cococap/exts/economy/pets.py" = ["F821"]
-# Vendored pydis paginator: its `timeout` parameter mirrors discord.py's API.
-"utils/pagination.py" = ["ASYNC109"]

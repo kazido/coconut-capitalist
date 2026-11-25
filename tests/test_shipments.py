@@ -9,7 +9,6 @@ from cococap.registry import get_registry
 from cococap.services import shipments as sh
 from cococap.user import User
 from tests.conftest import reach_area
-from tests.test_hub import all_text, buttons, choose, find_button, hub, select_named
 
 REG = get_registry()
 P = REG.shipments.personal
@@ -165,7 +164,6 @@ async def test_crates_from_the_old_layout_are_cleared_and_what_was_inside_is_han
     assert await user.item_quantity("material_copper_ore") == 40  # (handed back once)
 
 
-
 # ---- the community shipment --------------------------------------------------------------------------------------------------------------------
 NOW = 1_800_000_000.0  # some Monday-ish time: only the week matters
 
@@ -227,63 +225,6 @@ async def test_someone_who_barely_helped_is_not_paid_and_a_new_week_starts_a_new
 
 
 # ---- the screen --------------------------------------------------------------------------------------------------------------------------------
-async def test_shipments_sit_on_the_home_page_right_after_the_map_and_say_when_they_unlock(db):
-    nav, inter = await hub("home")
-    text = all_text(nav)
-    assert text.index("Map") < text.index("Shipments") < text.index("Inventory")
-    nav, inter = await hub("shipments")
-    assert "Locked:" in all_text(nav)
-
-
-async def test_the_dropdown_lists_the_unlocked_crates_one_page_each_and_mentions_what_is_locked(db):
-    user = await User.get(1)
-    await level_up(user, "mining")
-    await level_up(user, "fishing", XP30)
-    nav, inter = await hub("shipments")
-    menu = select_named(nav, "Pick a shipment")
-    assert [o.value for o in menu.options] == ["mining:basic", "fishing:basic", "fishing:hard"] and "Community" not in all_text(nav)
-    seen = set()
-    for option in menu.options:
-        await choose(nav, inter, select_named(nav, "Pick a shipment"), option.value)
-        seen.add(all_text(nav))
-        assert all_text(nav).count("Ships for") == 1
-    assert len(seen) == 3 and "Locked:" in all_text(nav)
-
-
-async def test_filling_and_shipping_from_the_page(db):
-    user = await User.get(1)
-    ship = await fill_it(user)
-    nav, inter = await hub("shipments")
-    fills = [b for b in buttons(nav) if b.label == "Fill"]
-    assert not fills[0].disabled
-    await fills[0].callback(inter)
-    assert "Added" in all_text(nav)
-    ship_button = [b for b in buttons(nav) if b.label == "Ship"][0]
-    assert not ship_button.disabled
-    start = (await User.get(1)).purse
-    await ship_button.callback(inter)
-    assert nav.screen.id == "result" and "Shipped" in all_text(nav) and "bits" in all_text(nav)
-    assert (await User.get(1)).purse == start + sh.reward(ship, REG)[0]
-
-
-async def test_fill_is_off_when_you_have_nothing_useful_and_ship_is_off_until_full(db):
-    await level_up(await User.get(1), "mining")
-    nav, _ = await hub("shipments")
-    assert all(b.disabled for b in buttons(nav) if b.label in ("Fill", "Ship"))
-
-
-async def test_the_community_shipment_is_off_but_comes_back_when_the_flag_is_on(db):
-    assert C.enabled is False
-    await level_up(await User.get(1), "mining")
-    object.__setattr__(C, "enabled", True)  # (the rules are frozen: flip it for this test only)
-    try:
-        nav, inter = await hub("shipments")
-        menu = select_named(nav, "Pick a shipment")
-        assert menu.options[-1].label == "Community shipment"
-        await choose(nav, inter, menu, "community")
-        assert find_button(nav, "Give what it needs")
-    finally:
-        object.__setattr__(C, "enabled", False)
 
 
 # ---- the community goal is sized by who is playing -------------------------------------------------------------------------------------------

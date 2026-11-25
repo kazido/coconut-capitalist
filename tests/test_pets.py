@@ -3,7 +3,6 @@ from collections import Counter
 from random import Random
 
 import pytest
-from discord import ui
 
 from cococap.models.pethouse import OwnedPet
 from cococap.registry import get_registry
@@ -13,7 +12,6 @@ from cococap.services.equipment import EffectiveStats, equip
 from cococap.services.party import Party, xp_multiplier
 from cococap.user import User
 from tests.conftest import set_columns
-from tests.test_hub import all_text, buttons, choose, click, find_button, hub, select_named
 
 REG = get_registry()
 RULES = REG.economy.pets
@@ -115,11 +113,6 @@ def test_the_wiki_can_say_where_each_pet_is_found():
     assert pets.wild_where(REG, REG.pets["scorch"]) == []  # combat is paused: not found yet
 
 
-async def test_the_pet_house_for_someone_with_no_pets_says_to_go_find_them(db):
-    nav, inter = await hub("pets")
-    assert "No pets yet" in all_text(nav) and "wild" in all_text(nav) and "Orb" not in all_text(nav)
-
-
 # ---- strength, levels and stars --------------------------------------------------------------------------------------------
 def test_levels_come_from_xp_and_stop_at_the_cap():
     for rarity, scale in RULES.xp_scale.items():
@@ -150,12 +143,6 @@ async def test_a_pets_bonus_is_its_configured_value_times_its_strength(db):
 
 
 # ---- orbs ---------------------------------------------------------------------------------------------------------------------
-
-
-
-
-
-
 
 
 async def test_switching_pets_only_works_for_pets_you_own(db):
@@ -319,43 +306,6 @@ async def test_the_frog_makes_crops_grow_more_often_and_the_bee_makes_harvests_b
 # ---- the Pet House -----------------------------------------------------------------------------------------------------------------------
 
 
-
-
-
-
-async def test_the_pet_house_switches_pets_and_feeds_skill_food(db):
-    user = await with_pet("cinder", xp=0)
-    await with_pet("drizzle", active=False)
-    food = next(i for i in REG.items.values() if i.category == "pet_food")
-    await user.add_item(food.id, 4)
-    await user.add_item("spirit_of_fire", 1)  # an element spirit is for the wizards, never offered to a pet
-    nav, inter = await hub("pets")
-    assert "Cinder" in all_text(nav) and "work" in all_text(nav).lower()
-    await choose(nav, inter, select_named(nav, "Look at a pet"), "drizzle")
-    await user.refresh()
-    assert user.pethouse.active == "drizzle" and "Drizzle" in all_text(nav)  # picking a pet makes it active
-    assert not [b for b in buttons(nav) if b.label == "Make active"]
-    before = user.pethouse.pets["drizzle"].xp
-    feed = select_named(nav, "Feed Drizzle")  # the menu names the pet it is for
-    hint = next(o.description for o in feed.options if o.value == food.id)
-    assert f"{pets.food_xp(food, REG):,} xp each" in hint
-    await choose(nav, inter, feed, food.id)
-    modal = inter.response.send_modal.await_args.args[0]
-    assert "xp each" in modal.children[0].description
-    await modal._handler(inter, "3")
-    await user.refresh()
-    assert user.pethouse.pets["drizzle"].xp == before + 3 * round(pets.food_xp(food, REG) * pets.food_multiplier(REG.pets["drizzle"], food, REG)) and await user.item_quantity(food.id) == 1
-    assert not [s for s in nav.walk_children() if getattr(s, "placeholder", "").startswith("Give a Spirit")]
-
-
-async def test_the_home_page_links_to_the_pet_house(db):
-    nav, inter = await hub("home")
-    pets_section = next(c for c in nav.walk_children() if isinstance(c, ui.Section) and "Pets" in " ".join(getattr(t, "content", "") for t in c.children))
-    await pets_section.accessory.callback(inter)
-    assert nav.screen.id == "pets"
-    assert asyncio and buttons and set_columns
-
-
 # ---- focused xp pets ---------------------------------------------------------------------------------------------------------------
 def test_every_skill_has_a_pet_that_boosts_just_its_xp_and_a_better_one_is_rarer():
     for skill in ("fishing", "mining", "foraging", "farming", "combat"):
@@ -375,16 +325,6 @@ async def test_a_specialist_pet_boosts_only_its_own_skill(db):
         assert await xp_multiplier(user.id, REG, other) == 1.0
     phoenix = await with_pet("halo", user_id=2)
     assert await xp_multiplier(phoenix.id, REG, "mining") == pytest.approx(1 + REG.pets["halo"].bonuses[0].value)
-
-
-
-
-
-
-
-
-
-
 
 
 # ---- skill food and pet skills --------------------------------------------------------------------------------------------------------
@@ -475,41 +415,7 @@ async def test_a_mine_run_can_turn_up_stone_biscuits(db):
     assert summary.haul["food_stone_biscuit"] >= 1 and await user.item_quantity("food_stone_biscuit") == summary.haul["food_stone_biscuit"]
 
 
-async def test_the_pet_house_lets_you_look_after_a_pet_that_is_not_active_and_pick_its_skill(db):
-    user = await with_pet("cinder", xp=0)
-    await with_pet("drizzle", xp=0, active=False)
-    await user.add_item("food_fish_flakes", 5)
-    nav, inter = await hub("pets")
-    await choose(nav, inter, select_named(nav, "Look at a pet"), "drizzle")
-    assert "Fishing 🎣" in all_text(nav) and "Looks after" not in all_text(nav)
-    hint = next(o.description for o in select_named(nav, "Feed Drizzle").options if o.value == "food_fish_flakes")
-    assert f"x{REG.economy.pets.matched_food_multiplier:g}" in hint  # its own skill's food: the boosted rate is shown
-    await choose(nav, inter, select_named(nav, "Feed Drizzle"), "food_fish_flakes")
-    modal = inter.response.send_modal.await_args.args[0]
-    await modal._handler(inter, "2")
-    await user.refresh()
-    assert user.pethouse.pets["drizzle"].xp == 2 * REG.economy.pets.food_xp[0] * REG.economy.pets.matched_food_multiplier
-    assert user.pethouse.pets["cinder"].xp == 0  # the cat got it, not the active dog
-    assert "Fishing 🎣" in all_text(nav)
-    assert not [x for x in nav.walk_children() if getattr(x, "placeholder", "").startswith("Skill for this pet")]  # (it cannot be changed)
-
-
 # ---- the simplified pet page ---------------------------------------------------------------------------------------------------------
-async def test_the_pet_page_puts_the_description_under_the_name_and_stars_only_on_the_page(db):
-    user = await with_pet("haze", stars=3)
-    await with_pet("drizzle", stars=2, active=False)
-    nav, _ = await hub("pets")
-    head = next(c.content for c in nav.walk_children() if isinstance(c, ui.TextDisplay) and "Haze" in c.content and "###" in c.content)
-    lines = head.splitlines()
-    assert "Haze" in lines[0] and "⭐⭐⭐" in lines[0]
-    assert lines[1] == f"-# {pets.max_buffs(REG.pets['haze'])} (max level)"  # right under the name, above the xp bar
-    assert "Global 🌐" in head and "Looks after" not in head and "any food" not in head
-    menu = select_named(nav, "Look at a pet")
-    assert [o.label for o in menu.options] == ["Drizzle ⭐⭐", "Haze ⭐⭐⭐"]  # unicode stars in the dropdown label (custom emoji do not render there)
-    assert all(o.description and len(o.description) <= 100 and "<:" not in o.description for o in menu.options)  # level, skill and the ability, plain text
-    assert user
-
-
 
 
 # ---- pets level as you play, and a much wider range of strength -----------------------------------------------------------------------
@@ -581,14 +487,6 @@ async def test_play_xp_includes_the_real_skill_xp_you_were_paid_for_a_catch(db):
     assert user.pethouse.pets["ripple"].xp == round(caught.xp * RULES.play_xp_share) > 0
 
 
-
-
-
-
-
-
-
-
 # ---- levels depend on rarity, and nobody loses a level when that was introduced ---------------------------------------------------------------
 def test_common_pets_level_quickest_and_rare_ones_slowest():
     scales = [RULES.xp_scale[r] for r in sorted(RULES.xp_scale)]
@@ -638,39 +536,6 @@ async def test_a_stored_old_house_keeps_every_level_when_the_player_is_loaded_an
     for pet_id, xp in old_xp.items():
         assert pets.pet_level(again.pethouse.pets[pet_id].xp, REG.pets[pet_id].rarity, REG) == 1 + int((xp / 300) ** 0.5)
     assert again.pethouse.pets["cinder"].xp < old_xp["cinder"] < again.pethouse.pets["tempest"].xp  # common sooner, legendary later
-
-
-async def test_the_pets_page_shows_the_tank_and_fuels_and_collects(db):
-    from cococap.services import farming  # noqa: F401  (crops come from farming)
-
-    user = await with_pet("drizzle", xp=0)
-    crop = next(i for i in REG.items.values() if i.crop and i.sell_price > 0)
-    await user.add_item(crop.id, 50)
-    nav, inter = await hub("pets")
-    assert "Sidekick work" in all_text(nav) and "Tank" in all_text(nav)
-    assert not any(b.label == "Collect" for b in buttons(nav))  # no Collect button: the haul banks itself
-    await choose(nav, inter, select_named(nav, "Fuel the tank"), crop.id)
-    modal = inter.response.send_modal.await_args.args[0]
-    await modal._handler(inter, "5")
-    await user.refresh()
-    assert user.pethouse.fuel_seconds > 0 and await user.item_quantity(crop.id) < 50
-    user.pethouse.last_collect = 1.0  # long ago: the whole tank has been worked
-    await user.update_pethouse(lambda h: setattr(h, "last_collect", 1.0))
-    nav, inter = await hub("pets")  # opening the page banks the haul
-    await user.refresh()
-    assert user.pethouse.fuel_seconds == 0
-    assert "brought home" in all_text(nav)
-
-
-async def test_the_details_button_shows_one_bar_per_skill(db):
-    from cococap.services import pet_score
-
-    await with_pet("drizzle", xp=0)
-    nav, inter = await hub("pets")
-    await click(nav, inter, "Details")
-    text = all_text(nav)
-    assert all(skill.title() in text for skill in pet_score.SKILLS)
-    assert find_button(nav, "Hide details")
 
 
 def test_the_score_breakdown_has_a_value_per_skill():

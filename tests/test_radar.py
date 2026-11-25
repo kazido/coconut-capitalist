@@ -9,7 +9,6 @@ from cococap.services import fishing as f
 from cococap.services.equipment import equip
 from cococap.user import User
 from tests.conftest import reach_area
-from tests.test_hub import all_text, buttons, choose, find_button, hub, select_named
 
 REG = get_registry()
 R = REG.fishing.radar
@@ -140,33 +139,5 @@ async def test_upgrading_pays_bits_and_fish_all_or_nothing(db):
 
 
 # ---- the page ----------------------------------------------------------------------------------------------------------------------------
-@pytest.mark.world
-async def test_the_fishing_page_has_a_radar_button_that_opens_in_its_area_and_the_page_works(db):
-    nav, _ = await hub("fish")
-    assert find_button(nav, "Radar").disabled
-    user = await angler()
-    nav, inter = await hub("fish")
-    assert not find_button(nav, "Radar").disabled
-    await find_button(nav, "Radar").callback(inter)
-    assert nav.screen.id == "radar" and "You have not built one yet" in all_text(nav)
-    await with_radar(user, level=3, targets=(), on=False)
-    nav, inter = await hub("radar")
-    menu = select_named(nav, "Chase up to 2")
-    await choose(nav, inter, menu, "fish_golden_koi")  # (a fish of a water this angler can reach: marlin is in the deep sea)
-    assert (await f.radar(user, REG)).targets == ("fish_golden_koi",) and "1 in" in all_text(nav)
-    await find_button(nav, "Turn on").callback(inter)
-    assert (await f.radar(user, REG)).on and find_button(nav, "Turn off")
 
 
-@pytest.mark.world
-async def test_the_radar_page_before_its_area_is_locked_and_the_page_can_build_it(db):
-    nav, _ = await hub("radar")
-    assert "Cadrega City" in all_text(nav)
-    user = await angler()
-    first = R.levels[0]
-    await user.add_bits(first.bits)
-    for item_id, quantity in first.items.items():
-        await user.add_item(item_id, quantity)
-    nav, inter = await hub("radar")
-    await find_button(nav, "Build").callback(inter)
-    assert (await f.radar(user, REG)).level == 1 and "level **1**" in all_text(nav)

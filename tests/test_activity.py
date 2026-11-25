@@ -160,18 +160,6 @@ async def test_the_odds_follow_the_setting_and_about_match_it(db):
     assert 150 < found < 270 and await tokens_of(4) == found  # about 35% of 600 hours
 
 
-async def test_touching_says_so_when_a_token_turns_up_and_the_screen_shows_it_once(db):
-    await User.get(5)
-    await activity.touch(5, NOW, with_chance(1.0))
-    assert activity.notices[5] and "token" in activity.notices[5][0]
-    from tests.test_hub import all_text, hub
-
-    nav, _ = await hub("home", user_id=5)
-    assert "found a **token**" in all_text(nav) or "found a token" in all_text(nav)
-    nav2, _ = await hub("home", user_id=5)
-    assert "found a" not in all_text(nav2)
-
-
 async def test_a_burger_turns_up_by_the_hour_and_is_not_rolled_twice(db):
     user = await User.get(3)
     rate = REG.item("food_burger").drop.rate

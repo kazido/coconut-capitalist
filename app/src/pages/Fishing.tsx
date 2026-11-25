@@ -21,8 +21,8 @@ const HOW_TO = (
       nearer plus the rarer fish.</p>
     <p><b>Bite:</b> when the bobber splashes, press <b>Space</b> fast.</p>
     <p><b>Fight:</b> hold <b>Space</b> to reel, let go when the tension bar is in the red, or the line strains. When the fish runs,
-      press <b>A</b> or <b>D</b> the way it goes. A <b>?</b> run hides in the spray: its direction follows the fish's habit (your field
-      notes on Discord). A tired fish barely pulls: reel hard. Each strain or wrong run spends one slack; run out and the line snaps.</p>
+      press <b>A</b> or <b>D</b> the way it goes. A <b>?</b> run hides in the spray: its direction follows the fish's habit (learn it
+      from catching that fish). A tired fish barely pulls: reel hard. Each strain or wrong run spends one slack; run out and the line snaps.</p>
   </>
 );
 
@@ -257,7 +257,7 @@ export function Fishing({ onBanked, onLoggedOut }: { onBanked: () => void; onLog
                   </div>
                 ))}
               </div>
-              {info?.radar && <p class="muted small">📡 Radar {info.radar.on ? `on (${info.radar.batteries} batteries)` : "off"}: set it up on Discord</p>}
+              {info?.radar && <p class="muted small">📡 Radar {info.radar.on ? `on (${info.radar.batteries} batteries)` : "off"}: not set up in the app yet</p>}
             </div>
           )}
           {info && info.quests.length > 0 && (
@@ -364,7 +364,7 @@ function CatchCard({ out, flashing, offer }: { out: Landed; flashing: boolean; o
       {c.haul.length > 1 && <div class="fishing-haul">{c.haul.map((i) => <span class="fishing-haul-item"><ItemChip item={i} /> {i.quantity}× {i.name}</span>)}</div>}
       {c.notes.map((n) => <p class="note">{n}</p>)}
       {out.reveals.map((r) => <p class="note muted">The hidden run went {r.was} (after {r.before}).</p>)}
-      {c.hallucination && <p class="note">🌀 {flashing ? <>You see numbers: <b class="display">{c.hallucination}</b> (remember them)</> : "The numbers fade… something shiny may bite on Discord."}</p>}
+      {c.hallucination && <p class="note">🌀 {flashing ? <>You see numbers: <b class="display">{c.hallucination}</b> (remember them)</> : "The numbers fade… something shiny may be down there."}</p>}
       {offer > 0 && <p class="note good">🪝 Double Hook! Press <b>Q</b> for a quick cast ({Math.ceil(offer)} s)</p>}
       <p class="muted small">Hold <b>Space</b> to cast again</p>
     </div>

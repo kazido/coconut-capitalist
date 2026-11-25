@@ -40,7 +40,7 @@ class UserRow(Base):
     purse: Mapped[int] = mapped_column(BigInteger, default=1000)  # bits on hand
     bank: Mapped[int] = mapped_column(BigInteger, default=0)  # bits that earn interest
     tokens: Mapped[int] = mapped_column(BigInteger, default=0)  # only used to rank up
-    luckbucks: Mapped[int] = mapped_column(BigInteger, default=100)  # fun currency: minigames, casino, cosmetics
+    luckbucks: Mapped[int] = mapped_column(BigInteger, default=100)  # fun currency: cosmetics, the weekly bonus
     # Unix timestamps of the last claim (see cococap.user.Cooldowns)
     work_cooldown: Mapped[float] = mapped_column(Float, default=0)
     daily_cooldown: Mapped[float] = mapped_column(Float, default=0)

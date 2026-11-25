@@ -4,8 +4,6 @@ import pkgutil
 
 import pytest
 
-import cococap.exts
-from cococap.constants import DISABLED_EXTENSIONS
 from cococap.models.skills.farming import Farm, Farming
 
 
@@ -16,13 +14,3 @@ def test_nested_skill_defaults_are_independent():
     assert Farm().plot_9.unlocked is False
 
 
-def _extension_modules():
-    for info in pkgutil.walk_packages(cococap.exts.__path__, "cococap.exts."):
-        if not info.ispkg and info.name not in DISABLED_EXTENSIONS:
-            yield info.name
-
-
-@pytest.mark.parametrize("module", sorted(_extension_modules()))
-def test_every_enabled_extension_imports(module):
-    """Catches the kind of breakage the Mongo migration left behind (renamed/removed names)."""
-    importlib.import_module(module)

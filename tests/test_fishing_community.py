@@ -10,7 +10,6 @@ from cococap.services import fishing_community as c
 from cococap.user import User
 from tests.conftest import reach_area
 from tests.test_fishing import cast_of
-from tests.test_hub import all_text, choose, click, find_button, hub, select_named
 
 REG = get_registry()
 RULES = REG.fishing
@@ -278,38 +277,5 @@ async def test_an_unfinished_goal_pays_nothing(db):
 
 
 # ---- the screen ---------------------------------------------------------------------------------------------------
-async def test_the_community_page_shows_the_book_and_goals_and_you_donate_from_a_menu(db, monkeypatch):
-    user = await angler(fish={"fish_marlin": 4, "fish_giant_squid": 1})
-    nav, inter = await hub("fishlog", tab="community")
-    text = all_text(nav)
-    assert "Community Book" in text and "This month's goals" in text and "Blue Marlin" in text
-    assert nav.screen.refresh_every  # redraws itself so you see everyone's progress
-    await choose(nav, inter, select_named(nav, "Donate a fish"), "fish_marlin")
-    assert "You gave 3" in all_text(nav) and await user.item_quantity("fish_marlin") == 1
 
 
-async def test_the_page_pays_what_you_are_owed_when_you_open_it(db):
-    donor = await angler(1, fish=full_book())
-    await fill_book([donor])
-    watcher = await angler(2)
-    nav, _ = await hub("fishlog", user_id=2, tab="community")
-    assert "community finished its book" in all_text(nav)
-    assert (await watcher.skill("fishing")).community_claimed == 1
-
-
-async def test_the_fishing_page_links_to_the_community(db):
-    user = await User.get(1)
-    nav, inter = await hub("fish")
-    assert not find_button(nav, "Collection").disabled
-    await click(nav, inter, "Collection")  # opens on Quests
-    nav.screen.tab = "community"
-    await nav.refresh(inter)
-    assert nav.screen.id == "fishlog" and nav.screen.tab == "community"
-    await click(nav, inter, "Back to fishing")
-    assert nav.screen.id == "fish"
-
-
-@pytest.mark.world
-async def test_before_cadrega_city_the_community_page_says_when_it_opens(db):
-    nav, _ = await hub("fishlog", tab="community")
-    assert "Cadrega City" in all_text(nav)

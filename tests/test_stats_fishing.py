@@ -7,7 +7,6 @@ from cococap.services import fishing as f
 from cococap.services import stats_fishing
 from cococap.services.stats import stat_pages
 from cococap.user import User
-from tests.test_hub import all_text, hub
 
 REG = get_registry()
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,9 +77,3 @@ def test_every_new_counter_is_written_in_services():
         assert f'"{name}"' in source, name
 
 
-async def test_the_fishing_page_is_one_of_the_stat_pages_and_the_tab_renders(db):
-    user, _, _ = await old_player()
-    pages = await stat_pages(user)
-    assert any(p.key == "fishing" for p in pages)
-    nav, _ = await hub("player", tab="stats")
-    assert "Economy" in all_text(nav)
