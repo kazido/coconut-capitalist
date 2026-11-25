@@ -34,6 +34,23 @@ flowers = 0.03
 tall_grass = 0.3
 clearings = 4
 
+# The cave (services/caves.py): floors of rock under the hub's cave mouth, a fresh layout every floor. Under it runs a real mine run
+# (configs/mining.toml: your mine's ore tables, pickaxe, pets and Mastery), broken a tile at a time instead of a row at a time.
+# Rock and ore take hits to break; every tile broken adds pressure (its hardness x pressure_scale) and may bring the roof down (the
+# run's collapse risk x risk_scale): a collapse loses part of the pack. A ladder up climbs out and banks the pack. Floor n digs rows
+# n x rows_per_floor of the mine (deeper floors: richer tables). TODO(balance)
+[cave]
+name = "The Cave"
+width = 26
+height = 20
+rock = 0.55             # the share of the floor that starts as rock (then smoothed into caverns)
+ore = 0.14              # the share of rock tiles that are ore veins
+rock_hits = 2
+ore_hits = 3
+pressure_scale = 0.45
+risk_scale = 0.25
+rows_per_floor = 3
+
 [tile.grass]
 name = "Grass"
 layer = "ground"

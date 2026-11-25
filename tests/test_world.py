@@ -53,12 +53,14 @@ async def chopper(uid: int) -> User:
 
 
 def _beside(v: world.Visit, kind: str) -> tuple[tuple[int, int], tuple[int, int]]:
-    """A node of `kind` and a walkable tile next to it."""
-    for (x, y), node in v.nodes.items():
-        if node.kind.id == kind:
-            for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                if world.walkable(v, x + dx, y + dy, REG):
-                    return (x + dx, y + dy), (x, y)
+    """A tile of `kind` (a node, a ladder...) and a walkable tile next to it."""
+    code = WORLD.tiles[kind].code
+    for y in range(v.map.height):
+        for x in range(v.map.width):
+            if v.map.object_at(x, y) == code and not (v.nodes.get((x, y)) and v.nodes[(x, y)].gone):
+                for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                    if world.walkable(v, x + dx, y + dy, REG):
+                        return (x + dx, y + dy), (x, y)
     raise AssertionError(f"no reachable {kind}")
 
 
@@ -147,3 +149,68 @@ async def test_a_swirl_opens_the_fight(db):
     v.swirls = {water: 10**12}
     r = await world.act(user, stand, water, Random(3), now=100.0)
     assert r.kind == "open" and r.opens == "swirl" and water not in v.swirls
+
+
+# ---- the cave (a mine run broken a tile at a time) ------------------------------------------------------------------------------
+from cococap.services import mining  # noqa: E402
+
+
+async def _in_the_cave(uid: int):
+    user = await User.get(uid)
+    await user.give_instance(PICK)
+    v = await world.enter(user, "cave", Random(5))
+    return user, v
+
+
+PICK = next(i.id for i in REG.items.values() if i.tool and i.tool.kind == "pickaxe")
+
+
+async def _break(user, v, kind: str, rng: Random) -> world.ActResult:
+    stand, at = _beside(v, kind)
+    while True:
+        r = await world.act(user, stand, at, rng)
+        if r.mined is not None:
+            return r
+
+
+async def test_breaking_cave_rock_adds_pressure_and_opens_the_tile(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))  # the roof holds
+    user, v = await _in_the_cave(1)
+    stand, at = _beside(v, "ore")
+    hits = 0
+    while (r := await world.act(user, stand, at, Random(1))).mined is None:
+        hits += 1
+    assert hits + 1 == WORLD.cave.ore_hits
+    assert v.run.danger > 0 and v.nodes[at].gone and world.walkable(v, *at, REG)
+    assert sum(v.run.haul.values()) >= 1  # the vein's ore is in the pack, not the bag yet
+
+
+async def test_climbing_out_banks_the_pack_once(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    user, v = await _in_the_cave(1)
+    await _break(user, v, "ore", Random(1))
+    pack = dict(v.run.haul)
+    stand, ladder = _beside(v, "ladder_up")
+    r = await world.act(user, stand, ladder, Random(1))
+    assert r.moved and r.banked is not None and world.visit_of(user.id).wild == ""
+    for item_id, n in pack.items():
+        assert await user.item_quantity(item_id) >= n
+    assert await world.bank_cave(user) is None  # nothing left to bank
+
+
+async def test_a_collapse_loses_part_of_the_pack(db, monkeypatch):
+    user, v = await _in_the_cave(1)
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    await _break(user, v, "ore", Random(1))
+    before = sum(v.run.haul.values())
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 1.0 / WORLD.cave.risk_scale))  # it comes down
+    r = await _break(user, v, "rock", Random(1))
+    assert r.mined.collapsed and r.banked is not None and r.moved
+    assert sum(r.banked.haul.values()) <= before
+
+
+async def test_the_ladder_down_goes_a_floor_deeper(db):
+    user, v = await _in_the_cave(1)
+    stand, ladder = _beside(v, "ladder_down")
+    r = await world.act(user, stand, ladder, Random(1))
+    assert r.moved and v.floor == 1 and v.run.depth == WORLD.cave.rows_per_floor

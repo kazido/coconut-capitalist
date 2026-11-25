@@ -12,13 +12,18 @@ import { useSettings } from "../settings";
 import { KeyButton, useKeys } from "../ui/keys";
 import { byCode, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
-interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number }
-interface VisitView { map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][] }
+interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean }
+interface Stack { id: string; name: string; quantity: number }
+interface CaveView { floor: number; pressure: number; risk: number; warning: string; pack: Stack[] }
+interface VisitView { map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null }
 interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
 interface ActView {
   kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; node: NodeView | null;
   reward: Reward | null; npc: { id: string; name: string; lines: string[] } | null;
   line: { bite_in: number; window: number } | null; swirls: [number, number][] | null;
+  cave: CaveView | null; visit: VisitView | null;
+  mined: { found: Stack[]; collapsed: boolean; lost: Stack[]; lifeline: boolean } | null;
+  banked: { outcome: string; items: Stack[]; xp: number; notes: string[] } | null;
 }
 interface CatchView { fish: { name: string; quantity: number }; size: number; xp: number; haul: { name: string; quantity: number }[]; bits: number; notes: string[] }
 
@@ -39,6 +44,9 @@ const HOW_TO = (
       talk to someone, use a station. Hold it to keep chopping.</p>
     <p>Or use the mouse: click a tile to walk there, click a tree or a person to walk up and act.</p>
     <p>Face the water and press <b>Space</b> to cast. When the bobber dips (<b>!</b>), press <b>Space</b> again to pull it up.</p>
+    <p>In the <b>cave</b>, break rock (a couple of hits) to dig your way through and ore veins for the pack. Every tile you break
+      adds pressure, and the roof may come down (the chance is always shown): that loses part of the pack. Take the ladder down for
+      richer ore, or the ladder up to climb out and keep everything.</p>
     <p>A <b>glowing</b> tree pays double. A <b>swirl</b> on the water is a big fish: it opens the full fishing fight.
       The trail north goes into woods that are different every time.</p>
   </>
@@ -82,6 +90,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number } | null>(null);
   const [soon, setSoon] = useState<string | null>(null);
   const [fishing, setFishing] = useState<"" | "waiting" | "bite">("");
+  const [cave, setCave] = useState<CaveView | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const low = useRef(lowEffects);
@@ -109,6 +118,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     s.nodes = new Map(v.nodes.map((n) => [k(n.x, n.y), n]));
     s.nodesAt = performance.now();
     s.swirls = new Set(v.swirls.map(([x, y]) => k(x, y)));
+    setCave(v.cave);
     const back = lastSpot && lastSpot.map === v.map.id + v.wild && walkable(...lastSpot.pos) ? lastSpot.pos : v.spawn;
     s.pos = [...back];
     s.from = [...back];
@@ -164,12 +174,13 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     const s = g.current;
     if (!inside(x, y)) return false;
     const m = s.visit!.map;
-    return !!s.ground.get(m.ground[y][x])?.walk && !!s.objects.get(m.objects[y][x])?.walk;
+    return !!s.ground.get(m.ground[y][x])?.walk && (!!s.objects.get(m.objects[y][x])?.walk || !!s.nodes.get(k(x, y))?.gone);
   };
   const actionable = (x: number, y: number) => {
     const s = g.current;
     if (!inside(x, y)) return false;
     const o = s.objects.get(s.visit!.map.objects[y][x]);
+    if (s.nodes.get(k(x, y))?.gone) return false;
     return !!(o?.opens || o?.skill || s.ground.get(s.visit!.map.ground[y][x])?.fish);
   };
 
@@ -221,6 +232,10 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         setNote(null);
       }
       if (r.swirls) s.swirls = new Set(r.swirls.map(([x, y]) => k(x, y)));
+      if (r.cave) setCave(r.cave);
+      if (r.mined) mined(r.mined, target);
+      if (r.banked) banked(r.banked);
+      if (r.visit) show(r.visit);
       if (r.kind === "open") opened(r);
     } catch (e) {
       if (e instanceof GameError) setNote({ text: e.message, bad: true });
@@ -240,6 +255,23 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     onBanked();
   };
 
+  const mined = (m: NonNullable<ActView["mined"]>, at: [number, number]) => {
+    if (m.collapsed) {
+      addLog(`The roof came down!${m.lost.length ? ` Lost ${m.lost.map((l) => `${l.name} ×${l.quantity}`).join(", ")}.` : ""}`, true);
+      return;
+    }
+    if (m.lifeline) addLog("The reactor held the roof (Lifeline): you dropped some of the pack.", true);
+    m.found.forEach((f, n) => g.current.pops.push({ x: at[0], y: at[1], text: `+${f.quantity} ${f.name}`, color: "#f2d36b", at: performance.now() + n * 180 }));
+    if (m.found.length) addLog(`Pack: ${m.found.map((f) => `${f.name} ×${f.quantity}`).join(", ")}`);
+  };
+
+  const banked = (b: NonNullable<ActView["banked"]>) => {
+    const got = b.items.map((i) => `${i.name} ×${i.quantity}`).join(", ") || "nothing";
+    addLog(`${b.outcome === "collapse" ? "Dug out of the rubble" : "Climbed out"} with ${got}  ·  +${b.xp} xp`, b.outcome === "collapse");
+    b.notes.forEach((n) => addLog(n, true));
+    onBanked();
+  };
+
   const opened = (r: ActView) => {
     const v = g.current.visit!;
     if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0 });
@@ -247,6 +279,8 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     else if (r.opens.startsWith("wild:")) enter(r.opens);
     else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
     else if (r.opens === "swirl") go("fishing");
+    else if (r.opens === "cave") enter("cave");
+    else if (r.opens === "ladder_down" || r.opens === "ladder_up") { /* the server moved you: r.visit */ }
     else setSoon(r.opens);
   };
 
@@ -332,6 +366,11 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         const sx = x * TILE - cx, sy = y * TILE - cy;
         drawTile(ctx, s.ground.get(m.ground[y][x]), sx, sy, TILE);
         const node = s.nodes.get(k(x, y));
+        if (node?.gone) { // broken rock: rubble you can walk on
+          ctx.fillStyle = "rgba(40, 36, 44, 0.55)";
+          for (const [rx, ry] of [[0.25, 0.6], [0.6, 0.35], [0.7, 0.7], [0.4, 0.3]]) ctx.fillRect(sx + TILE * rx, sy + TILE * ry, 5, 4);
+          continue;
+        }
         if (node && node.down_for - since > 0) { // a stump while it grows back
           ctx.fillStyle = "#6b4423";
           ctx.fillRect(sx + TILE * 0.38, sy + TILE * 0.55, TILE * 0.24, TILE * 0.2);
@@ -476,6 +515,15 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       <div class="world-hud">
         <div class="world-title display">{title}</div>
         {note && <div class={`world-note ${note.bad ? "error-text" : ""}`} onClick={() => setNote(null)}>{note.text}</div>}
+        {cave && (
+          <div class="world-cave">
+            <div class="row spread"><b>Floor {cave.floor}</b><span class={cave.risk >= 5 ? "error-text" : "muted"}>{cave.warning}</span></div>
+            <div class="world-pressure"><div style={{ width: `${cave.pressure}%` }} /></div>
+            <div class="small">Pressure {Math.round(cave.pressure)} · the roof may fall: <b>{cave.risk}%</b> per tile broken</div>
+            <div class="small muted">Pack: {cave.pack.length ? cave.pack.map((i) => `${i.name} ×${i.quantity}`).join(", ") : "empty"}</div>
+            <div class="small muted">Take the ladder up to climb out and keep the pack.</div>
+          </div>
+        )}
         <ul class="world-log">
           {log.map((l) => <li key={l.id} class={l.rare ? "rare" : ""}>{l.text}</li>)}
         </ul>
@@ -503,4 +551,4 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   );
 }
 
-const SOON: Record<string, string> = { farm: "Your farm", anvil: "The anvil", bench: "The workbench", cave: "The cave" };
+const SOON: Record<string, string> = { farm: "Your farm", anvil: "The anvil", bench: "The workbench" };

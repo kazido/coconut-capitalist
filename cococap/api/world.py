@@ -38,9 +38,30 @@ def map_view(m: HandMap) -> dict:
 
 
 def node_view(at: tuple[int, int], node: world.Node, now: float) -> dict:
-    hp, max_hp = (node.tree.hp, node.tree.max_hp) if node.tree else (1, 1)
-    return {"x": at[0], "y": at[1], "kind": node.kind.id, "rare": node.rare, "hp": hp, "max_hp": max_hp,
+    hp, max_hp = (node.tree.hp, node.tree.max_hp) if node.tree else (node.hits, node.max_hits) if node.max_hits else (1, 1)
+    return {"x": at[0], "y": at[1], "kind": node.kind.id, "rare": node.rare, "hp": hp, "max_hp": max_hp, "gone": node.gone,
             "down_for": max(0.0, node.down_until - now)}
+
+
+def cave_view(v: world.Visit) -> dict | None:
+    """The cave's numbers for the page: the floor, the pressure and the roof's chance per tile broken (always shown), the pack."""
+    run = v.run
+    if run is None:
+        return None
+    risk = run.risk * get_registry().world.cave.risk_scale
+    return {"floor": v.floor + 1, "pressure": round(run.danger, 1), "risk": round(risk * 100, 1), "warning": run.warning.name,
+            "pack": stack_views(run.haul)}
+
+
+def banked_view(summary) -> dict:
+    notes = []
+    if summary.part is not None:
+        notes.append(plain_text(smithing.part_line(summary.part)))
+    if summary.accessory is not None:
+        notes.append(plain_text(accessories.accessory_line(summary.accessory)))
+    if summary.wild_pet is not None:
+        notes.append(plain_text(pets.wild_banner(summary.wild_pet)))
+    return {"outcome": summary.outcome, "items": stack_views(summary.haul), "xp": summary.xp, "notes": notes}
 
 
 def visit_view(v: world.Visit, now: float) -> dict:
@@ -50,6 +71,7 @@ def visit_view(v: world.Visit, now: float) -> dict:
         "nodes": [node_view(at, n, now) for at, n in v.nodes.items()],
         "people": {k: npcs[i].name for k, i in v.map.npcs.items() if i in npcs},
         "swirls": [list(at) for at in v.swirls],
+        "cave": cave_view(v),
     }
 
 
@@ -107,12 +129,22 @@ async def act(body: Act, player: Player = Depends(current_user)) -> dict:
         now = _now()
         r = await world.act(player.user, body.pos, body.target, random.Random(), now=now)
         out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "node": None, "reward": None, "npc": None,
-                     "line": None, "swirls": None}
+                     "line": None, "swirls": None, "mined": None, "banked": None, "visit": None}
         if r.line is not None:  # when it bites and how long the bite lasts (never which fish: that shows once it is landed)
             c = r.line.cast
             out["line"] = {"bite_in": max(0.0, c.bite_at - now), "window": max(0.0, c.deadline - c.bite_at)}
         if r.opens == "swirl":
             out["swirls"] = [list(at) for at in world.visit_of(player.user.id).swirls]
+        v = world.visit_of(player.user.id)
+        out["cave"] = cave_view(v)
+        if r.mined is not None:
+            out["mined"] = {"found": stack_views(r.mined.found), "collapsed": r.mined.collapsed, "lost": stack_views(r.mined.lost),
+                            "lifeline": r.mined.lifeline}
+        if r.banked is not None:
+            out["banked"] = banked_view(r.banked)
+            await live.announce_drops(player.username, out["banked"]["items"])
+        if r.moved:
+            out["visit"] = visit_view(v, now)
         if r.node is not None:
             out["node"] = node_view(r.at, r.node, now)
         if r.npc:

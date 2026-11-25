@@ -615,6 +615,53 @@ class MineRun:
         self._require_live()
         self.outcome = "left"
 
+    # ---- the world's caves (services/caves.py): the same run, broken one tile at a time ------------------------------------------
+    def vein(self, depth: int) -> Cell:
+        """What an ore tile at this depth holds: a roll of the depth's table (the Fox's reroll too), never empty."""
+        table = self.tables[self.tier(depth)]
+        for _ in range(12):
+            rolled = self._roll(table)
+            if rolled:
+                break
+        else:  # (astronomically rare) the commonest ore of the tier
+            item = self.registry.item(table[-1])
+            rolled = (item.id, item.drop.min if item.drop else 1)
+        if self.rare_reroll and self.registry.item(rolled[0]).rarity < pets.RARE_FROM and self.rng.random() < self.rare_reroll:
+            again = self._roll(table)
+            rolled = again if again and self.registry.item(again[0]).rarity >= pets.RARE_FROM else rolled
+        return rolled[0], self._quantity(rolled[0], rolled[1], depth)
+
+    def break_tile(self, cell: Cell, *, pressure_scale: float, risk_scale: float) -> DigResult:
+        """Break one cave tile (a rock: `cell` None, or an ore vein). First the roof may come down: the run's risk times `risk_scale`
+        (a cave breaks many tiles where the shaft digs one row). Lifeline still holds it once. Then the tile's ore and the per-cell extras
+        (a scroll, a geode, Gold Rush), then its pressure: its hardness times `pressure_scale`."""
+        self._require_live()
+        d = self.rules.descent
+        self.last_risk, self.last_pressure = self.risk * risk_scale, self.danger
+        if self.rng.random() < self.risk * risk_scale:
+            if self.lifeline and self.lifeline_ready and not self.lifeline_fired:
+                self.lifeline_fired = True
+                saved = self._lose(d.lifeline_loss)
+                self.danger = min(self.danger, d.lifeline_pressure)
+                return DigResult(Counter(), lifeline=True, lifeline_lost=saved)
+            self.outcome = "collapse"
+            return DigResult(Counter(), collapsed=True, lost=self._lose(d.collapse_loss))
+        found: Counter[str] = Counter()
+        self.cells_mined += 1
+        if cell:
+            self.lodes += 1
+            found[cell[0]] += cell[1] * (3 if self.gold_rush and self.cells_mined % self.gold_rush == 0 else 1)
+        if scroll := scrolls.roll("mining", self.rng, self.registry):
+            found[scroll] += 1
+        if self.geode and self.rng.random() < self.geode:
+            found[self.rng.choice(self.geode_gems)] += 1
+        self.haul.update(found)
+        gain = self.hardness(cell) * self.site.hardness_mult * pressure_scale * self.growth_factor
+        self.danger = min(100.0, self.danger + gain)
+        if self.warning.name == d.warnings[-1].name:
+            self.reached_top = True
+        return DigResult(found)
+
 
 @dataclass(frozen=True)
 class RunSummary:
@@ -768,14 +815,16 @@ async def open_mines(user: User, registry: Registry | None = None) -> list[MineS
 
 
 async def start_run(user: User, rng: random.Random, registry: Registry | None = None, *, mine_type: MineType | str | None = None,
-                    location: str | None = None) -> MineRun:
+                    location: str | None = None, any_site: bool = False) -> MineRun:
     """Begin a mine. A full magnet is spent here; the pickaxe, reactor and gems shape the run. The kind of mine is rolled by weight
     (`mine_type` forces one, for tests) and shown on the mine page before you dig. `location` is the named mine (a mining location id) you dig in; it must be open
     to you, and None means the newest one you have opened."""
     reg = registry or get_registry()
     rules = reg.mining
     open_sites = await open_mines(user, reg)
-    if location is None:
+    if location is None and not open_sites and any_site:
+        site = rules.mines[0]  # the world's caves: an island with no mine of its own still has a cave (it digs the first mine's rock)
+    elif location is None:
         site = open_sites[-1]
     else:
         site = next((s for s in open_sites if s.id == location), None)

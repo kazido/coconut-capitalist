@@ -2519,8 +2519,24 @@ class WorldFishing(_Data):
     swirl_seconds: float = Field(default=90.0, gt=0)  # a swirl moves after this long
 
 
+class CaveWild(_Data):
+    """The cave under a hub's cave mouth (services/caves.py)."""
+
+    name: str
+    width: int = Field(ge=12, le=120)
+    height: int = Field(ge=12, le=120)
+    rock: float = Field(ge=0, le=0.8)
+    ore: float = Field(ge=0, le=1)
+    rock_hits: int = Field(ge=1)
+    ore_hits: int = Field(ge=1)
+    pressure_scale: float = Field(gt=0)
+    risk_scale: float = Field(gt=0, le=1)
+    rows_per_floor: int = Field(ge=1)
+
+
 class WorldRules(_Data):
     tiles: dict[str, TileKind]
+    cave: CaveWild | None = None
     fishing: WorldFishing = Field(default_factory=WorldFishing)
     rare_bonus: float = Field(default=1.0, ge=0)
     forest: ForestWild | None = None

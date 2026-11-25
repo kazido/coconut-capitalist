@@ -84,3 +84,34 @@ def forest(rules: WorldRules, area_id: str, rng: random.Random) -> HandMap:
     objects[h - 2][w // 2] = c["none"]
     return HandMap(id="wild_forest", area=area_id, name=f.name, width=w, height=h, ground=["".join(r) for r in ground],
                    objects=["".join(r) for r in objects], spawn=(w // 2, h - 2))
+
+
+def cave(rules: WorldRules, area_id: str, rng: random.Random, *, floor: int, last: bool) -> HandMap:
+    """One cave floor: caverns smoothed out of random rock, ore veins in the rock, a ladder up by where you arrive (bottom left) and a
+    ladder down in the far corner (none on the last floor). Rock is all breakable (only the edge is cliff), so every tile can be reached."""
+    cv = rules.cave
+    c = _codes(rules)
+    w, h = cv.width, cv.height
+    rock = [[rng.random() < cv.rock for _ in range(w)] for _ in range(h)]
+    def around(x: int, y: int) -> int:  # rock neighbours (past the edge counts as rock, so caverns don't leak out)
+        return sum(not (0 <= yy < h and 0 <= xx < w) or rock[yy][xx]
+                   for yy in range(y - 1, y + 2) for xx in range(x - 1, x + 2) if (xx, yy) != (x, y))
+
+    for _ in range(3):  # smooth into caverns: rock stays with 4+ rock neighbours, open ground fills in with 5+
+        rock = [[around(x, y) >= (4 if rock[y][x] else 5) for x in range(w)] for y in range(h)]
+    spawn, down = (3, h - 3), (w - 4, 2)
+    for cx, cy in (spawn, down):
+        for yy in range(cy - 1, cy + 2):
+            for xx in range(cx - 1, cx + 2):
+                rock[yy][xx] = False
+    ground = ["".join(c["cliff"] if x in (0, w - 1) or y in (0, h - 1) else c["stone_floor"] for x in range(w)) for y in range(h)]
+    objects = [[c["none"]] * w for _ in range(h)]
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if rock[y][x]:
+                objects[y][x] = c["ore"] if rng.random() < cv.ore else c["rock"]
+    objects[spawn[1] + 1][spawn[0] - 1] = c["ladder_up"]
+    if not last:
+        objects[down[1]][down[0]] = c["ladder_down"]
+    return HandMap(id=f"cave_{floor}", area=area_id, name=f"{cv.name}: floor {floor + 1}", width=w, height=h, ground=ground,
+                   objects=["".join(r) for r in objects], spawn=spawn)

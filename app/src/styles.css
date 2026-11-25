@@ -365,3 +365,6 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-bite { position: absolute; left: 50%; top: var(--s4); transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 8px 16px;
   border-radius: var(--r-sm); font-size: var(--t-md); display: flex; gap: var(--s2); align-items: center; }
 .world-bite.on { color: var(--accent); font-family: var(--font-display); }
+.world-cave { pointer-events: auto; background: rgba(0,0,0,0.7); padding: 8px 12px; border-radius: var(--r-sm); display: flex; flex-direction: column; gap: 4px; }
+.world-pressure { height: 8px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; }
+.world-pressure > div { height: 100%; background: linear-gradient(90deg, #7cc65e, #f2b705 50%, #e0475a); }
