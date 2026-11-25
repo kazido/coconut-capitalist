@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { get, post } from "../api";
 import { go } from "../router";
+import { openSidebar } from "../Sidebar";
 import { SKILLS, skillInfo } from "../skills";
 import type { Icon as IconData, Item, Me } from "../types";
 import { Icon } from "../ui/Icon";
@@ -198,7 +199,7 @@ function Scenes() {
       {scenes.map((s) => (
         <button onClick={() => go(s.page!)}><Icon art={s.art} icon={{ url: null, text: s.glyph }} size={22} /> {s.name}</button>
       ))}
-      <button onClick={() => go("inventory")}><Icon art={["ui_bag"]} size={24} /> Inventory</button>
+      <button onClick={() => openSidebar("inventory")}><Icon art={["ui_bag"]} size={24} /> Inventory</button>
       <button onClick={() => go("editor")}><Icon art={["ui_world"]} size={24} /> Map Editor</button>
       <button onClick={() => go("scene")} title="The painted island scene (retired as the home screen)"><Icon art={["ui_wave"]} size={24} /> Island scene</button>
     </div>

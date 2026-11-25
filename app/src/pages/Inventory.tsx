@@ -3,7 +3,7 @@
 // calm ring. Keys: arrows move, 1-9 pick a tab, / searches, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { apiUrl, get, LoggedOut } from "../api";
-import { go } from "../router";
+import { openSidebar } from "../Sidebar";
 import type { Item } from "../types";
 import { Icon, ItemIcon, Stars } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
@@ -80,7 +80,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
 
   const index = Math.max(0, shown.findIndex((i) => i.id === selected));
   const current = shown.length ? shown[index] : null;
-  const pick = (item: Item | undefined) => item && go("inventory", item.id, true);
+  const pick = (item: Item | undefined) => item && openSidebar("inventory", item.id);
 
   // keep a selection: the first card when nothing (or something now hidden) is selected
   useEffect(() => { if (shown.length && !shown.some((i) => i.id === selected)) pick(shown[0]); }, [shown]);

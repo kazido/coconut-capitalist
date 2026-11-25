@@ -578,14 +578,24 @@ select { padding-right: 30px; background-position: right 8px center; }
 .inv-rail-btn { height: 56px; gap: 2px; }
 .inv-rail { gap: 4px; }
 
-/* ---- the menu is a drawer on the left third of the screen (the island stays visible), like chat on the right ---- */
-.page-over.menu-drawer { inset: 0 auto 0 0; width: clamp(512px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
-.page-over.menu-drawer .page-over-body { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; border: none; border-right: 4px solid var(--c0); border-radius: 0; box-shadow: var(--shadow-3); }
-.page-over.menu-drawer .page-content { flex: 1; min-height: 0; overflow-y: auto; }
-.page-over.menu-drawer.fade-in { animation-name: drawer-in; }
-.page-over.menu-drawer.fade-out { animation-name: drawer-out; }
-@keyframes drawer-in { from { transform: translateX(-100%); } }
-@keyframes drawer-out { to { transform: translateX(-100%); } }
+/* ---- the sidebar (Sidebar.tsx): a 400px overlay on the right edge; the game under it never moves ---- */
+.sidebar { position: absolute; z-index: 30; top: 0; right: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; background: var(--bg);
+  border-left: 4px solid var(--c0); box-shadow: var(--shadow-3); animation: sidebar-in 140ms ease-out both; }
+.sidebar.out { animation: sidebar-out 140ms ease-in both; pointer-events: none; }
+@keyframes sidebar-in { from { transform: translateX(100%); } }
+@keyframes sidebar-out { to { transform: translateX(100%); } }
+.low-effects .sidebar, .low-effects .sidebar.out { animation: none; }
+.sidebar-tabs { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: var(--s1); padding: var(--s2); border-bottom: 1px solid var(--line); }
+.sidebar-content { flex: 1; min-height: 0; overflow-y: auto; animation: content-in 140ms ease-out both; }
+.low-effects .sidebar-content { animation: none; }
+.sidebar-hint { padding: var(--s1) var(--s3); border-top: 1px solid var(--line); text-align: center; }
+.sidebar .menu-tab { height: 56px; padding: 2px; font-size: 10px; }
+.foe-list { display: flex; flex-direction: column; gap: var(--s2); margin-top: var(--s3); }
+.foe { padding: var(--s2); }
+.foe-head { display: grid; grid-template-columns: 48px 1fr auto; gap: var(--s2); align-items: center; width: 100%; height: 56px; text-align: left; background: none; border: none; }
+.foe-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s1); margin: var(--s2) 0; }
+.foe-drops { list-style: none; margin: 0; padding: 0; }
+.foe-drops li { display: flex; justify-content: space-between; }
 .menu-tabs { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: var(--s1); align-items: center; border-radius: 0; }
 .menu-tab { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--t-xs); height: 56px; }
 .menu-tab { border: 4px solid transparent; }
@@ -650,3 +660,4 @@ select { padding-right: 30px; background-position: right 8px center; }
 .dev { display: flex; flex-direction: column; gap: var(--s1); }
 .tabs-row { display: grid; grid-template-columns: repeat(2, 112px); gap: var(--s2); }
 .tabs-row .tab { width: 100%; height: 43px; }
+.sidebar .skill-cards { grid-template-columns: minmax(0, 1fr); }

@@ -1,6 +1,6 @@
 // Settings: the server address, key hints, the low-effects switch, and the type sheet (pick the game's fonts).
 import { ServerField } from "../App";
-import { go } from "../router";
+import { openSidebar } from "../Sidebar";
 import { defaultSettings, updateSettings, useSettings } from "../settings";
 import { Key } from "../ui/keys";
 import { TypeSheet } from "./TypeSheet";
@@ -12,8 +12,8 @@ export function SettingsPage({ tab }: { tab: string | null }) {
       <div class="row spread">
         <h1 class="display">Settings</h1>
         <div class="tabs-row">
-          <button class={`tab ${current === "general" ? "active" : ""}`} onClick={() => go("settings", null, true)}>General</button>
-          <button class={`tab ${current === "type-sheet" ? "active" : ""}`} onClick={() => go("settings", "type-sheet", true)}>Type sheet</button>
+          <button class={`tab ${current === "general" ? "active" : ""}`} onClick={() => openSidebar("settings", null)}>General</button>
+          <button class={`tab ${current === "type-sheet" ? "active" : ""}`} onClick={() => openSidebar("settings", "type-sheet")}>Type sheet</button>
         </div>
       </div>
       {current === "general" ? <General /> : <TypeSheet />}

@@ -1,10 +1,10 @@
-// A tiny hash router (#/mine, #/inventory/fish_cod): works the same in the browser, a hosted build and the Mac app (no server
+// A tiny hash router (#/mine, #/location/graveyard): works the same in the browser, a hosted build and the Mac app (no server
 // routes needed). Pages are listed in ORDER so a page transition knows whether it is going deeper (slide left) or back.
 import { useEffect, useState } from "preact/hooks";
 import { settings } from "./settings";
 
-export type Page = "map" | "world" | "mine" | "fishing" | "inventory" | "tools" | "skills" | "settings" | "dev" | "editor" | "scene" | "location";
-export const ORDER: Page[] = ["world", "map", "mine", "fishing", "inventory", "tools", "skills", "settings", "dev", "editor", "scene", "location"];
+export type Page = "map" | "world" | "mine" | "fishing" | "editor" | "scene" | "location";
+export const ORDER: Page[] = ["world", "map", "mine", "fishing", "editor", "scene", "location"];
 
 /** The old top-down World is hidden unless the devWorld setting is on; "world" then means the home scene, Slime Hill (the Map is one key away). */
 const resolve = (page: Page): Page => (page === "world" && !settings().devWorld ? "location" : page);
@@ -17,7 +17,6 @@ export interface Route {
 
 export function parse(hash: string = location.hash): Route {
   const [page, arg] = hash.replace(/^#\/?/, "").split("/");
-  if (page === "type-sheet") return { page: "settings", arg: "type-sheet" }; // the "hidden" route to the font picker
   const target = resolve((ORDER as string[]).includes(page) ? (page as Page) : "world"); // (the island is home)
   return { page: target, arg: arg ? decodeURIComponent(arg) : target === "location" ? HOME : null };
 }

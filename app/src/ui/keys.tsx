@@ -2,7 +2,8 @@
 // layer gets a key first, so a scene's Space never fights the shell's keys. A `modal` layer (a dialog, the key sheet) swallows every key
 // it does not use. Every binding has a label, so the `?` key sheet and the on-screen hints are always right.
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { createContext } from "preact";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { useSettings } from "../settings";
 
 export interface Binding {
@@ -94,10 +95,14 @@ if (typeof window !== "undefined") {
  * Register key bindings while this component is on screen. The bindings are read fresh on every key press, so they can close over
  * the latest state without re-registering.
  */
+/** True inside the sidebar: its pages answer only to the mouse (their own keys are off, so the game's keys keep working), and no key caps show. */
+export const KeysOff = createContext(false);
+
 export function useKeys(group: string, bindings: Binding[], opts: { modal?: boolean; global?: boolean; active?: boolean } = {}): void {
   const latest = useRef(bindings);
   latest.current = bindings;
-  const active = opts.active ?? true;
+  const off = useContext(KeysOff) && !opts.modal; // (a dialog inside the sidebar still takes its keys)
+  const active = (opts.active ?? true) && !off;
   useEffect(() => {
     if (!active) return;
     const layer: Layer = { id: nextId++, group, modal: !!opts.modal, global: !!opts.global, bindings: () => latest.current };
@@ -131,7 +136,8 @@ export function useActiveKeys(): { group: string; bindings: Binding[] }[] {
 /** A key cap. Hidden when the player turns key hints off (unless `always`, e.g. on the key sheet itself). */
 export function Key({ k, always = false }: { k: string; always?: boolean }) {
   const { keyHints } = useSettings();
-  if (!keyHints && !always) return null;
+  const off = useContext(KeysOff);
+  if ((!keyHints || off) && !always) return null;
   return <kbd class="key">{keyName(k)}</kbd>;
 }
 

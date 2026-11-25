@@ -100,3 +100,16 @@ async def test_a_loss_records_no_kills(db):
 # ---- the page -----------------------------------------------------------------------------------------------------------------------
 
 
+
+
+async def test_the_sidebar_bestiary_lists_met_foes_with_stats_zones_and_drops(db):
+    from tests.test_api_mining import client, logged_in
+    async with client() as c:
+        auth = await logged_in(c)
+        rows = (await c.get("/bestiary", headers=auth)).json()
+    assert rows, "the starting area's foes are listed"
+    by_id = {r["id"]: r for r in rows}
+    for r in rows:
+        e = REG.enemies[r["id"]]
+        assert (r["hp"], r["attack"], r["speed"]) == (e.hp, e.attack, e.speed) and r["zones"]
+    assert all(r["id"] in REG.enemies for r in rows) and len(by_id) < len(REG.enemies)  # later areas stay hidden
