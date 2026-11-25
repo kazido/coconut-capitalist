@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Play Coconut Capitalist on this Mac: start the game server on the dev save (data/dev.db), then open the app.
+#
+#   ./play            the Mac app (Tauri, dev mode: edits to app/src show up live)
+#   ./play browser    the same app in your browser at http://localhost:5173
+#   ./play built      the last built Mac app (app/src-tauri/target/debug/bundle/macos); build it with: npm --prefix app run mac
+#
+# Needs: the Python venv (PYTHON, default the master checkout's .venv), Node, and Rust for the Mac app.
+# Never point this at data/cococap.db: that is the live save the bot runs on.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PYTHON="${PYTHON:-/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python}"
+export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
+export DATABASE_PATH="data/dev.db"
+MODE="${1:-app}"
+
+[ -f "$DATABASE_PATH" ] || { echo "No $DATABASE_PATH: copy a save there first (cp ../coconut-capitalist/data/cococap.db data/dev.db)."; exit 1; }
+[ -d app/node_modules ] || npm --prefix app install
+
+server_up() { curl -fsS http://127.0.0.1:8765/health >/dev/null 2>&1; }
+if server_up; then
+  echo "The game server is already running."
+else
+  echo "Starting the game server on $DATABASE_PATH ..."
+  "$PYTHON" -m cococap.api &
+  SERVER=$!
+  trap 'kill $SERVER 2>/dev/null || true' EXIT
+  for _ in $(seq 1 60); do server_up && break; sleep 0.5; done
+  server_up || { echo "The game server did not start."; exit 1; }
+fi
+
+case "$MODE" in
+  browser) (sleep 2 && open http://localhost:5173) & npm --prefix app run dev ;;
+  built)   open -W "app/src-tauri/target/debug/bundle/macos/Coconut Capitalist.app" ;;
+  *)       npm --prefix app run tauri -- dev ;;
+esac

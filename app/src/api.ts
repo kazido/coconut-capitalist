@@ -1,6 +1,9 @@
 // Talks to the game server (coconut-capitalist/cococap/api). Every rule lives on the server; this only sends what the player did.
 
-export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8765";
+import { settings } from "./settings";
+
+/** The game server's address: a setting (Settings page), so the same build can talk to a local or a hosted server. */
+export const apiUrl = (): string => settings().apiUrl.replace(/\/+$/, "");
 export const API_VERSION = 1; // must match cococap/api/app.py API_VERSION
 
 const TOKEN_KEY = "cococap.token";
@@ -31,7 +34,7 @@ export async function call<T>(method: "GET" | "POST", path: string, body?: unkno
   const token = savedToken();
   let response: Response;
   try {
-    response = await fetch(API_URL + path, {
+    response = await fetch(apiUrl() + path, {
       method,
       headers: {
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
@@ -57,5 +60,5 @@ export const get = <T>(path: string) => call<T>("GET", path);
 export const post = <T>(path: string, body: unknown = {}) => call<T>("POST", path, body);
 
 export function liveUrl(): string {
-  return API_URL.replace(/^http/, "ws") + "/ws?token=" + encodeURIComponent(savedToken() ?? "");
+  return apiUrl().replace(/^http/, "ws") + "/ws?token=" + encodeURIComponent(savedToken() ?? "");
 }

@@ -6,13 +6,15 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from cococap.api import auth, live, mining, player
+from cococap.api import auth, items, live, mining, player
 from cococap.errors import GameRuleError
 
 API_VERSION = 1  # bumped when a change would break an older client, so the client can say "please update"
 
-# The Vite dev server; Tauri and a hosted build add theirs through the env var (comma separated).
-DEFAULT_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173")
+# The Vite dev server and the Tauri app's own page (Mac: tauri://localhost, Windows: http(s)://tauri.localhost). A hosted
+# browser build adds its site through the env var (comma separated).
+DEFAULT_ORIGINS = ("http://localhost:5173", "http://127.0.0.1:5173", "tauri://localhost", "http://tauri.localhost",
+                   "https://tauri.localhost")
 
 
 def allowed_origins() -> list[str]:
@@ -37,7 +39,7 @@ def create_app() -> FastAPI:
         # Anything else is a bug and falls through to FastAPI's plain 500.
         return JSONResponse(status_code=400, content={"error": str(exc)})
 
-    for router in (auth.router, player.router, mining.router, live.router):
+    for router in (auth.router, player.router, items.router, mining.router, live.router):
         app.include_router(router)
 
     @app.get("/health")
