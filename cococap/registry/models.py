@@ -2572,11 +2572,16 @@ class WorldRules(_Data):
     forest: ForestWild | None = None
     npcs: dict[str, Npc] = Field(default_factory=dict)
     maps: dict[str, HandMap] = Field(default_factory=dict)
+    start_map: str = ""  # the map a new player spawns into (its area's hub); "" = the first map of that area
 
     def by_code(self, layer: str) -> dict[str, TileKind]:
         return {t.code: t for t in self.tiles.values() if t.layer == layer}
 
     def hub_of(self, area_id: str) -> HandMap | None:
+        # The start_map (world.toml [rules]) wins for its own area; otherwise the first map of the area.
+        start = self.maps.get(self.start_map)
+        if start is not None and start.area == area_id:
+            return start
         return next((m for m in self.maps.values() if m.area == area_id), None)
 
     def problems(self, m: HandMap, area_ids: set[str] | None = None) -> list[str]:

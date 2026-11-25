@@ -13,6 +13,8 @@
 # `color` is the map editor's fallback swatch; the art is app/public/art/tiles/<id>.png (scripts/make_tiles.py).
 
 [rules]
+# The hub a player spawns into (a map id in configs/maps/). Set to the test grounds for mechanics testing; "slime_hill_hub" is the real start.
+start_map = "test_grounds"
 rare_bonus = 1.0  # a glowing node pays this much more (+100%) until its own minigame is built. TODO(balance)
 # Working a node (docs/plans/app-world.md, "each skill gets its own key game"): click it to walk up and engage it. A slow AUTO-SWING
 # (every `auto_swing` seconds) keeps working while you only chat; the keys are much faster (Space). A hit sooner than `min_gap`
