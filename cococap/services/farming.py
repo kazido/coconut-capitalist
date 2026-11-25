@@ -383,15 +383,17 @@ async def buy_plot(user: User, number: int, registry: Registry | None = None) ->
 
 
 async def plant(
-    user: User, number: int, seed_id: str, now: float | None = None, registry: Registry | None = None, rng: random.Random | None = None
+    user: User, number: int, seed_id: str, now: float | None = None, registry: Registry | None = None, rng: random.Random | None = None,
+    *, any_zone: bool = False,
 ) -> None:
+    """Sow a seed. `any_zone`: the world's farm on an island with no field of its own still farms (field 1)."""
     reg, now = registry or get_registry(), now if now is not None else time.time()
     seed = reg.find_item(seed_id)
     if seed is None or seed.seed is None:
         raise FarmingError("That isn't a seed.")
     if not 1 <= number <= PLOTS:
         raise FarmingError("There is no such plot.")
-    zone = await current_zone(user, reg)
+    zone = await current_zone(user, reg) or (1 if any_zone else 0)
     if zone == 0:
         raise FarmingError((await areas.next_location_hint(user, "farming", reg)) or "There is no farming here.")
     if not grows_in(seed_id, zone, reg):
