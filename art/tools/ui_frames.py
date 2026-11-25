@@ -1,6 +1,6 @@
 """9-slice pixel frames for the app's UI (panels, buttons, tiles, menus), drawn in code in the 16-colour palette (docs/UI.md).
 
-    .venv/bin/python -m art.ui_frames [--sheet]
+    .venv/bin/python -m art.tools.ui_frames [--sheet]
 
 Each frame is a 24x24 source: 8px corners, 8px edges (stretched), 8px centre. `nine_slice` builds any size from it. --sheet writes a
 review sheet to art/out/sheets/ui_frames.png (4x). Light comes from the top-left, outline is c0, like the item art.
@@ -154,6 +154,6 @@ def export(out: Path) -> None:
 
 if __name__ == "__main__":
     if "--export" in sys.argv:
-        export(Path(__file__).parent.parent / "app" / "public" / "ui")
+        export(Path(__file__).resolve().parents[2] / "app" / "public" / "ui")
     if "--sheet" in sys.argv:
-        sheet(Path(__file__).parent / "out" / "sheets" / "ui_frames.png")
+        sheet(Path(__file__).resolve().parents[1] / "out" / "sheets" / "ui_frames.png")

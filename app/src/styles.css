@@ -341,7 +341,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .map-editor-canvas canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
 .map-palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: var(--s2); }
 .map-swatch { padding: 2px; aspect-ratio: 1; }
-.map-swatch img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.map-swatch img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; image-rendering: pixelated; display: block; }
 .map-swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 
 /* ---- World (pages/World.tsx) ---- */
@@ -373,9 +373,13 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-banner-sub { pointer-events: auto; }
 
 /* the talk box: the bottom quarter, portrait on the left */
+/* framed with the Dark Ages UI pack's ornate border (ui/dark_panel.png: 96px, 32px slices); delete this border-image line to go back to glass */
 .world-dialogue { position: absolute; left: var(--s3); right: var(--s3); bottom: var(--s3); min-height: 25%; display: flex; gap: var(--s3);
-  background: var(--glass); border: 1px solid var(--glass-line); border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,255,255,0.04); padding: var(--s3); cursor: pointer; }
+  background: none; border: 0; border-style: solid; border-width: 32px; border-image: url("/ui/dark_panel.png") 32 fill / 32px stretch; border-radius: 0;
+  image-rendering: pixelated; padding: 0; cursor: pointer; }
+
+/* Pixel RPG Cursors pack: an hourglass while the server is slow to answer (api.ts adds html.busy) */
+html.busy, html.busy * { cursor: url("/ui/cursor_wait.png") 16 16, wait !important; }
 .world-dialogue-portrait { flex: none; width: 128px; height: 128px; align-self: center; border-radius: 10px; background: var(--panel-2);
   border: 1px solid var(--glass-line); display: grid; place-items: center; overflow: hidden; }
 .world-dialogue-portrait img { width: 112px; height: 112px; image-rendering: pixelated; }
@@ -534,7 +538,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-combo-time > div { height: 100%; background: var(--c8); animation: combo-drain linear forwards; }
 @keyframes combo-drain { from { width: 100%; } to { width: 0; } }
 
-/* ---- pixel frames (docs/UI.md): 9-slice sprites from art/ui_frames.py (npm run export-ui re-exports), 8px slices shown 1:1 ---- */
+/* ---- pixel frames (docs/UI.md): 9-slice sprites from art/tools/ui_frames.py (npm run export-ui re-exports), 8px slices shown 1:1 ---- */
 button, select, input:not([type="checkbox"]), .inv-search {
   border-style: solid; border-width: 8px; border-color: transparent; image-rendering: pixelated; box-shadow: none;
 }

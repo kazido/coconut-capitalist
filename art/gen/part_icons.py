@@ -1,7 +1,7 @@
 """Smithing part icons: one drawing per part type (Base, Trim, Accent), tinted by tier with the shared TIERS ramps.
 
 24 emoji: part_<type>_t<n>, n = 1..8 (docs/plans/tools-smithing.md, Art). Parts are items like any other, so each
-sits in the rarity frame (art/rarity_style.py) of its rarity, and a part's tier IS its rarity (1 Common .. 8 Celestial). Every part uses the 4 letters P p q Q
+sits in the rarity frame (art/fx/rarity_style.py) of its rarity, and a part's tier IS its rarity (1 Common .. 8 Celestial). Every part uses the 4 letters P p q Q
 (light -> dark) = TIERS[n], so a tier-3 part has exactly the colour a tier-3 head or handle has on a tool.
   base    an ingot block: the working end a tool is forged from
   trim    a wrapped grip: what you hold

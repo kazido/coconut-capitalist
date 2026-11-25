@@ -3,7 +3,7 @@
 Faces: "core" (a dark plate with two white eyes), "skull" (a pale skull with dark sockets) and "eyes" (just two dark eyes), plus
 "fang", "cyclops", "visor" and "sleepy" (plate faces) and the skull shapes "horned", "grin" and "slim".
 An optional `accent` colour makes the flame dual-toned: the tip is the accent and it melts into the base colour.
-The shape is tall and narrow (10 wide) on purpose: the round wisps in art/wisp.py looked too fat. Frames differ only in which
+The shape is tall and narrow (10 wide) on purpose: the round wisps in art/fx/wisp.py looked too fat. Frames differ only in which
 tongues of the flame are tall and where the embers float, so a list of them is calm and a single one still reads when it is still."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import math
 from PIL import Image
 
 from art.palette import RGBA, WHITE, mix, outline_color, rgb
-from art.wisp import ramp
+from art.fx.wisp import ramp
 
 FACES = ("core", "skull", "eyes", "fang", "cyclops", "visor", "sleepy", "horned", "grin", "slim")
 FRAMES = 4

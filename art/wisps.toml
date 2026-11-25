@@ -2,7 +2,7 @@
 #
 # kind = "flame" (the pets' look): a slim flame with a face plate and four flicker frames, frameless and without an outline.
 #   face = "core" (dark plate, white eyes) | "skull" | "eyes";  base = the flame colour;  embers = false for no floating sparks.
-# otherwise: a silhouette (art/wisp.py SHAPES) + one base colour; shading, eyes and plum outline are automatic.
+# otherwise: a silhouette (art/fx/wisp.py SHAPES) + one base colour; shading, eyes and plum outline are automatic.
 #   inverted = dark body, bright rim, white eyes (the ghostly ones). Add `rarity = 1-7` to put one in a cell.
 #
 # The `pet_<id>` entries below are the 25 pets (pet ids stay the old animal ids in the DB;

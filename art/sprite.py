@@ -2,7 +2,7 @@
 
 Sources (see docs/DESIGN.md, "Emoji art pipeline"):
   art/sprites/<category>.toml   hand-authored: [name] palette = {letter = "#hex"}, rows = [16 x 16 chars], optional frames
-  art/wisps.toml                generated: [name] shape, base, inverted (art/wisp.py)
+  art/wisps.toml                generated: [name] shape, base, inverted (art/fx/wisp.py)
   art/sources/<name>/           the owner's own emoji, extracted: frame_NN.png (16x16) + meta.toml (ms = [..], framed = bool)
   art/mappings/raven.toml       third-party icons, LOCAL ONLY: item_id = [row, col] into the pack's 16x16 sheet
 """
@@ -16,14 +16,14 @@ from pathlib import Path
 from PIL import Image
 
 from art.palette import ART_DIR, rgb
-from art.wisp import render_wisp
+from art.fx.wisp import render_wisp
 
 NAME_RE = re.compile(r"^[a-z0-9_]{2,32}$")  # Discord emoji names
 GRID = 16
 RAVEN_SHEET = "Full Spritesheet/16x16.png"
 
 
-SHINE_MIN_RARITY = 9  # off: the rarity outline's gleam (art/rarity_style.py) replaced the old shine
+SHINE_MIN_RARITY = 9  # off: the rarity outline's gleam (art/fx/rarity_style.py) replaced the old shine
 
 
 class SpriteError(ValueError):
@@ -105,11 +105,11 @@ def load_wisps(path: Path) -> list[Sprite]:
     out = []
     for name, d in _read(path).items():
         _check_name(name, str(path))
-        if d.get("kind") == "flame":  # slim flame wisps (art/flame.py): animated; with `rarity` they get the item rarity outline
-            from art.flame import FRAME_MS, render_flame_frames
+        if d.get("kind") == "flame":  # slim flame wisps (art/fx/flame.py): animated; with `rarity` they get the item rarity outline
+            from art.fx.flame import FRAME_MS, render_flame_frames
 
-            if d.get("special") == "seraph":  # the one Celestial pet: angelic white-gold fire (art/flame.py)
-                from art.flame import SERAPH_MS, render_seraph_frames
+            if d.get("special") == "seraph":  # the one Celestial pet: angelic white-gold fire (art/fx/flame.py)
+                from art.fx.flame import SERAPH_MS, render_seraph_frames
 
                 frames = render_seraph_frames()
                 out.append(Sprite(name, "wisps", frames, [SERAPH_MS] * len(frames), True, _check_rarity(d["rarity"], name), False))
@@ -159,7 +159,7 @@ def load_sources(root: Path) -> list[Sprite]:
             raise SpriteError(f"{d}: meta.toml ms needs {len(frames)} entries")
         framed = bool(meta.get("framed", False))
         if (name != d.name or d.name in _item_ids()) and meta.get("restyle", True):  # the owner's item art gets the shared refresh (outline, richer colour, specular)
-            from art.restyle import restyle_frames
+            from art.fx.restyle import restyle_frames
 
             frames = restyle_frames(frames)
             if framed and not meta.get("over_border", False):  # the outline must not reach the cell's border ring (unless the art asks to, e.g. implosion's burst)
@@ -285,9 +285,9 @@ def load_all(art_dir: Path = ART_DIR) -> list[Sprite]:
         if s.name in seen:
             raise SpriteError(f"duplicate sprite name {s.name!r} ({seen[s.name]} and {s.category})")
         seen[s.name] = s.category
-    for s in sprites:  # the top rarities get a gentle shine (art/shine.py); art with its own animation keeps it
+    for s in sprites:  # the top rarities get a gentle shine (art/fx/shine.py); art with its own animation keeps it
         if s.framed and len(s.frames) == 1 and s.rarity >= SHINE_MIN_RARITY and s.category != "wisps":
-            from art.shine import shine_frames
+            from art.fx.shine import shine_frames
 
             s.frames, s.ms = shine_frames(s.frames[0])
     return sorted(sprites, key=lambda s: (s.category, s.name))

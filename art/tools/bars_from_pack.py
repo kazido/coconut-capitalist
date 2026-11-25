@@ -1,6 +1,6 @@
 """Cut the pixel UI pack's bars into emoji segments (left end, middle, right end) in four colours.
 
-    .venv/Scripts/python.exe -m art.bars_from_pack
+    .venv/Scripts/python.exe -m art.tools.bars_from_pack
 
 Reads `art/downloaded/Pixel UI pack 3.zip` (a third-party pack that stays local, never committed) and writes
 `art/sources/ui_bar_<colour>_<part>/` (frame_00.png + meta.toml), which `python -m art.build` turns into emoji. Style: the beveled
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 ZIP = ROOT / "downloaded" / "Pixel UI pack 3.zip"
 SHEET = "04.png"
 FULL_X = (51, 92)  # a full bar's columns on the sheet (the beveled style), then an empty one:
@@ -37,7 +37,7 @@ def _write(name: str, cell: Image.Image) -> None:
     folder = ROOT / "sources" / name
     folder.mkdir(parents=True, exist_ok=True)
     cell.save(folder / "frame_00.png")
-    (folder / "meta.toml").write_text(f'source = "Pixel UI pack 3.zip ({SHEET}), cut by art/bars_from_pack.py"\nframed = false\nemit = true\ncanvas = 16\nms = [0]\n')
+    (folder / "meta.toml").write_text(f'source = "Pixel UI pack 3.zip ({SHEET}), cut by art/tools/bars_from_pack.py"\nframed = false\nemit = true\ncanvas = 16\nms = [0]\n')
 
 
 def main() -> None:

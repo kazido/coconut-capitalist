@@ -85,8 +85,11 @@ export function byCode(legend: Legend, layer: "ground" | "object"): Map<string, 
 export function drawTile(ctx: CanvasRenderingContext2D, tile: TileKind | undefined, x: number, y: number, size: number, onLoad?: () => void) {
   if (!tile || tile.id === "none") return;
   const img = tileImage(tile.id, onLoad);
-  if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, size, size);
-  else {
+  if (img.complete && img.naturalWidth) {
+    // Art taller than a tile (a 16x32 tree) stands on its tile and grows upward.
+    const h = (size * img.naturalHeight) / img.naturalWidth;
+    ctx.drawImage(img, x, y + size - h, size, h);
+  } else {
     ctx.fillStyle = tile.color;
     ctx.fillRect(x, y, size, size);
   }

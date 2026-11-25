@@ -1,4 +1,4 @@
-"""Render every sprite to art/out/<name>.png (static) or .webp (animated): free sprites 64x64, framed items 120x120 (art/rarity_style.py), plus contact sheets.
+"""Render every sprite to art/out/<name>.png (static) or .webp (animated): free sprites 64x64, framed items 120x120 (art/fx/rarity_style.py), plus contact sheets.
 
     .venv/bin/python -m art.build [--only NAME] [--sheets]
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from art import rarity_style
+from art.fx import rarity_style
 from art.palette import ART_DIR, outline_color
 from art.sprite import Sprite, load_all
 

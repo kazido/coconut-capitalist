@@ -157,8 +157,11 @@ art/*.zip
 art/downloaded/
 .full_tests_last.txt
 
-# Cut from the third-party Pixel UI pack by art/bars_from_pack.py (the pack stays local, like the other downloaded packs)
+# Cut from the third-party Pixel UI pack by art/tools/bars_from_pack.py (the pack stays local, like the other downloaded packs)
 art/sources/ui_bar_*/
 
 # graphify code graph (rebuild: graphify update .)
 graphify-out/
+
+# Downloaded third-party pixel packs unzipped by art/tools/import_packs.py (licences forbid re-sharing; only the crops in app/public are committed)
+art/packs/

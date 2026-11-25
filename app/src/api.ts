@@ -30,7 +30,26 @@ export class GameError extends Error {}
 /** The session is gone: back to the log-in page. */
 export class LoggedOut extends Error {}
 
+// A request that takes longer than a blink shows the hourglass cursor (CSS `html.busy`, art from the Pixel RPG Cursors pack).
+let pending = 0;
+let busyTimer: number | undefined;
+function busy(delta: 1 | -1): void {
+  pending += delta;
+  window.clearTimeout(busyTimer);
+  if (pending > 0) busyTimer = window.setTimeout(() => document.documentElement.classList.add("busy"), 400);
+  else document.documentElement.classList.remove("busy");
+}
+
 export async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  busy(1);
+  try {
+    return await callInner<T>(method, path, body);
+  } finally {
+    busy(-1);
+  }
+}
+
+async function callInner<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
   const token = savedToken();
   let response: Response;
   try {

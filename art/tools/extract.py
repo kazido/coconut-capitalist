@@ -1,6 +1,6 @@
 """Extract the owner's emoji art (.webp, 16x16 grid exported at 3x/4x) into 16x16 sprite frames with the stone cell stripped.
 
-    python -m art.extract [--src DIR]
+    python -m art.tools.extract [--src DIR]
 
 Writes art/sources/<name>/frame_NN.png + meta.toml (ms, source, framed, canvas) and art/sources/_cell.png.
 Pillow's WebP decoder composes animated frames on the full canvas (offset/blend/dispose honoured by libwebp).
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parents[1]
 SOURCES = HERE / "sources"
 DEFAULT_SRC = Path.home() / "Downloads" / "bot emojis"
 CANVAS = 16

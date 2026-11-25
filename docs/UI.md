@@ -19,7 +19,7 @@ brass), not a glowy "corporate/AI/sci-fi" UI. (Revised 2026-11-25: the cold slat
 - **Palette: 16 colours** (`--c0..--c15` in `app/src/theme/tokens.css`). No other hex in a page or stylesheet; semantic tokens
   (`--panel`, `--accent`, `--r1..r7`) point into the palette. Scene art and area tints are the only exceptions.
 - **Square corners** (all radii are 0), **hard offset shadows**, no blur, no glow, no gradients on UI chrome.
-- **Ornate border sprites:** panels, buttons, menus and tiles are framed with 9-slice pixel borders drawn in code (`art/ui_frames.py`,
+- **Ornate border sprites:** panels, buttons, menus and tiles are framed with 9-slice pixel borders drawn in code (`art/tools/ui_frames.py`,
   `npm run export-ui` -> `app/public/ui`, used through CSS `border-image`): wood planks, brass nails, palm-green menu rules.
 - Whole-pixel art scaling only (`image-rendering: pixelated`, integer multiples).
 

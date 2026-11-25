@@ -11,7 +11,7 @@ from PIL import Image  # noqa: E402
 
 from art import build, palette  # noqa: E402
 from art.sprite import NAME_RE, SpriteError, grid_image, load_all, load_hand  # noqa: E402
-from art.wisp import SHAPES, check_shape  # noqa: E402
+from art.fx.wisp import SHAPES, check_shape  # noqa: E402
 from cococap.constants import Rarities  # noqa: E402
 
 ART = Path(build.ART_DIR)
@@ -100,7 +100,7 @@ def _synthetic(rarity: int, name: str = "blob", frames: int = 1):
 
 
 def test_framed_output_is_120_and_outer_ring_is_rarity_colour(tmp_path):
-    from art import rarity_style
+    from art.fx import rarity_style
 
     s = _synthetic(2)
     im = Image.open(build.build_one(s, tmp_path))
@@ -113,7 +113,7 @@ def test_framed_output_is_120_and_outer_ring_is_rarity_colour(tmp_path):
 
 
 def test_framed_items_keep_clear_of_the_canvas_edge():
-    from art import rarity_style
+    from art.fx import rarity_style
 
     for s in [s for s in load_all() if s.framed and s.category == "items"]:
         for f in rarity_style.framed(s)[0]:
@@ -131,13 +131,13 @@ def test_rarity_animation_by_tier(tmp_path):
 
 
 def rarity_style_frames():
-    from art.rarity_style import FRAMES
+    from art.fx.rarity_style import FRAMES
 
     return FRAMES
 
 
 def test_celestial_sparkles_show_outside_the_item():
-    from art import rarity_style
+    from art.fx import rarity_style
 
     def margin(rarity):
         frames = rarity_style.framed(_synthetic(rarity))[0]
@@ -224,7 +224,7 @@ def test_top_rarity_items_shine_and_the_rest_stay_still():
 def test_shine_only_touches_the_sprite_and_keeps_the_first_frame():
     from PIL import Image
 
-    from art.shine import shine_frames
+    from art.fx.shine import shine_frames
 
     im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     for x in range(4, 12):
@@ -240,7 +240,7 @@ def test_restyle_keeps_every_frame_and_adds_the_outline():
     from PIL import Image
 
     from art.palette import outline_color
-    from art.restyle import restyle_frames
+    from art.fx.restyle import restyle_frames
 
     a = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     a.putpixel((8, 8), (200, 40, 40, 255))
@@ -251,7 +251,7 @@ def test_restyle_keeps_every_frame_and_adds_the_outline():
 
 
 def test_flame_wisps_are_slim_animated_and_frameless():
-    from art.flame import FRAMES, render_flame, render_flame_frames
+    from art.fx.flame import FRAMES, render_flame, render_flame_frames
     from art.palette import outline_color
 
     frames = render_flame_frames("#20c8b0", "skull")
@@ -266,7 +266,7 @@ def test_flame_wisps_are_slim_animated_and_frameless():
 def test_warm_flames_keep_warm_shadows():
     import colorsys
 
-    from art.flame import flame_ramp
+    from art.fx.flame import flame_ramp
 
     for base in ("#ffb81c", "#f2561d"):
         r, g, b, _ = flame_ramp(base)["d"]
