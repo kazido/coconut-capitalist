@@ -115,15 +115,15 @@ export function App() {
         <div class="world-home-scene">
           <World active={route.page === "world"} onBanked={refreshMe} onLoggedOut={loggedOut} />
         </div>
-        <Feed me={me?.username ?? ""} docked={route.page === "world"} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
+        <Feed me={me?.username ?? ""} docked={!SCENES.includes(route.page)} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
           onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
         {over && (
-          <div class={`page-over ${SCENES.includes(over.page) ? "scene" : ""} ${closing ? "fade-out" : "fade-in"}`}
+          <div class={`page-over ${SCENES.includes(over.page) ? "scene" : tabs.some((t) => t.page === over.page) ? "drawer" : ""} ${closing ? "fade-out" : "fade-in"}`}
             key={tabs.some((t) => t.page === over.page) ? "menu" : over.page /* (the menu's frame stays put while its tabs change) */}
             onClick={(e) => e.target === e.currentTarget && go("world")}>
             <div class="page-over-body">
               {tabs.some((t) => t.page === over.page) && (
-                <nav class="menu-tabs">
+                <nav class="menu-tabs" style={{ "--n": tabs.length }}>
                   <Key k="q" />
                   {tabs.map((t) => (
                     <button class={`menu-tab ${over.page === t.page ? "on" : ""}`} onClick={() => go(t.page, null, true)}>
@@ -131,7 +131,7 @@ export function App() {
                     </button>
                   ))}
                   <Key k="e" />
-                  <span class="menu-tabs-end"><KeyButton k="tab" class="small ghost" onClick={() => go("world")}>Close</KeyButton></span>
+                  <KeyButton k="tab" class="small" onClick={() => go("world")}>Close</KeyButton>
                 </nav>
               )}
               <div class="page-content" key={over.page}>

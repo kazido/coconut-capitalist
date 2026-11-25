@@ -171,16 +171,23 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .item-card { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--s3); border-top: 4px solid var(--tier); max-height: calc(100vh - 100px); overflow: auto; }
 .inv .item-card { max-height: none; min-height: 0; }
 .item-card-top { display: flex; gap: var(--s4); align-items: center; }
-.card-art { display: grid; place-items: center; width: 148px; height: 148px; flex: none; border-radius: var(--r-lg);
+.card-art { display: grid; place-items: center; width: 104px; height: 104px; flex: none; border-radius: var(--r-lg);
   background: radial-gradient(circle, color-mix(in srgb, var(--tier) 28%, var(--panel-2)) 0%, var(--panel-2) 70%); border: 2px solid color-mix(in srgb, var(--tier) 60%, var(--line)); }
 .card-title h2 { font-size: var(--t-xl); margin-bottom: 6px; }
 .tier-badge { font-family: var(--font-display); font-weight: var(--font-display-weight); color: var(--bg-deep); background: var(--tier); border-radius: var(--r-sm); padding: 1px 8px; }
 .owned { margin-top: 8px; color: var(--muted); }
 .owned b { color: var(--text); font-size: var(--t-lg); }
+.card-art { position: relative; }
+.card-art-stars { position: absolute; left: 4px; bottom: 4px; display: inline-flex; }
+.card-art-stars .stars { margin: 0; }
 .card-desc { margin: 0; font-size: var(--t-md); }
 .card-wiki { margin: 0; font-size: var(--t-sm); }
-.card-section { border-top: 1px solid var(--line); padding-top: var(--s3); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.card-section h3 { margin: 0 0 2px; font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+.card-section { border-top: 2px solid var(--line); }
+.card-section summary { cursor: pointer; padding: var(--s2) 0; list-style: none; font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); display: flex; justify-content: space-between; }
+.card-section summary::-webkit-details-marker { display: none; }
+.card-section summary::after { content: "▸"; color: var(--accent); }
+.card-section[open] summary::after { content: "▾"; }
+.card-section-body { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding-bottom: var(--s2); }
 .info-line { display: flex; gap: var(--s2); font-size: var(--t-sm); line-height: 1.35; }
 .info-kind { width: 20px; text-align: center; flex: none; }
 .price b { font-size: var(--t-lg); color: var(--accent); }
@@ -486,9 +493,11 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
   color: #ffd84a; text-shadow: 0 1px 0 #2e1c2c, 1px 0 0 #2e1c2c, -1px 0 0 #2e1c2c, 0 -1px 0 #2e1c2c; pointer-events: none; }
 
 /* the inventory (pages/Inventory.tsx): a filter menu + search + sort over a grid of square tiles, and the item's card */
-.inv { display: grid; grid-template-columns: 96px minmax(0, 1fr) 340px; gap: var(--s5); align-items: stretch; padding: var(--s4);
-  height: calc(100vh - 58px); /* one fixed size: only the grid and the card scroll, never the page */ }
-.inv-rail { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); --frame: var(--line-strong); box-shadow: var(--pixel); overflow-y: auto; }
+.inv { display: grid; grid-template-columns: 88px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 300px; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
+.inv-rail { grid-row: 1 / 3; }
+.inv-main { grid-column: 2; grid-row: 1; }
+.inv .item-card { grid-column: 2; grid-row: 2; position: static; max-height: none; min-height: 0; overflow-y: auto; }
+.inv-rail { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--panel); overflow-y: auto; }
 .inv-rail-btn { flex: none; flex-direction: column; justify-content: center; gap: 4px; height: 72px; width: 100%; padding: 0 2px; background: transparent; border: 2px solid transparent; color: var(--muted); }
 .inv-rail-btn:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
 .inv-rail-btn.on { background: var(--panel-3); border-color: var(--accent); color: var(--text); }
@@ -509,7 +518,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .inv-item:hover:not(:disabled) { transform: translateY(-2px); --frame: var(--tier); }
 .inv-item.selected { --frame: var(--accent); background: linear-gradient(color-mix(in srgb, var(--accent) 22%, var(--panel)), var(--panel)); }
 .inv-item-qty { position: absolute; right: 3px; bottom: 3px; font-size: var(--t-xs); font-weight: 700; color: var(--text); padding: 0 4px; background: rgba(0, 0, 0, 0.7); line-height: 1.4; }
-@media (max-width: 1100px) { .inv { grid-template-columns: 96px minmax(0, 1fr); } .inv .item-card { grid-column: 2; position: static; } }
+
 .world-run { position: absolute; left: var(--s3); bottom: var(--s3); background: var(--glass); border-color: var(--glass-line); font-size: var(--t-sm); }
 .world-run.on { border-color: var(--accent); color: var(--accent); }
 
@@ -564,3 +573,25 @@ select { padding-right: 30px; background-position: right 8px center; }
 .dev-form > * { height: 44px; }
 .inv-search { height: 44px; }
 .inv-rail-btn { height: 80px; }
+
+/* ---- the menu is a drawer on the left third of the screen (the island stays visible), like chat on the right ---- */
+.page-over.drawer { inset: 0 auto 0 0; width: clamp(440px, 33.333vw, 640px); padding: 0; display: block; overflow: hidden; background: none; backdrop-filter: none; }
+.page-over.drawer .page-over-body { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; border: none; border-right: 4px solid var(--c0); border-radius: 0; box-shadow: var(--shadow-3); }
+.page-over.drawer .page-content { flex: 1; min-height: 0; overflow-y: auto; }
+.page-over.drawer.fade-in { animation-name: drawer-in; }
+.page-over.drawer.fade-out { animation-name: drawer-out; }
+@keyframes drawer-in { from { transform: translateX(-100%); } }
+@keyframes drawer-out { to { transform: translateX(-100%); } }
+.menu-tabs { display: grid; grid-template-columns: auto repeat(var(--n, 5), minmax(0, 1fr)) auto auto; gap: var(--s1); align-items: center; border-radius: 0; }
+.menu-tab { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: var(--t-xs); height: 56px; }
+.menu-tabs .key:first-child { margin-right: 2px; }
+.menu-tab { border: 4px solid transparent; }
+.menu-tab.on { background: var(--panel-3); }
+
+/* chat is tucked away on the right edge and slides out when hovered or typed in */
+.feed.docked { position: absolute; z-index: 15; top: 0; right: 0; bottom: 0; transform: translateX(calc(100% - 14px)); transition: transform var(--med) ease-out; }
+.feed.docked:hover, .feed.docked:focus-within { transform: none; }
+.low-effects .feed.docked { transition: none; }
+.menu-tab { border-image: none; filter: none; background: none; }
+.menu-tab.on { background: var(--panel-3); box-shadow: inset 0 0 0 2px var(--accent); }
+.menu-tab:hover:not(:disabled) { background: var(--panel-2); filter: none; }

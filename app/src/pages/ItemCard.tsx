@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { get, LoggedOut, post } from "../api";
 import type { InfoLine, ItemDetail } from "../types";
-import { ItemIcon, SIZE, Stars } from "../ui/Icon";
+import { ItemIcon, Stars } from "../ui/Icon";
 import { Key, KeyButton, useKeys } from "../ui/keys";
 import { floatUp, glowPulse, popIn } from "../ui/motion";
 
@@ -34,7 +34,10 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
   return (
     <aside class={`item-card card tier-${item.rarity}`} ref={card}>
       <div class="item-card-top">
-        <div class={`card-art ${item.rarity >= 5 ? "glow" : ""}`} ref={art}><ItemIcon item={item} size={SIZE.card} bare /></div>
+        <div class={`card-art ${item.rarity >= 5 ? "glow" : ""}`} ref={art}>
+          <ItemIcon item={item} size={80} bare />
+          {item.stars ? <span class="card-art-stars"><Stars n={item.stars} size={16} /></span> : null}
+        </div>
         <div class="card-title">
           <h2 class="display">{item.name}</h2>
           <div class="row">
@@ -47,7 +50,7 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
       {detail.description && <p class="card-desc">{detail.description}</p>}
       {detail.wiki && detail.wiki !== detail.description && <p class="card-wiki muted">{detail.wiki}</p>}
 
-      <Section title="Sells for">
+      <Section title="Sells for" open>
         {detail.sellable ? (
           <>
             <div class="price"><b class="num">{detail.sell_here.toLocaleString()}</b> bits each here
@@ -73,8 +76,9 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
   );
 }
 
-function Section({ title, children }: { title: string; children: preact.ComponentChildren }) {
-  return <section class="card-section"><h3>{title}</h3>{children}</section>;
+/** An expandable block of the card (the first stays open; the rest fold away to keep the card short). */
+function Section({ title, open, children }: { title: string; open?: boolean; children: preact.ComponentChildren }) {
+  return <details class="card-section" open={open}><summary>{title}</summary><div class="card-section-body">{children}</div></details>;
 }
 
 function Line({ line }: { line: InfoLine }) {
