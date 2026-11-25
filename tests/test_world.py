@@ -1,7 +1,10 @@
 """The world grid: the tile legend and the hand-made maps (configs/world.toml, configs/maps/*.json)."""
 
+import pytest
+
 from cococap.registry import get_registry
 from cococap.registry.models import HandMap
+from cococap.services import world
 
 REG = get_registry()
 WORLD = REG.world
@@ -46,6 +49,13 @@ from cococap.services import world, world_gen  # noqa: E402
 from cococap.user import User  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _clock(monkeypatch):
+    """The world's clock steps a second each time it is read, so back-to-back hits are a tick apart (the tick limit)."""
+    t = iter(range(1_000_000_000, 2_000_000_000))
+    monkeypatch.setattr(world.time, "time", lambda: float(next(t)))
+
+
 async def chopper(uid: int) -> User:
     user = await User.get(uid)
     await user.give_instance("tool_axe_starter")  # not equipped: the world holds it for you
@@ -78,16 +88,16 @@ async def test_a_tree_falls_after_the_hits_its_hp_needs_and_pays_once(db):
     node = v.nodes[tree_at]
     hits = 0
     while True:
-        r = await world.act(user, stand, tree_at, Random(2), now=100.0)
+        r = await world.act(user, stand, tree_at, Random(2), now=100.0 + hits)
         hits += 1
         if r.reward is not None:
             break
         assert r.kind == "hit" and hits < 1000
     assert node.tree.felled and r.reward.xp > 0 and hits == -(-node.tree.max_hp // REG.item("tool_axe_starter").tool.power)
     with pytest.raises(world.WorldError, match="growing back"):
-        await world.act(user, stand, tree_at, Random(2), now=100.0)
+        await world.act(user, stand, tree_at, Random(2), now=100.0 + hits)
     # it grows back after its respawn time, as a fresh tree
-    await world.act(user, stand, tree_at, Random(2), now=100.0 + node.kind.respawn)
+    await world.act(user, stand, tree_at, Random(2), now=100.0 + hits + node.kind.respawn)
     assert not node.tree.felled
 
 
@@ -240,13 +250,29 @@ async def test_hub_stone_grows_back_but_not_under_your_feet(db, monkeypatch):
     await user.give_instance(PICK)
     v = await world.enter(user, "hub", Random(5))
     stand, at = _beside(v, "rock")
-    while (await world.act(user, stand, at, Random(1), now=100.0)).mined is None:
-        pass
+    t = 100.0
+    while (await world.act(user, stand, at, Random(1), now=t)).mined is None:
+        t += 1
     node = v.nodes[at]
     assert world.walkable(v, *at, REG)
     v.stood = at  # you walked onto the rubble
-    world.regrow(v, 100.0 + node.kind.respawn, Random(1))
+    world.regrow(v, t + node.kind.respawn, Random(1))
     assert node.gone
     v.stood = stand
-    world.regrow(v, 100.0 + node.kind.respawn, Random(1))
+    world.regrow(v, t + node.kind.respawn, Random(1))
     assert not node.gone and not world.walkable(v, *at, REG)
+
+
+
+async def test_hits_faster_than_the_tick_are_refused_and_a_beat_hits_harder(db):
+    user = await chopper(1)
+    v = await world.enter(user, "wild:forest", Random(1))
+    stand, at = _beside(v, "tree")
+    plain = await world.act(user, stand, at, Random(1), now=500.0)
+    with pytest.raises(world.WorldError, match="one swing at a time"):
+        await world.act(user, stand, at, Random(1), now=500.0 + REG.world.tick * 0.5)
+    v.nodes[at].tree.hp = v.nodes[at].tree.max_hp = 10_000  # (big enough that both hits land in full)
+    beat = await world.act(user, stand, at, Random(1), now=500.0 + REG.world.tick, quality=1.0)
+    assert beat.good and beat.damage == round(plain.damage * (1 + REG.world.timing_bonus))
+    over = await world.act(user, stand, at, Random(1), now=500.0 + 2 * REG.world.tick, quality=99)  # (clamped to a perfect beat)
+    assert over.damage == beat.damage

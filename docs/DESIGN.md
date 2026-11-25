@@ -37,7 +37,8 @@ design log (2025-2026) is in git history: `git show master:docs/DESIGN.md`.
 
 - **The world grid** (`services/world.py`, `world_gen.py`, `configs/world.toml`, `configs/maps/*.json`, `api/world.py`, `api/stations.py`,
   `app/src/pages/World.tsx`): each island is a top-down tile grid you walk, a hand-made hub (drawn in the dev Map Editor) plus generated
-  wilds (kept for dungeons). The island is the app's home screen; other pages open over it. Walking is free. Skills are done on tiles:
+  wilds (kept for dungeons). The island is the app's home screen; other pages open over it. Click to walk (tile paths, a steady glide); work on a node repeats on the
+  server's tick, and Space on the beat ring hits harder (clamped, capped). Skills are done on tiles:
   trees and bushes take hits (real foraging Trees), water takes a quick cast (a tap on the bite, no fight), the quarry is a mine run broken
   a tile at a time (pressure, collapse, the minecart banks), the farm sign, workbench and anvil open panels. Glowing tiles are rare events (a swirl opens the fishing fight). The client walks; every action is checked by the
   server. Plan and decisions: `docs/plans/app-world.md`.

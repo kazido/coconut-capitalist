@@ -14,6 +14,13 @@
 
 [rules]
 rare_bonus = 1.0  # a glowing node pays this much more (+100%) until its own minigame is built. TODO(balance)
+# Working a node repeats by itself on a steady tick (click it once: you chop until it falls). A beat ring pulses on the node each tick;
+# hitting Space in its sweet spot reports a timing `quality` (0..1, clamped here): a tree takes up to `timing_bonus` more damage
+# (+50% at a perfect beat), a rock takes two hits instead of one at `good_from` or better. A hit sooner than `tick` x 0.75 after the
+# last is refused, so a client can't speed the loop up. TODO(balance)
+tick = 0.6
+timing_bonus = 0.5
+good_from = 0.75
 
 # Fishing on the grid: face a water tile and press to cast. A plain cast is short (low reach: the common fish of the best water open
 # here) and a tap on the bite lands it, no fight. A glowing SWIRL on the water opens the full fishing scene (the fight reaches the rare

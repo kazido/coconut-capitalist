@@ -2544,6 +2544,9 @@ class WorldRules(_Data):
     cave: CaveWild | None = None
     fishing: WorldFishing = Field(default_factory=WorldFishing)
     rare_bonus: float = Field(default=1.0, ge=0)
+    tick: float = Field(default=0.6, gt=0)  # seconds between the hits of an auto-repeating action
+    timing_bonus: float = Field(default=0.5, ge=0)  # a perfect beat: a tree takes this much more damage
+    good_from: float = Field(default=0.75, ge=0, le=1)  # a beat this good: a rock takes two hits
     forest: ForestWild | None = None
     npcs: dict[str, Npc] = Field(default_factory=dict)
     maps: dict[str, HandMap] = Field(default_factory=dict)

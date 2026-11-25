@@ -200,7 +200,7 @@ function Scenes() {
         ))}
         <button class="small" onClick={() => go("inventory")}>🎒 Inventory</button>
         <button class="small" onClick={() => go("editor")}>🗺️ Map Editor</button>
-        <button class="small" onClick={() => go("grid")} title="The walkable tile world, kept for dungeons later">🧱 Grid test</button>
+        <button class="small" onClick={() => go("scene")} title="The painted island scene (retired as the home screen)">🖼️ Island scene</button>
       </div>
     </section>
   );

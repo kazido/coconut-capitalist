@@ -1,6 +1,5 @@
-Status: APPROVED (2026-11-25). Steps 1-2 built (Tab menu, docked chat; Slime Hill's painted scene with spots); step 3 next (the grove,
-shore and quarry screens).
-its grid is kept for dungeons).
+Status: SUPERSEDED (2026-11-25): the walkable island is home again (`app-world.md`). Kept from this plan: the Tab menu, the docked chat
+on Enter, the slim top bar. The painted scene (`pages/Island.tsx`, `configs/islands.toml`, `scripts/make_islands.py`) is a Dev-page test.
 
 # Islands: one painted scene per island, skills are the game
 

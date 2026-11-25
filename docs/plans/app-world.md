@@ -1,5 +1,4 @@
-Status: PAUSED (2026-11-25): the main game moved to painted island scenes (`app-islands.md`); this grid is kept for dungeons later.
-Was: BUILDING. Steps 1-5 built (2026-11-25), plus polish, 16x24 characters, free movement, a one-screen Slime Hill with a quarry,
+Status: BUILDING again (2026-11-25): the walkable island is home (the painted scene felt crowded). Movement is RuneScape-like (below).
 and "the world is home". Next: the list at the bottom.
 
 ## Decisions since the plan (owner, 2026-11-25)
@@ -14,6 +13,17 @@ and "the world is home". Next: the list at the bottom.
 - **Free movement** (owner, 2026-11-25): walking is free (a feet collision box), not tile-locked; actions still target the tile in front.
 - **One screen for now** (owner): the forest and the quarry are on the hub map, not separate screens. The forest wild and cave floors stay
   in the code for dungeons.
+
+## Movement and work, RuneScape-like (owner, 2026-11-25, second pass)
+- **Tile logic, smooth glide, click to move only** (no WASD): a click paths there (8 directions, diagonals never cut a corner) and you
+  glide tile to tile at a steady pace with no stops: walk 5, run 9 tiles a second (R toggles). The camera eases after you. A cross marks
+  the click (yellow: walk, red: do something).
+- **Work repeats by itself with a timing bonus**: click a tree or rock and you walk up and keep swinging on the server's tick
+  (`world.toml [rules].tick`) until it breaks. A beat ring closes on it each swing; Space (or a click on it) in the gold sweet spot
+  reports a timing quality the server clamps: a tree takes up to +timing_bonus damage, a rock two hits. Hits faster than the tick are
+  refused. Fishing re-casts by itself; the bite is its timing (Space or click to pull up).
+- Dungeons later use the same grid for tile-based attacks (no free hitboxes).
+- The painted island scene (`app-islands.md`) is a Dev-page test; its Tab menu and docked chat stay.
 
 ## Built: the world is home
 The app opens on the island (`World` is always mounted in `App.tsx`); every other page is a panel over it (fades in and out), the full

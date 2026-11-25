@@ -52,6 +52,7 @@ class Visit:
     line_at: tuple[int, int] | None = None
     run: mining.MineRun | None = None  # the cave or a hub's quarry: the mine run under it (its pack, pressure and ore tables)
     stood: tuple[int, int] | None = None  # where the player last acted from (nothing grows back on top of them)
+    last_hit: float = 0.0  # when a node last took a hit (the tick limit)
     floor: int = 0
 
 
@@ -216,11 +217,13 @@ class ActResult:
     mined: mining.DigResult | None = None  # a cave tile broke (what it gave, or the collapse)
     banked: mining.RunSummary | None = None  # you climbed out (or the roof came down): what the cave paid
     moved: bool = False  # you are in a different map now (a ladder, a collapse): fetch the visit again
+    good: bool = False  # the hit landed on the beat (the timing bonus applied)
 
 
 async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: random.Random, now: float | None = None,
-              registry: Registry | None = None) -> ActResult:
-    """Act on the tile next to you: hit a node, or open what the object opens."""
+              registry: Registry | None = None, quality: float = 0.0) -> ActResult:
+    """Act on the tile next to you: hit a node, or open what the object opens. `quality` is the hit's timing (0..1) as the app saw it:
+    clamped here, it only ever adds a capped bonus, and hits faster than the tick are refused (the skill-check rule)."""
     reg = registry or get_registry()
     now = time.time() if now is None else now
     v = visit_of(user.id)
@@ -254,21 +257,28 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
         return ActResult("nothing", target)
     if not node.up(now):
         raise WorldError("It's still growing back.")
+    if now - v.last_hit < reg.world.tick * 0.75:
+        raise WorldError("Easy there: one swing at a time.")
+    v.last_hit = now
+    quality = min(1.0, max(0.0, float(quality))) if quality == quality else 0.0  # (NaN counts as a miss)
     if node.kind.skill == "foraging":
-        return await _chop(user, v, node, target, rng, now, reg)
+        return await _chop(user, v, node, target, rng, now, reg, quality)
     if node.kind.skill == "mining":
         if v.run is None:  # a hub's quarry: your first swing starts the run (the pack, the pressure)
             await _hold(user, "mining", reg)
             v.run = await mining.start_run(user, rng, reg, any_site=True)
-        return await _mine(user, v, node, target, rng, now, reg)
+        return await _mine(user, v, node, target, rng, now, reg, quality)
     raise WorldError("Nothing happens (yet).")
 
 
-async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry) -> ActResult:
-    """One swing of the pick. The last hit breaks the tile: the roof may come down, then its ore goes in the pack and the pressure rises."""
-    node.hits -= 1
+async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry,
+                quality: float = 0.0) -> ActResult:
+    """One swing of the pick (two on the beat). The last hit breaks the tile: the roof may come down, then its ore goes in the pack and
+    the pressure rises."""
+    good = quality >= reg.world.good_from
+    node.hits -= 2 if good else 1
     if node.hits > 0:
-        return ActResult("hit", at, node=node, damage=1)
+        return ActResult("hit", at, node=node, damage=2 if good else 1, good=good)
     cave, run = reg.world.cave, v.run
     if node.kind.id == "ore":
         node.cell = run.vein(run.depth)
@@ -306,12 +316,14 @@ async def _hold(user: User, skill: str, reg: Registry) -> None:
         await equipment.auto_equip(user, skill, reg)
 
 
-async def _chop(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry) -> ActResult:
+async def _chop(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry,
+                quality: float = 0.0) -> ActResult:
     await _hold(user, "foraging", reg)
     stats = await foraging.axe_stats(user, reg)
     tree = node.tree
-    damage = tree.chop(foraging.swing_power(stats, tree.zone, reg.foraging))
-    result = ActResult("hit", at, node=node, damage=damage)
+    power = foraging.swing_power(stats, tree.zone, reg.foraging)
+    damage = tree.chop(max(1, round(power * (1 + reg.world.timing_bonus * quality))))  # (on the beat: up to +timing_bonus)
+    result = ActResult("hit", at, node=node, damage=damage, good=quality >= reg.world.good_from)
     if tree.felled:
         result.reward = await foraging.fell_private(user, tree, rng, reg)
         node.down_until = now + node.kind.respawn

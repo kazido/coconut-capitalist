@@ -113,6 +113,7 @@ class Enter(BaseModel):
 class Act(BaseModel):
     pos: tuple[int, int]
     target: tuple[int, int]
+    quality: float = 0.0  # the hit's timing on the beat ring, 0..1 (clamped by the service)
 
 
 @router.get("/legend")
@@ -151,8 +152,8 @@ async def tools(player: Player = Depends(current_user)) -> dict:
 async def act(body: Act, player: Player = Depends(current_user)) -> dict:
     async with _locks[player.user.id]:
         now = _now()
-        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now)
-        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "node": None, "reward": None, "npc": None,
+        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now, quality=body.quality)
+        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "good": r.good, "tick": get_registry().world.tick, "node": None, "reward": None, "npc": None,
                      "line": None, "swirls": None, "mined": None, "banked": None, "visit": None}
         if r.line is not None:  # when it bites and how long the bite lasts (never which fish: that shows once it is landed)
             c = r.line.cast

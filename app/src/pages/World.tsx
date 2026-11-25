@@ -9,7 +9,7 @@ import { GameError, get, LoggedOut, post } from "../api";
 import { go } from "../router";
 import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
-import { KeyButton, useKeys } from "../ui/keys";
+import { Key, KeyButton, useKeys } from "../ui/keys";
 import { useFade } from "../ui/fade";
 import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
@@ -24,7 +24,7 @@ interface ToolSlot { skill: string; tool: (Item & { power: number; quality: stri
 interface VisitView { tools?: ToolSlot[]; map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][]; cave: CaveView | null }
 interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
 interface ActView {
-  kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; node: NodeView | null;
+  kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; good: boolean; tick: number; node: NodeView | null;
   reward: Reward | null; npc: { id: string; name: string; lines: string[] } | null;
   line: { bite_in: number; window: number } | null; swirls: [number, number][] | null;
   cave: CaveView | null; visit: VisitView | null;
@@ -34,29 +34,25 @@ interface ActView {
 interface CatchView { fish: { name: string; quantity: number }; size: number; xp: number; haul: { name: string; quantity: number }[]; bits: number; notes: string[] }
 
 const TILE = 48; // 16px art at 3x
-const SPEED = 4.2; // walking speed, tiles a second (movement is free, by the clock: never by the frame rate)
-const BODY_W = 0.3, BODY_H = 0.2; // half the size of the feet's collision box, in tiles (slim, so you slip past corners)
-const STRIDE = 0.45; // tiles walked per step of the walk cycle
-const ACT_GAP_MS = 160; // holding Space chops this often at most
-const DIRS: Record<string, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const WALK = 5, RUN = 9; // tiles a second, by the clock (never by the frame rate)
+const STRIDE = 0.5; // tiles walked per step of the walk cycle
+const SWEET = 0.75; // the last quarter of a beat is its sweet spot (Space there = a hit on the beat)
+const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const SIDES: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const KEYS: SceneKey[] = [
-  { k: "w", label: "Move (or arrows)" },
-  { k: "space", label: "Use / chop what you face" },
-  { k: "e", label: "Use (same as Space)" },
+  { k: "space", label: "Hit on the beat (the ring turns gold)" },
+  { k: "r", label: "Run on / off" },
 ];
-const FISH_KEYS: SceneKey[] = [{ k: "space", label: "Pull it up when it bites!" }, { k: "w", label: "Walk away (lets it go)" }];
+const FISH_KEYS: SceneKey[] = [{ k: "space", label: "Pull it up when it bites!" }, { k: "r", label: "Run on / off" }];
 const HOW_TO = (
   <>
-    <p>Walk the island and find things to do. Trees, bushes, the shore, the forge: walk up to them and act.</p>
-    <p><b>WASD</b> or the arrows walk (diagonals too). <b>Space</b> (or <b>E</b>) acts on the tile you face: chop a tree (it takes a few hits),
-      talk to someone, use a station. Hold it to keep chopping.</p>
-    <p>Or use the mouse: click a tile to walk there, click a tree or a person to walk up and act.</p>
-    <p>Face the water and press <b>Space</b> to cast. When the bobber dips (<b>!</b>), press <b>Space</b> again to pull it up.</p>
-    <p>In the <b>quarry</b>, break rock and ore veins (a few hits each) for your pack. Every tile you break adds pressure and digs a
-      little deeper (richer ore), and the rock may come down (the chance is always shown): that loses part of the pack. Bank it at the
-      <b>minecart</b>.</p>
-    <p>A <b>glowing</b> tree pays double. A <b>swirl</b> on the water is a big fish: it opens the full fishing fight.
-      Somewhere in the woods there is a clearing with no path to it.</p>
+    <p><b>Click</b> to walk: anywhere on the ground, and you go there. Click a tree, a rock, the water, a person or a station and you
+      walk up to it and get to work.</p>
+    <p>Work repeats by itself: you keep chopping until the tree falls. A <b>ring</b> closes on what you are working each swing; press
+      <b> Space</b> (or click it) when the ring turns <b>gold</b> for a stronger hit.</p>
+    <p><b>Fishing:</b> you keep casting by yourself. When the bobber dips (<b>!</b>), press <b>Space</b> (or click) to pull it up.</p>
+    <p>In the <b>quarry</b>, rock and ore fill your pack and raise the pressure (the chance the rock comes down is always shown): bank
+      the pack at the <b>minecart</b>. <b>R</b> runs. A <b>glowing</b> tree pays double; a <b>swirl</b> is a big fish (the full fight).</p>
   </>
 );
 
@@ -69,18 +65,23 @@ interface Game {
   objects: Map<string, TileKind>;
   nodes: Map<string, NodeView>;
   nodesAt: number; // when `nodes` was read (down_for counts from then)
-  pos: [number, number]; // the tile the feet are on (what the server is told you stand on)
-  x: number; // the feet, in tiles (free: not locked to the grid)
+  pos: [number, number]; // the tile you are on (the last one reached): what the server is told you stand on
+  x: number; // where you are drawn, in tiles (the centre of a tile when standing): glides along the path
   y: number;
   moving: boolean;
   dist: number; // tiles walked (drives the walk cycle)
   lastFrame: number;
   facing: [number, number];
-  held: string[]; // directions held, newest last
-  path: [number, number][];
-  then: [number, number] | null; // act on this when the path ends
+  path: [number, number][]; // the tiles still to walk, in order
+  then: [number, number] | null; // work on this when the path ends
+  run: boolean;
+  work: { at: [number, number]; kind: "node" | "fish"; nextAt: number } | null; // what you keep doing by yourself
+  press: number; // when Space was last pressed this beat (0: not yet)
+  tick: number; // ms between swings (the server's tick)
+  cam: [number, number] | null; // the camera's top-left in pixels (eases after you; null: snap)
+  camAt: number;
+  mark: { x: number; y: number; at: number; act: boolean } | null; // where you clicked (a little cross)
   busy: boolean;
-  lastAct: number;
   pops: Pop[];
   shake: { x: number; y: number; at: number } | null;
   hover: [number, number] | null;
@@ -120,13 +121,14 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     if (active) {
       // back on the island: catch up on what changed meanwhile (a sail, a fight's catch, things that grew back)
       get<VisitView>("/world/visit").then(show).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : enter("hub")));
-    } else g.current.held = []; // (a key held as the page opened never gets its key-up here)
+    } else { g.current.work = null; g.current.then = null; } // (a page over the island: you stop what you were doing)
   }, [active]);
   const low = useRef(lowEffects);
   low.current = lowEffects;
   const g = useRef<Game>({
-    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0,
-    facing: [0, 1], held: [], path: [], then: null, busy: false, lastAct: 0, pops: [], shake: null, hover: null,
+    visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, press: 0, tick: 600, cam: null, camAt: 0,
+    mark: null,
+    facing: [0, 1], path: [], then: null, busy: false, pops: [], shake: null, hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0,
   });
   const logId = useRef(0);
@@ -154,6 +156,8 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     if (same) return;
     const back = lastSpot && lastSpot.map === v.map.id + v.wild && walkable(...lastSpot.pos) ? lastSpot.pos : v.spawn;
     s.pos = [...back];
+    s.cam = null; // (a new map: the camera snaps)
+    s.work = null;
     s.x = back[0] + 0.5;
     s.y = back[1] + 0.5;
     lastSpot = null;
@@ -178,7 +182,12 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   }, []);
 
   // ---- fishing: the quick line ----
-  const endLine = () => { g.current.line = null; setFishing(""); };
+  const endLine = () => {
+    const s = g.current;
+    s.line = null;
+    setFishing("");
+    if (s.work?.kind === "fish") s.work.nextAt = performance.now() + 900; // (fishing goes on: the next cast in a moment)
+  };
   const reel = async () => {
     const s = g.current;
     if (!s.line || s.busy) return;
@@ -211,11 +220,6 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   };
   /** A broken rock you can walk on (until its timer runs out: then it has grown back; -1 = never, cave rock). */
   const rubble = (n: NodeView | undefined) => !!n?.gone && (n.down_for < 0 || (performance.now() - g.current.nodesAt) / 1000 < n.down_for);
-  /** Can the feet's box stand here (x, y in tiles)? Every corner must be on a walkable tile. */
-  const free = (x: number, y: number) => {
-    for (const cx of [x - BODY_W, x + BODY_W - 0.001]) for (const cy of [y - BODY_H, y + BODY_H - 0.001]) if (!walkable(Math.floor(cx), Math.floor(cy))) return false;
-    return true;
-  };
   const actionable = (x: number, y: number) => {
     const s = g.current;
     if (!inside(x, y)) return false;
@@ -224,39 +228,74 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     return !!(o?.opens || o?.skill || s.ground.get(s.visit!.map.ground[y][x])?.fish);
   };
 
-  /** Shortest walk to `goal` (or, for something you can't stand on, to a tile next to it). */
-  const route = (goal: [number, number]): [number, number][] | null => {
+  /** The cheapest walk (8 directions, diagonals never cut a corner) from where you are to one of `goals`. null: no way there. */
+  const route = (goals: [number, number][]): [number, number][] | null => {
     const s = g.current;
-    const targets = walkable(...goal) ? [goal] : Object.values(DIRS).map(([dx, dy]) => [goal[0] + dx, goal[1] + dy] as [number, number]).filter((t) => walkable(...t));
-    if (!targets.length) return null;
-    const want = new Set(targets.map((t) => k(...t)));
-    const prev = new Map<string, string | null>([[k(...s.pos), null]]);
-    const queue: [number, number][] = [s.pos];
-    while (queue.length) {
-      const cur = queue.shift()!;
-      if (want.has(k(...cur))) {
+    const want = new Set(goals.filter((t) => walkable(...t)).map((t) => k(...t)));
+    if (!want.size) return null;
+    if (want.has(k(...s.pos))) return [];
+    const cost = new Map<string, number>([[k(...s.pos), 0]]);
+    const prev = new Map<string, string>();
+    const open: [number, string, number, number][] = [[0, k(...s.pos), ...s.pos]]; // (a small map: a sorted list is plenty)
+    while (open.length) {
+      const [c, key, x, y] = open.shift()!;
+      if (c > (cost.get(key) ?? Infinity)) continue;
+      if (want.has(key)) {
         const out: [number, number][] = [];
-        for (let at: string | null = k(...cur); at && at !== k(...s.pos); at = prev.get(at)!) out.unshift(at.split(",").map(Number) as [number, number]);
+        for (let at: string | undefined = key; at && at !== k(...s.pos); at = prev.get(at)) out.unshift(at.split(",").map(Number) as [number, number]);
         return out;
       }
-      for (const [dx, dy] of Object.values(DIRS)) {
-        const n: [number, number] = [cur[0] + dx, cur[1] + dy];
-        if (!prev.has(k(...n)) && walkable(...n)) { prev.set(k(...n), k(...cur)); queue.push(n); }
+      for (const [dx, dy] of STEPS) {
+        const nx = x + dx, ny = y + dy;
+        if (!walkable(nx, ny) || (dx && dy && (!walkable(x + dx, y) || !walkable(x, y + dy)))) continue;
+        const nc = c + (dx && dy ? 1.414 : 1), nk = k(nx, ny);
+        if (nc >= (cost.get(nk) ?? Infinity)) continue;
+        cost.set(nk, nc);
+        prev.set(nk, key);
+        let i = open.length;
+        while (i > 0 && open[i - 1][0] > nc) i--;
+        open.splice(i, 0, [nc, nk, nx, ny]);
       }
     }
     return null;
   };
 
+  /** Arrived next to something: face it and start on it (work repeats by itself; stations, people and the dock open once). */
+  const start = (t: [number, number]) => {
+    const s = g.current;
+    s.facing = [Math.sign(t[0] - s.pos[0]), Math.sign(t[1] - s.pos[1])];
+    const node = s.nodes.get(k(...t));
+    const m = s.visit!.map;
+    if (node && !node.gone) s.work = { at: t, kind: "node", nextAt: performance.now() };
+    else if (s.ground.get(m.ground[t[1]][t[0]])?.fish && s.objects.get(m.objects[t[1]][t[0]])?.walk) s.work = { at: t, kind: "fish", nextAt: performance.now() };
+    else act(t);
+  };
+
+  /** Stop what you are doing (a new click, a panel opening). */
+  const stop = () => {
+    const s = g.current;
+    s.work = null;
+    s.then = null;
+    s.press = 0;
+    if (s.line) endLine();
+  };
+
   // ---- acting ----
-  const act = async (target: [number, number]) => {
+  const act = async (target: [number, number], quality = 0) => {
     const s = g.current;
     const now = performance.now();
-    if (s.busy || now - s.lastAct < ACT_GAP_MS || modal.current) return;
+    if (s.busy || modal.current) return;
     s.busy = true;
-    s.lastAct = now;
     s.actedAt = now;
     try {
-      const r = await post<ActView>("/world/act", { pos: s.pos, target });
+      const r = await post<ActView>("/world/act", { pos: s.pos, target, quality });
+      if (r.tick) s.tick = r.tick * 1000;
+      if (s.work && s.work.kind === "node") {
+        s.work.nextAt = now + s.tick; // (from when this swing was sent: the server never sees two closer than a tick)
+        const n = r.node;
+        if (r.reward || r.kind !== "hit" || !n || n.gone || n.down_for > 0 || r.mined?.collapsed) s.work = null; // done: it fell
+      }
+      if (r.good) s.pops.push({ x: target[0], y: target[1] - 0.4, text: "On the beat!", color: "#f2d36b", at: performance.now() });
       if (r.node) {
         s.nodes.set(k(r.node.x, r.node.y), r.node);
         s.nodesAt = performance.now();
@@ -279,8 +318,12 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       if (r.visit) show(r.visit);
       if (r.kind === "open") opened(r);
     } catch (e) {
-      if (e instanceof GameError) setNote({ text: e.message, bad: true });
-      else fail(e);
+      if (s.work?.kind === "node" && e instanceof GameError && e.message.startsWith("Easy there")) s.work.nextAt = now + s.tick; // (just early)
+      else {
+        s.work = null;
+        if (e instanceof GameError) setNote({ text: e.message, bad: true });
+        else fail(e);
+      }
     } finally {
       s.busy = false;
     }
@@ -315,6 +358,7 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
 
   const opened = (r: ActView) => {
     const v = g.current.visit!;
+    g.current.work = null; // (a swirl, a station, a person: whatever opens, you stop)
     if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0, portrait: `npc_${r.npc.id}` });
     else if (r.opens === "dock") go("map"); // the sea map: sail from here
     else if (r.opens.startsWith("wild:")) enter(r.opens);
@@ -325,21 +369,18 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     else setSoon(r.opens);
   };
 
-  const faced = (): [number, number] => [g.current.pos[0] + g.current.facing[0], g.current.pos[1] + g.current.facing[1]];
-
-  // ---- keys ----
-  const hold = (dir: string) => ({
-    run: () => { const s = g.current; s.held = [...s.held.filter((d) => d !== dir), dir]; s.path = []; s.then = null; if (s.line) endLine(); },
-    up: () => { g.current.held = g.current.held.filter((d) => d !== dir); },
-  });
+  const [running, setRunning] = useState(true);
+  const toggleRun = () => { g.current.run = !g.current.run; setRunning(g.current.run); };
+  /** Space or a click on what you are working: the beat (or, with a line out, pulling it up). */
+  const beat = () => {
+    const s = g.current;
+    if (s.line) return void reel();
+    if (s.work?.kind === "node" && !s.press) s.press = performance.now();
+  };
   useKeys("World", [
-    { keys: ["w", "arrowup"], label: "Move up", ...hold("up") },
-    { keys: ["s", "arrowdown"], label: "Move down", ...hold("down") },
-    { keys: ["a", "arrowleft"], label: "Move left", ...hold("left") },
-    { keys: ["d", "arrowright"], label: "Move right", ...hold("right") },
-    { keys: ["space", "e"], label: "Use / chop / pull up", repeat: true, run: (e) => { if (g.current.line) { if (!e.repeat) reel(); } else act(faced()); } },
+    { keys: ["space"], label: "Hit on the beat / pull up the line", run: beat },
+    { keys: ["r"], label: "Run on / off", run: toggleRun },
   ], { active: active && !talk && !soon });
-
 
   // ---- the frame loop: move, then draw ----
   useEffect(() => {
@@ -356,36 +397,46 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
       }
       const dt = Math.min(0.05, (now - (s.lastFrame || now)) / 1000); // (a long pause, a hidden tab: never one huge jump)
       s.lastFrame = now;
-      // where to go: the keys held (diagonals allowed), else the next waypoint of a clicked path
-      let dx = 0, dy = 0;
-      for (const d of s.held) { dx += DIRS[d][0]; dy += DIRS[d][1]; }
-      if (!dx && !dy && s.path.length) {
-        const [wx, wy] = [s.path[0][0] + 0.5, s.path[0][1] + 0.5];
-        dx = wx - s.x;
-        dy = wy - s.y;
-        if (Math.hypot(dx, dy) < 0.08) { s.path.shift(); dx = dy = 0; }
+      // walk: glide along the path at a steady speed, straight on from tile to tile (the leftover distance carries over, no stops)
+      let budget = (s.run ? RUN : WALK) * dt;
+      s.moving = false;
+      while (budget > 0 && s.path.length) {
+        const [nx, ny] = s.path[0];
+        if (!walkable(nx, ny)) { s.path = []; s.then = null; break; } // (something grew back in the way)
+        const dx = nx + 0.5 - s.x, dy = ny + 0.5 - s.y, d = Math.hypot(dx, dy);
+        s.moving = true;
+        if (d > 0.001) s.facing = Math.abs(dx) > Math.abs(dy) + 0.01 ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
+        if (d <= budget) {
+          s.x = nx + 0.5;
+          s.y = ny + 0.5;
+          s.pos = [nx, ny];
+          s.path.shift();
+          budget -= d;
+          s.dist += d;
+        } else {
+          s.x += (dx / d) * budget;
+          s.y += (dy / d) * budget;
+          s.dist += budget;
+          budget = 0;
+        }
       }
-      const len = Math.hypot(dx, dy);
-      s.moving = len > 0;
-      if (len > 0) {
-        dx /= len;
-        dy /= len;
-        // face the way you mostly go (four facings for the sprite and for what you act on)
-        s.facing = Math.abs(dx) > Math.abs(dy) + 0.01 ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-        const step = s.held.length ? SPEED * dt : Math.min(SPEED * dt, len); // (never overshoot a waypoint)
-        const before = [s.x, s.y];
-        const stuck = !free(s.x, s.y); // (something grew back under you: walk out of it freely)
-        if (stuck || free(s.x + dx * step, s.y)) s.x += dx * step; // one axis at a time, so you slide along walls
-        if (stuck || free(s.x, s.y + dy * step)) s.y += dy * step;
-        const moved = Math.hypot(s.x - before[0], s.y - before[1]);
-        s.dist += moved;
-        if (!s.held.length && moved < 0.0005 && dt > 0) { s.path = []; s.then = null; } // a clicked path got caught on a corner: stop
-        s.pos = [Math.floor(s.x), Math.floor(s.y)];
-      } else if (s.then && !s.path.length) {
+      if (!s.path.length && s.then) {
         const t = s.then;
         s.then = null;
-        s.facing = [Math.sign(t[0] - s.pos[0]), Math.sign(t[1] - s.pos[1])];
-        if (Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1) act(t);
+        if (Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1) start(t);
+      }
+      // work: the next swing on the beat (with how well Space landed), or the next cast
+      const w = s.work;
+      if (w && !s.path.length && !s.busy && !modal.current && now >= w.nextAt) {
+        if (w.kind === "node") {
+          const phase = s.press ? 1 - (w.nextAt - s.press) / s.tick : 0; // where in the beat Space came (1 = on the swing)
+          const quality = s.press && phase >= SWEET ? 1 - (1 - phase) / (1 - SWEET) * 0.5 : 0; // the sweet spot: 0.5..1
+          s.press = 0;
+          act(w.at, Math.max(0, Math.min(1, quality)));
+        } else if (!s.line) {
+          w.nextAt = now + 60_000; // (until this cast ends: then the next is scheduled)
+          act(w.at);
+        }
       }
       draw(cv, host.current, s, now);
     };
@@ -407,11 +458,19 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, W, H);
-    // the player's box (a tile's size, its feet at s.x, s.y), on whole pixels so it never shimmers against the tiles
-    const px = Math.round(s.x * TILE - TILE / 2), py = Math.round(s.y * TILE - TILE * 0.85);
-    // camera: the player in the middle, held inside the map when the map is bigger than the view
+    // the player's box (a tile), on whole pixels so it never shimmers against the tiles
+    const px = Math.round(s.x * TILE - TILE / 2), py = Math.round(s.y * TILE - TILE / 2);
+    // the camera eases after you (it never jerks), held inside the map when the map is bigger than the view
     const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
-    const cx = Math.round(clamp(px + TILE / 2 - W / 2, m.width * TILE, W)), cy = Math.round(clamp(py + TILE / 2 - H / 2, m.height * TILE, H));
+    const want: [number, number] = [clamp(px + TILE / 2 - W / 2, m.width * TILE, W), clamp(py + TILE / 2 - H / 2, m.height * TILE, H)];
+    const dtCam = Math.min(0.05, (now - (s.camAt || now)) / 1000);
+    s.camAt = now;
+    if (!s.cam || low.current) s.cam = want;
+    else {
+      const ease = 1 - Math.exp(-dtCam * 9);
+      s.cam = [s.cam[0] + (want[0] - s.cam[0]) * ease, s.cam[1] + (want[1] - s.cam[1]) * ease];
+    }
+    const cx = Math.round(s.cam[0]), cy = Math.round(s.cam[1]);
     const x0 = Math.max(0, Math.floor(cx / TILE)), y0 = Math.max(0, Math.floor(cy / TILE));
     const x1 = Math.min(m.width - 1, Math.ceil((cx + W) / TILE)), y1 = Math.min(m.height - 1, Math.ceil((cy + H) / TILE));
     const since = (now - s.nodesAt) / 1000;
@@ -481,6 +540,34 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
         ctx.textAlign = "center";
         ctx.fillText("!", bx * TILE - cx + TILE / 2, by * TILE - cy - 4);
       }
+    }
+    // the beat ring: it closes on what you are working; gold in the sweet spot (press Space then)
+    const w = s.work;
+    if (w?.kind === "node" && !s.path.length) {
+      const phase = Math.max(0, Math.min(1, 1 - (w.nextAt - now) / s.tick));
+      const r = TILE * (0.95 - 0.45 * phase);
+      const sweet = phase >= SWEET;
+      ctx.strokeStyle = sweet ? "rgba(255, 216, 74, 0.95)" : "rgba(255, 255, 255, 0.45)";
+      ctx.lineWidth = sweet ? 3 : 2;
+      ctx.beginPath();
+      ctx.arc(w.at[0] * TILE - cx + TILE / 2, w.at[1] * TILE - cy + TILE / 2, r, 0, Math.PI * 2);
+      ctx.stroke();
+      if (s.press) { // you pressed: a small dot shows where in the beat
+        ctx.fillStyle = "#ffd84a";
+        ctx.beginPath();
+        ctx.arc(w.at[0] * TILE - cx + TILE / 2, w.at[1] * TILE - cy + TILE / 2 - r, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // where you clicked: a small cross (yellow: walk there, red: do something there) that fades
+    if (s.mark && now - s.mark.at < 600) {
+      const a = 1 - (now - s.mark.at) / 600, mx = s.mark.x * TILE - cx + TILE / 2, my = s.mark.y * TILE - cy + TILE / 2, r = 6 + (1 - a) * 4;
+      ctx.strokeStyle = s.mark.act ? `rgba(240, 90, 80, ${a})` : `rgba(255, 216, 74, ${a})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(mx - r, my - r); ctx.lineTo(mx + r, my + r);
+      ctx.moveTo(mx + r, my - r); ctx.lineTo(mx - r, my + r);
+      ctx.stroke();
     }
     // people: a character standing on their tile, turned toward you when you are close, with their name over the head
     const charTop = TILE * (CHAR_H / CHAR_W) - TILE; // how far a character stands above its tile
@@ -571,32 +658,31 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   // ---- the mouse: click to walk, click a thing to walk up and act ----
   const tileAt = (e: MouseEvent): [number, number] | null => {
     const s = g.current, cv = canvas.current;
-    if (!s.visit || !cv) return null;
-    const m = s.visit.map, r = cv.getBoundingClientRect();
-    const W = r.width, H = r.height;
-    const px = Math.round(s.x * TILE - TILE / 2), py = Math.round(s.y * TILE - TILE * 0.85);
-    const clamp = (v: number, size: number, view: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, v)));
-    const cx = clamp(px + TILE / 2 - W / 2, m.width * TILE, W), cy = clamp(py + TILE / 2 - H / 2, m.height * TILE, H);
-    const x = Math.floor((e.clientX - r.left + cx) / TILE), y = Math.floor((e.clientY - r.top + cy) / TILE);
+    if (!s.visit || !cv || !s.cam) return null;
+    const r = cv.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left + s.cam[0]) / TILE), y = Math.floor((e.clientY - r.top + s.cam[1]) / TILE);
     return inside(x, y) ? [x, y] : null;
   };
   const click = (e: MouseEvent) => {
     const t = tileAt(e);
     const s = g.current;
     if (!t || modal.current) return;
-    if (s.line) return void reel();
-    const next = Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1;
-    if (next && actionable(...t)) {
-      s.facing = [t[0] - s.pos[0], t[1] - s.pos[1]];
-      s.path = [];
-      act(t);
-      return;
+    if (s.line && !s.path.length && s.work?.kind === "fish" && t[0] === s.work.at[0] && t[1] === s.work.at[1]) return void reel();
+    if (s.work?.kind === "node" && t[0] === s.work.at[0] && t[1] === s.work.at[1]) return beat(); // (clicking what you work: the beat)
+    stop();
+    const doing = actionable(...t);
+    s.mark = { x: t[0], y: t[1], at: performance.now(), act: doing };
+    if (doing) {
+      // walk to a tile beside it (the server wants you right next to it, not on a diagonal), then start
+      const path = route(SIDES.map(([dx, dy]) => [t[0] + dx, t[1] + dy] as [number, number]));
+      if (!path) return setNote({ text: "You can't get there from here.", bad: true });
+      s.path = path;
+      s.then = t;
+    } else {
+      const path = route([t]);
+      if (!path) return setNote({ text: "You can't get there from here.", bad: true });
+      s.path = path;
     }
-    const path = route(t);
-    if (!path) return setNote({ text: "You can't get there from here.", bad: true });
-    s.path = path;
-    s.held = [];
-    s.then = actionable(...t) ? t : null;
   };
 
   if (!legend) return <div class="page-pad"><div class="card muted">{note?.text ?? "Walking ashore…"}</div></div>;
@@ -604,7 +690,11 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
   return (
     <SceneFrame id="world" title={title} howTo={HOW_TO} keys={fishing ? FISH_KEYS : KEYS} guideKeys={KEYS} active={active} class="world">
       <div class="world-view" ref={host}>
-        <canvas ref={canvas} onClick={click} onMouseMove={(e) => { g.current.hover = tileAt(e); }} onMouseLeave={() => { g.current.hover = null; }} />
+        <canvas ref={canvas} onClick={click} onMouseMove={(e) => {
+          const t = tileAt(e);
+          g.current.hover = t;
+          e.currentTarget.style.cursor = t && actionable(...t) ? "pointer" : "default";
+        }} onMouseLeave={() => { g.current.hover = null; }} />
       </div>
       <div class="world-hud">
         <div class="world-title display">{title}</div>
@@ -622,6 +712,9 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
           {log.map((l) => <li key={l.id} class={`fade-in ${l.rare ? "rare" : ""}`}>{l.text}</li>)}
         </ul>
       </div>
+      <button class={`world-run ${running ? "on" : ""}`} onClick={toggleRun} title="Run on / off (R)">
+        🏃 {running ? "Running" : "Walking"} <Key k="r" />
+      </button>
       <div class="world-tools" aria-label="Tools you hold">
         {tools.map((t) => (
           <div class={`world-tool ${t.tool ? "" : "none"}`} title={t.tool ? `${t.tool.name} · power ${t.tool.power}${t.tool.quality ? ` · ${t.tool.quality}` : ""}` : `No ${t.skill} tool`}>
