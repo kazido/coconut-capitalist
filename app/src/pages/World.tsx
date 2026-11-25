@@ -16,7 +16,7 @@ import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
-import { sfx } from "../sfx";
+import { sfx, type Sfx } from "../sfx";
 import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean; fresh: number[] }
@@ -364,7 +364,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const before = s.nodes.get(k(target[0], target[1]));
     const instant = !!s.work && s.work.kind !== "fish" && !!before && !before.gone && !(before.down_for > 0);
     const rockAt = s.objects.get(s.visit!.map.objects[target[1]][target[0]])?.skill === "mining";
-    if (instant) hitFx(target, false, rockAt);
+    if (instant) hitFx(target, false, rockAt, true, rockAt ? barSfx(quality) : undefined);
     try {
       const r = await post<ActView>("/world/act", { pos: s.pos, target, quality, spot: s.spot });
       if (s.work && s.work.kind !== "fish") {
@@ -372,7 +372,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         const n = r.node;
         if (r.reward || r.kind !== "hit" || !n || n.gone || n.down_for > 0 || r.mined?.collapsed) { s.work = null; s.queue = []; } // done: it fell
       }
-      if (r.kind === "hit" && !(instant && !r.crit)) hitFx(target, r.crit, rockAt, !instant); // (already played on swing, unless it turned out a crit)
+      if (r.kind === "hit" && !(instant && !r.crit)) hitFx(target, r.crit, rockAt, !instant, rockAt ? barSfx(quality) : undefined); // (already played on swing, unless it turned out a crit)
       if (r.node) {
         s.nodes.set(k(r.node.x, r.node.y), r.node);
         s.nodesAt = performance.now();
@@ -417,13 +417,17 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       s.parts.push({ x: (at[0] + 0.5) * TILE, y: (at[1] + 0.4) * TILE, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, at: performance.now(), color, size: 2 + Math.random() * 3 });
     }
   };
-  /** `sound` is false when the swing already played its sound the instant it started (see act). */
-  const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true) => {
+  /** The sound for a rock strike, by how well it landed on the bar: perfect in the gold centre, good inside the bar, missed outside. */
+  const barSfx = (q: number): Sfx => {
+    const bar = g.current.rules.bar;
+    return q >= bar.perfect ? "perfect" : q >= bar.good ? "good" : "missed";
+  };
+
+  /** `sound` is false when the swing already played its sound the instant it started (see act). `cue` is the rock's bar sound. */
+  const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true, cue?: Sfx) => {
     const s = g.current;
     s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
-    // A crit always plays its own sound, even when the swing already played the chop (the crit comes back from the server later).
-    if (crit) sfx("crit", true);
-    else if (sound) sfx(rock ? "hit" : "chop", !rock);
+    if (sound) { if (rock) sfx(cue ?? "hit"); else sfx("chop", true); }
     burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
     if (crit) s.shakeAt = performance.now();
   };

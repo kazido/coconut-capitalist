@@ -4,9 +4,11 @@
 import { settings } from "./settings";
 
 const FILES = {
-  hit: ["hit_1", "hit_2", "hit_3"], // a strike landing on a rock (one picked at random)
+  hit: ["hit_1", "hit_2", "hit_3"], // a strike landing on a rock (one picked at random); the fallback when no bar grade is known
   chop: ["chop"], // an axe bite into a tree (pitch varies a little each time, so a run of chops doesn't sound identical)
-  crit: ["crit"], // a crit strike (plays over the chop; pitch varies like the chop)
+  perfect: ["perfect"], // a rock strike that hits the bar's gold centre
+  good: ["good"], // a rock strike inside the bar
+  missed: ["missed"], // a rock strike that misses the bar
   miss: ["miss"], // a whiff
   loot: ["loot"], // items land in the pack
   rare: ["rare"], // a rare find (the chest)
