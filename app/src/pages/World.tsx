@@ -430,7 +430,8 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const hitFx = (at: [number, number], crit: boolean, rock: boolean, sound = true, bar?: { name: Sfx; rate: number }) => {
     const s = g.current;
     s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
-    if (sound) { if (rock) sfx(bar?.name ?? "hit", bar?.rate ?? 1); else sfx("chop", 0.94 + Math.random() * 0.12); }
+    // A rock strike layers its bar sound over the plain hit, so both play together.
+    if (sound) { if (rock) { sfx("hit"); if (bar) sfx(bar.name, bar.rate); } else sfx("chop", 0.94 + Math.random() * 0.12); }
     burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
     if (crit) s.shakeAt = performance.now();
   };
