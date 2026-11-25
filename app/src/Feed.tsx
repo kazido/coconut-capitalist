@@ -7,11 +7,12 @@ import type { LiveEvent } from "./types";
 type Line = Extract<LiveEvent, { type: "chat" | "drop" }>;
 
 /**
- * Chat + everyone's rare drops, live, in a drawer on the right (Tab opens and closes it). It stays connected while closed, so the
- * top bar can count what you missed. Reconnects by itself if the server restarts.
+ * Chat + everyone's rare drops, live. On the island it is DOCKED: always showing along the right, the room you hang out in. Elsewhere it
+ * is a drawer. Enter jumps into the box (and opens the drawer); Enter sends and hands the keys back to the game; Esc leaves the box.
+ * It stays connected while hidden, so the top bar can count what you missed. Reconnects by itself if the server restarts.
  */
-export function Feed({ me, open, onClose, onUnread, onLoggedOut }: {
-  me: string; open: boolean; onClose: () => void; onUnread: () => void; onLoggedOut: () => void;
+export function Feed({ me, docked, open, onOpen, onClose, onUnread, onLoggedOut }: {
+  me: string; docked: boolean; open: boolean; onOpen: () => void; onClose: () => void; onUnread: () => void; onLoggedOut: () => void;
 }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [online, setOnline] = useState<string[]>([]);
@@ -23,7 +24,8 @@ export function Feed({ me, open, onClose, onUnread, onLoggedOut }: {
   const unread = useRef(onUnread);
   unread.current = onUnread;
 
-  useKeys("Chat", [{ keys: ["escape"], label: "Close chat", run: onClose, inInputs: true }], { active: open });
+  const leave = () => { input.current?.blur(); onClose(); };
+  useKeys("Chat", [{ keys: ["escape"], label: "Leave the chat box", run: leave, inInputs: true }], { active: open, modal: true });
   useEffect(() => { if (open) setTimeout(() => input.current?.focus(), 50); else input.current?.blur(); }, [open]);
 
   useEffect(() => {
@@ -67,15 +69,16 @@ export function Feed({ me, open, onClose, onUnread, onLoggedOut }: {
     if (!text.trim() || socket.current?.readyState !== WebSocket.OPEN) return;
     socket.current.send(JSON.stringify({ type: "chat", text }));
     setText("");
+    leave(); // (back to the game: its keys work again)
   };
 
   return (
-    <aside class={`feed drawer ${open ? "open" : ""}`} aria-hidden={!open}>
+    <aside class={`feed ${docked ? "docked" : `drawer ${open ? "open" : ""}`}`} aria-hidden={!docked && !open}>
       <div class="row spread">
         <h3 class="display">Island chat</h3>
         <div class="row">
           <span class={`dot ${connected ? "on" : ""}`} title={connected ? "Connected" : "Reconnecting…"} />
-          <button class="ghost small" onClick={onClose}>Close <Key k="tab" /></button>
+          {!docked && <button class="ghost small" onClick={leave}>Close <Key k="escape" /></button>}
         </div>
       </div>
       <div class="muted small">{online.length} online: {online.join(", ") || "nobody"}</div>
@@ -92,7 +95,8 @@ export function Feed({ me, open, onClose, onUnread, onLoggedOut }: {
         )}
       </div>
       <form class="row" onSubmit={send}>
-        <input ref={input} tabIndex={open ? 0 : -1} value={text} maxLength={300} placeholder="Say something" onInput={(e) => setText(e.currentTarget.value)} />
+        <input ref={input} tabIndex={docked || open ? 0 : -1} value={text} maxLength={300} placeholder="Press Enter to chat"
+          onFocus={onOpen} onBlur={() => !text && onClose()} onInput={(e) => setText(e.currentTarget.value)} />
         <button class="primary small">Send</button>
       </form>
     </aside>

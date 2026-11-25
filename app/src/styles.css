@@ -420,7 +420,8 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .anvil-part.on { border-color: var(--accent); background: var(--panel-2); }
 
 /* the island is home: it is always underneath, and pages open over it (App.tsx) */
-.world-home { position: relative; padding: 0; height: calc(100vh - 58px); overflow: hidden; }
+.world-home { position: relative; padding: 0; height: calc(100vh - 58px); overflow: hidden; display: flex; }
+.world-home-scene { position: relative; flex: 1; min-width: 0; }
 .page-over { position: absolute; inset: 0; z-index: 20; background: rgba(12, 9, 14, 0.55); backdrop-filter: blur(3px); overflow-y: auto;
   display: flex; justify-content: center; padding: var(--s4); }
 .page-over-body { width: min(1100px, 100%); background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
@@ -434,3 +435,23 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .sea-island.unknown { opacity: 0.5; }
 .sea-island-text { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .accent { color: var(--accent); }
+
+/* the menu (App.tsx): the panel over the island, with its tabs */
+.menu-tabs { display: flex; align-items: center; gap: 4px; padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); position: sticky; top: 0;
+  background: var(--bg); z-index: 2; border-radius: 14px 14px 0 0; }
+.menu-tab { background: transparent; border-color: transparent; font-family: var(--font-display); }
+.menu-tab.on { background: var(--panel-2); border-color: var(--accent); color: var(--accent); }
+.menu-tabs-end { margin-left: auto; }
+
+/* chat docked beside the island (Feed.tsx) */
+.feed.docked { position: relative; width: 320px; flex: none; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3);
+  background: rgba(18, 13, 18, 0.92); border-left: 1px solid var(--line); }
+@media (max-width: 900px) { .feed.docked { width: 240px; } }
+
+/* the Skills tab */
+.skill-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s3); }
+.skill-card { display: flex; gap: var(--s3); align-items: center; }
+.skill-card-text { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.skill-card-level { font-size: var(--t-md); }
+.skill-card-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; }
+.skill-card-bar > div { height: 100%; background: var(--accent); }

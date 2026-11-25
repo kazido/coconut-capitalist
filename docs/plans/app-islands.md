@@ -1,4 +1,4 @@
-Status: PROPOSED (2026-11-25), waiting for the owner's OK. Replaces the walkable world as the main screen (`app-world.md` is paused:
+Status: APPROVED (2026-11-25). Step 1 built (Tab menu, Skills tab, docked chat on Enter, slim top bar); step 2 next. Replaces the walkable world as the main screen (`app-world.md` is paused:
 its grid is kept for dungeons).
 
 # Islands: one painted scene per island, skills are the game

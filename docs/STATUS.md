@@ -9,6 +9,8 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Mining** in the app: the bot's mine rules with keys and a strike bar (the Delve scene is Phase 1 step 2).
 - **Fishing** in the app: charge a cast, hook the bite, tension fight with runs to steer (`docs/plans/app-fishing.md`).
 - **The game server** (`cococap/api/`) over the kept rules (`cococap/services/`).
+- **Keys and menu**: Tab opens the menu (tabs: Inventory, Skills, Sea map, Settings, Dev; Q/E switch), Enter types in chat (docked beside
+  the island), Esc goes back. Islands as painted scenes are next (`docs/plans/app-islands.md`).
 - **The world grid is home** (`docs/plans/app-world.md`): the app opens on the island; inventory, the sea map (sailing), settings and the
   scenes open over it and Esc goes back. Slime Hill is one 64x44 screen: free walking, trees and bushes, quick-cast fishing (swirls open
   the fight), a quarry (pack, pressure, collapse, the minecart banks), the farm, workbench and anvil panels, people with a talk box.

@@ -1,6 +1,7 @@
 // The app shell: log-in gate, top bar, the island (always there, underneath), whatever page is open over it (fading in and out),
 // the chat drawer and the key sheet. The island is home: every other page is a panel over it, and Esc goes back to it.
-// Pages live in pages/; real-time scenes in scenes/. Global keys: M sea map, I inventory, Esc back, Tab chat, ? keys.
+// Most pages are tabs of the menu (Tab opens and closes it, Q/E switch tabs). Chat is docked beside the island; Enter types.
+// Pages live in pages/; real-time scenes in scenes/. Global keys: Tab menu, Enter chat, Esc back, ? keys.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { API_VERSION, get, GameError, LoggedOut, post, savedToken, saveToken } from "./api";
 import { Feed } from "./Feed";
@@ -13,12 +14,14 @@ import { Inventory } from "./pages/Inventory";
 import { SeaMap } from "./pages/Map";
 import { Mine } from "./pages/Mine";
 import { SettingsPage } from "./pages/Settings";
+import { SkillsPage } from "./pages/Skills";
 import { go, type Page, useRoute } from "./router";
 import { updateSettings, useSettings } from "./settings";
 import { applyFonts } from "./theme/fonts";
 import type { Me } from "./types";
 import { TopBar } from "./TopBar";
-import { KeySheet, useKeys } from "./ui/keys";
+import { Icon } from "./ui/Icon";
+import { Key, KeyButton, KeySheet, useKeys } from "./ui/keys";
 
 export function App() {
   const s = useSettings();
@@ -71,17 +74,27 @@ export function App() {
     setToken(null);
   };
   const loggedOut = () => setToken(null);
-  const toggleChat = () => { setChatOpen((o) => !o); setUnread(0); };
+  const openChat = () => { setChatOpen(true); setUnread(0); };
+  // the menu: its tabs, the one it opens on (the last you used), and Tab / Q / E
+  const tabs = MENU.filter((t) => t.page !== "dev" || me?.dev);
+  const inMenu = tabs.some((t) => t.page === route.page);
+  const lastTab = useRef<Page>("inventory");
+  if (inMenu) lastTab.current = route.page;
+  const stepTab = (d: number) => {
+    const i = tabs.findIndex((t) => t.page === route.page);
+    go(tabs[(i + d + tabs.length) % tabs.length].page, null, true);
+  };
 
   useKeys("Everywhere", [
-    { keys: ["m"], label: "Sea map", run: () => go(route.page === "map" ? "world" : "map") },
-    { keys: ["i"], label: "Inventory", run: () => go(route.page === "inventory" ? "world" : "inventory") },
-    { keys: ["tab"], label: "Chat", run: toggleChat, inInputs: true },
+    { keys: ["tab"], label: "Menu (open / close)", run: () => (inMenu ? go("world") : route.page === "world" ? go(lastTab.current) : null) },
+    { keys: ["enter"], label: "Chat: type a message", run: openChat },
     { keys: ["escape"], label: "Back to the island", run: () => (route.page === "world" ? null : go("world")) },
     { keys: ["?"], label: "This key sheet", run: () => setKeySheet(true) },
-    { keys: [","], label: "Settings", run: () => go("settings") },
-    ...(me?.dev ? [{ keys: ["`"], label: "Dev tools", run: () => go("dev") }] : []),
   ], { active: !!token, global: true });
+  useKeys("Menu", [
+    { keys: ["q"], label: "Previous tab", run: () => stepTab(-1) },
+    { keys: ["e"], label: "Next tab", run: () => stepTab(1) },
+  ], { active: inMenu, global: true });
 
   if (!token) {
     return (
@@ -95,18 +108,35 @@ export function App() {
 
   return (
     <div class="shell">
-      <TopBar me={me} route={route} chatOpen={chatOpen} unread={unread} onChat={toggleChat} onKeys={() => setKeySheet(true)} onLogOut={logOut} />
+      <TopBar me={me} unread={unread} onMenu={() => go(inMenu ? "world" : lastTab.current)} onChat={openChat} onKeys={() => setKeySheet(true)} onLogOut={logOut} />
       {problem && <div class="banner error">{problem}</div>}
       <main class="body world-home">
-        <World active={route.page === "world"} onBanked={refreshMe} onLoggedOut={loggedOut} />
+        <div class="world-home-scene">
+          <World active={route.page === "world"} onBanked={refreshMe} onLoggedOut={loggedOut} />
+        </div>
+        <Feed me={me?.username ?? ""} docked={route.page === "world"} open={chatOpen} onOpen={openChat} onClose={() => setChatOpen(false)}
+          onUnread={() => !chatOpen && route.page !== "world" && setUnread((n) => n + 1)} onLoggedOut={loggedOut} />
         {over && (
           <div class={`page-over ${SCENES.includes(over.page) ? "scene" : ""} ${closing ? "fade-out" : "fade-in"}`} key={over.page}
             onClick={(e) => e.target === e.currentTarget && go("world")}>
             <div class="page-over-body">
+              {tabs.some((t) => t.page === over.page) && (
+                <nav class="menu-tabs">
+                  <Key k="q" />
+                  {tabs.map((t) => (
+                    <button class={`menu-tab ${over.page === t.page ? "on" : ""}`} onClick={() => go(t.page, null, true)}>
+                      <Icon art={t.art} icon={{ url: null, text: t.glyph }} size={22} /> {t.label}
+                    </button>
+                  ))}
+                  <Key k="e" />
+                  <span class="menu-tabs-end"><KeyButton k="tab" class="small ghost" onClick={() => go("world")}>Close</KeyButton></span>
+                </nav>
+              )}
               {over.page === "map" && <SeaMap onSailed={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "mine" && <Mine onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "fishing" && <Fishing onBanked={refreshMe} onLoggedOut={loggedOut} />}
               {over.page === "inventory" && <Inventory selected={over.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
+              {over.page === "skills" && <SkillsPage me={me} />}
               {over.page === "settings" && <SettingsPage tab={over.arg} />}
               {over.page === "dev" && <DevPage me={me} onChanged={refreshMe} />}
               {over.page === "editor" && (me?.dev ? <MapEditor /> : <div class="page-pad"><div class="card muted">The Map Editor is a dev tool.</div></div>)}
@@ -114,12 +144,19 @@ export function App() {
           </div>
         )}
       </main>
-      <Feed me={me?.username ?? ""} open={chatOpen} onClose={() => setChatOpen(false)} onUnread={() => !chatOpen && setUnread((n) => n + 1)}
-        onLoggedOut={loggedOut} />
       {keySheet && <KeySheet onClose={() => setKeySheet(false)} />}
     </div>
   );
 }
+
+/** The menu's tabs, in order (Q/E step through them). Dev shows for the dev account only. */
+const MENU: { page: Page; label: string; art: string[]; glyph: string }[] = [
+  { page: "inventory", label: "Inventory", art: ["ui_bag"], glyph: "🎒" },
+  { page: "skills", label: "Skills", art: ["ui_skills"], glyph: "📈" },
+  { page: "map", label: "Sea map", art: ["ui_compass"], glyph: "🧭" },
+  { page: "settings", label: "Settings", art: [], glyph: "⚙️" },
+  { page: "dev", label: "Dev", art: [], glyph: "🛠️" },
+];
 
 /** Pages that are full scenes of their own: they cover the island entirely (the rest are panels you can see the island behind). */
 const SCENES: Page[] = ["mine", "fishing", "editor"];
