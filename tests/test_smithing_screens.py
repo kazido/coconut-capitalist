@@ -146,7 +146,29 @@ async def test_parts_tab_lists_parts_by_type(db):
     nav, _ = await hub("smithing", tab="parts")
     text = all_text(nav)
     assert "Base" in text and "T2" in text and smithing.trait_icons([trait], RULES, plain=True) in text
-    assert "Only tools smithed by someone else" in text
+    assert RULES.trait(trait).name in text
+
+
+async def test_parts_tab_shows_one_part_type_and_one_trait_at_a_time(db):
+    """The page lists one part type (picked from a dropdown) and shows a trait's full text only once it is picked, so it stays
+    short however many parts and traits there are. Weapon part types offer the weapon traits."""
+    user_1 = await User.get(1)
+    await _give_part(user_1, "base", 1)
+    await _give_part(user_1, "core", 3)
+    nav, inter = await hub("smithing", tab="parts")
+    assert "Tool base parts" in all_text(nav) and "Weapon core parts" not in all_text(nav)
+    tool_trait = RULES.trait_pool[0]
+    assert [o.value for o in select_named(nav, "What does a trait do?").options] == [t.id for t in RULES.trait_pool[:25]]
+    assert smithing.trait_effect(tool_trait.id, RULES) not in all_text(nav)  # no trait text until one is picked
+
+    await choose(nav, inter, select_named(nav, "What does a trait do?"), tool_trait.id)
+    assert smithing.trait_effect(tool_trait.id, RULES) in all_text(nav)
+
+    await choose(nav, inter, select_named(nav, "Show parts"), "core")
+    text = all_text(nav)
+    assert "Weapon core parts" in text and "T3" in text
+    assert [o.value for o in select_named(nav, "What does a trait do?").options] == [t.id for t in RULES.weapon_trait_pool[:25]]
+    assert smithing.trait_effect(tool_trait.id, RULES) not in text  # a tool trait's text goes when weapon parts are shown
 
 
 async def test_parts_tab_salvages_a_tool_smithed_by_someone_else(db):
@@ -177,11 +199,11 @@ async def test_tools_list_shows_quality_and_trait_of_smithed_tool(db):
     assert RULES.grades[0].name in text and smithing.trait_icons([trait], RULES) in text
 
 
-async def test_empty_parts_tab_says_only_others_tools_can_be_salvaged(db):
+async def test_parts_tab_hides_salvage_when_nothing_can_be_salvaged(db):
     user_1 = await User.get(1)
     nav, _ = await hub("smithing", tab="parts")
-    assert "Only tools smithed by someone else" in all_text(nav)
     assert "Salvage" not in [b.label for b in buttons(nav)]
+    assert not any(sel.placeholder.startswith("Pick a tool to salvage") for sel in selects(nav))
 
 
 async def test_the_tools_page_shows_a_big_picture_of_a_smithed_tool(db, monkeypatch):

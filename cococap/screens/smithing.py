@@ -343,36 +343,72 @@ class ForgeScreen(SmithingPane):
 
 
 class PartsPane(Screen):
-    """Your smithing parts by type, and salvage for tools smithed by someone else."""
+    """Your smithing parts, one part type at a time, a trait guide (one trait's text at a time) and salvage for tools smithed by
+    someone else. Showing one type and one trait at a time keeps the page short however many parts and traits there are."""
 
     label = "Parts"
     emoji = emojis.Lazy("ui_bag", "🧩")
+    MAX_LINES = 20  # parts listed at once; the rest are counted (a page has a character limit)
 
     def __init__(self, nav):
         super().__init__(nav)
         self.salvage_id: int | None = None
+        self.slot = smithing.ALL_PART_TYPES[0]
+        self.trait_id: str | None = None
+
+    @staticmethod
+    def _slot_emoji(slot: str):
+        return emojis.for_id("item", f"part_{slot}_t1", get_registry().item(f"part_{slot}").emoji) or None
+
+    def _traits(self) -> list:
+        """The traits a part of the shown type can carry: tool traits for tool parts, weapon traits for weapon parts."""
+        rules = get_registry().smithing
+        return list(rules.weapon_trait_pool if smithing.is_weapon_part(self.slot) else rules.trait_pool)
 
     async def build(self) -> Page:
         rules = get_registry().smithing
         mine = await self.user.instances()
-        body = [*self.note_block()]
-        for slot in smithing.ALL_PART_TYPES:
-            ps = [i for i in mine if _slot_of(i) == slot]
-            lines = [f"{smithing.part_label(slot, _tier(i), smithing.is_restricted(i), smithing.element_of(i), named=smithing.named_name(i))} {smithing.trait_names(i.traits, rules)}" for i in ps] or ["none"]
-            kind = "Weapon" if smithing.is_weapon_part(slot) else "Tool"
-            body.append(text("\n".join([f"**{kind} {slot}** ({len(ps)})", *lines])))
+        by_slot = {slot: sorted((i for i in mine if _slot_of(i) == slot), key=lambda i: -_tier(i)) for slot in smithing.ALL_PART_TYPES}
+        counts = " · ".join(f"{self._slot_emoji(slot) or '🧩'} {slot.title()} **{len(ps)}**" for slot, ps in by_slot.items())
+        body = [*self.note_block(), text(counts)]
+        body.append(row(select("Show parts...", [
+            discord.SelectOption(label=f"{'Weapon' if smithing.is_weapon_part(slot) else 'Tool'} {slot} parts ({len(ps)})", value=slot,
+                                 default=slot == self.slot, emoji=self._slot_emoji(slot))
+            for slot, ps in by_slot.items()
+        ], self._pick_slot)))
 
-        tips = [f"{smithing.trait_icons([t.id], rules)} **{t.name}**: {smithing.trait_effect(t.id, rules)}, "
-                f"{smithing.TRAIT_WORDS.get(t.stat, ('', 'a bonus to the tool.'))[1]}" for t in (*rules.trait_pool, *rules.weapon_trait_pool)]
-        body += [sep(), text("\n".join(["**Tips: what the traits do**", *tips, "-# The amount depends on the tool's quality."])), sep(), text("**Salvage**")]
+        ps = by_slot[self.slot]
+        kind = "Weapon" if smithing.is_weapon_part(self.slot) else "Tool"
+        lines = [f"{_part_emoji(self.slot, i) or '🧩'} {smithing.part_label(self.slot, _tier(i), smithing.is_restricted(i), smithing.element_of(i), named=smithing.named_name(i))}"
+                 f" · {smithing.trait_names(i.traits, rules)}" for i in ps[:self.MAX_LINES]]
+        if len(ps) > self.MAX_LINES:
+            lines.append(f"-# ...and {len(ps) - self.MAX_LINES} more")
+        body.append(text("\n".join([f"**{kind} {self.slot} parts**", *(lines or ["-# none yet"])])))
+
+        # Trait guide: a dropdown of the traits this kind of part can carry, and the full text of the one picked.
+        traits = self._traits()
+        if self.trait_id not in {t.id for t in traits}:
+            self.trait_id = None
+        body.append(sep())
+        if self.trait_id:
+            t = rules.trait(self.trait_id)
+            help_ = smithing.TRAIT_WORDS.get(t.stat, ("", "a bonus to the tool."))[1]
+            body.append(text(f"> {smithing.trait_icons([t.id], rules)} **{t.name}**: {smithing.trait_effect(t.id, rules)}, {help_}\n"
+                             "> -# The amount depends on the tool's quality."))
+        body.append(row(select("What does a trait do?", [
+            discord.SelectOption(label=t.name[:100], value=t.id, default=t.id == self.trait_id,
+                                 emoji=smithing.trait_icons([t.id], rules, plain=True),
+                                 description=smithing.trait_effect(t.id, rules)[:100])
+            for t in traits[:25]
+        ], self._pick_trait)))
+
         equipped = {e.id for skill in TOOL_FOR_SKILL if (e := await self.user.equipped_instance(skill))}
         salvageable = [i for i in mine if i.parts and i.smith_id is not None and i.smith_id != self.user.id
                        and i.id not in equipped]
-        if not salvageable:
-            body.append(text("-# Only tools smithed by someone else can be salvaged."))
-        else:
+        if salvageable:  # salvage only shows when there is something to salvage (tools smithed by someone else)
             if self.salvage_id not in {i.id for i in salvageable}:
                 self.salvage_id = None
+            body += [sep(), text("**Salvage** a tool smithed by someone else to get its parts back.")]
             body.append(row(select("Pick a tool to salvage...", [
                 discord.SelectOption(label=instance_label(i)[:100], value=str(i.id), default=i.id == self.salvage_id,
                                      emoji=get_registry().item(i.template_id).emoji or None)
@@ -380,6 +416,14 @@ class PartsPane(Screen):
             ], self._pick_salvage)))
             body.append(row(button("Salvage", style=discord.ButtonStyle.danger, on_click=self._salvage)))
         return Page("Parts", body, accent=0xB8860B)
+
+    async def _pick_slot(self, interaction: discord.Interaction, values: list[str]) -> None:
+        self.slot = values[0]
+        await self.refresh(interaction)
+
+    async def _pick_trait(self, interaction: discord.Interaction, values: list[str]) -> None:
+        self.trait_id = values[0]
+        await self.refresh(interaction)
 
     async def _pick_salvage(self, interaction: discord.Interaction, values: list[str]) -> None:
         self.salvage_id = int(values[0])
