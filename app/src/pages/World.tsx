@@ -229,9 +229,9 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       const cv = canvas.current;
       if (!s.visit || !cv || !host.current) return;
       const now = performance.now();
-      const step = low.current ? 0 : STEP_MS;
-      // move: a new step only once the last glide has finished
-      if (now - s.movedAt >= step) {
+      // Walking speed is set by the clock (STEP_MS per tile), never by the frame rate. Low effects only drops the glide (the
+      // player snaps to the new tile): it must not drop the wait, or the player takes a step every frame.
+      if (now - s.movedAt >= STEP_MS) {
         let next: [number, number] | null = null;
         if (s.path.length) next = s.path.shift()!;
         else if (s.held.length) {
@@ -251,7 +251,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           act(t);
         }
       }
-      draw(cv, host.current, s, now, step);
+      draw(cv, host.current, s, now, low.current ? 0 : STEP_MS);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
