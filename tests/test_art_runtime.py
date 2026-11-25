@@ -9,7 +9,7 @@ pytest.importorskip("PIL")
 
 from PIL import Image  # noqa: E402
 
-from art.gen.tool_layers import TIERS, layers  # noqa: E402
+from art.gen.tool_layers import FIXED, TIERS, layers  # noqa: E402
 from cococap import art_runtime  # noqa: E402
 
 KINDS = sorted(layers())
@@ -62,4 +62,19 @@ def test_bad_trim_or_accent_tier_raises():
 def test_data_file_matches_generator():
     data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
     assert data["tiers"] == {str(n): list(ramp) for n, ramp in TIERS.items()}
+    assert data["fixed"] == FIXED
     assert data["kinds"] == {k: ["".join(row) for row in g] for k, g in layers().items()}
+
+
+def test_every_weapon_type_has_art():
+    """Every weapon type in configs/combat.toml gets its own picture (a new type needs a drawing in art/gen/tool_layers.py)."""
+    from cococap.constants import WEAPON_KINDS
+
+    assert set(WEAPON_KINDS) <= set(KINDS)
+    assert all(art_runtime.has_kind(k) for k in WEAPON_KINDS)
+
+
+def test_weapon_core_and_binding_tiers_change_the_picture():
+    plain = art_runtime.render_tool("sword", 1, 1, 1, cache_dir=None)
+    assert art_runtime.render_tool("sword", 5, 1, 1, cache_dir=None) != plain  # core (blade) tier
+    assert art_runtime.render_tool("sword", 1, 5, 5, cache_dir=None) != plain  # binding (grip) tier

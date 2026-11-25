@@ -1,0 +1,23 @@
+# Nit (material_nit): a steel hex nut seen from slightly above: hexagon top with a round hole, three side faces. Drawn column by column (scratch script).
+
+[material_nit]
+rarity = 1
+palette = { W = "#ffffff", a = "#e4eaf2", b = "#aab4c6", k = "#6e7a90", d = "#444c60", D = "#1c1626", o = "#2e1c2c" }
+rows = [
+  "................",
+  "....oooooooo....",
+  "...oaaabbbbbo...",
+  "..oaWabbbbbbbo..",
+  ".oaaabddddbbbbo.",
+  "oaaabdDDDDdbbbbo",
+  "oaabbdDDDDdbbbbo",
+  "obabbbDDDDbbbbdo",
+  "obbabbbbbbbbbddo",
+  "obbbaaaabbbbdddo",
+  ".obbkkkkkkkdddo.",
+  "..obkkkkkkkddo..",
+  "...okkkkkkkdo...",
+  "....oooooooo....",
+  "................",
+  "................",
+]

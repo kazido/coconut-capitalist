@@ -130,13 +130,13 @@ class ToolsPane(Screen):
     @staticmethod
     def _picture(inst) -> bytes | None:
         """The big picture of a smithed tool: its pixel art with each part in its own tier's colour (cococap/art_runtime.py,
-        cached on disk). None for tools without parts and for kinds with no layered art yet (weapons)."""
+        cached on disk). Weapons draw the same way: the core on the base layer, the binding on the trim layer.
+        None for tools without parts and for kinds with no layered art."""
         kind = get_registry().item(inst.template_id).tool.kind
         if not inst.parts or not art_runtime.has_kind(kind):
             return None
-        tiers = [int((inst.parts.get(slot) or {}).get("tier", 1)) for slot in smithing.PART_TYPES]
-        base, trim = tiers
-        return art_runtime.render_tool(kind, base, trim, trim, scale=12)  # the art's accent layer wears the Trim's tier
+        base, trim = (int((inst.parts.get(slot) or {}).get("tier", 1)) for slot in smithing.slots_for(kind))
+        return art_runtime.render_tool(kind, base, trim, trim, scale=12)  # the art's accent layer wears the Trim's (Binding's) tier
 
     async def _detail(self, inst, equipped: bool, n: int, total: int) -> list:
         """Everything about one tool: its numbers, when and by whom it was smithed, each part with its tier and the trait picked from it,

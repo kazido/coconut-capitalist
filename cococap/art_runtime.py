@@ -1,7 +1,8 @@
-"""Runtime renderer for smithed tool images (pure Python + Pillow; no discord, no art/ imports).
+"""Runtime renderer for smithed tool and weapon images (pure Python + Pillow; no discord, no art/ imports).
 
 Reads cococap/assets/tool_layers.json, written by `python art/gen/tool_layers.py --export`.
-Each tool art has 3 recolourable layers (base, trim, accent), each with its own tier 1..7. A tool has only 2 parts (base, trim): callers pass the Trim tier for the accent layer.
+Each art has 3 recolourable layers (base, trim, accent), each with its own tier 1..8. A tool has only 2 parts (base, trim) and a weapon
+2 (core on the base layer, binding on the trim layer): callers pass the Trim/Binding tier for the accent layer.
 """
 import io
 import json
@@ -34,6 +35,7 @@ def _palette(base: int, trim: int, accent: int) -> dict[str, tuple[int, int, int
     pal.update(zip("PpqQ", (rgba(c) for c in tiers[str(base)]), strict=True))
     pal.update(zip("HhkK", (rgba(c) for c in tiers[str(trim)]), strict=True))
     pal.update(zip("Aa", (rgba(c) for c in tiers[str(accent)][1:3]), strict=True))
+    pal.update((letter, rgba(c)) for letter, c in _data().get("fixed", {}).items())  # the same at every tier (wand orb, staff crystal...)
     return pal
 
 
@@ -71,7 +73,7 @@ def _draw(kind: str, base: int, trim: int, accent: int, scale: int) -> bytes:
 
 
 def has_kind(kind: str) -> bool:
-    """Whether this kind has layered art to render (weapons do not yet: they show their emoji only)."""
+    """Whether this kind has layered art to render (the 4 tools and the 12 weapon types)."""
     return kind in _data()["kinds"]
 
 
