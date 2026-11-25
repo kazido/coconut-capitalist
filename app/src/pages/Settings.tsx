@@ -36,6 +36,8 @@ function General() {
         on={s.keyHints} set={(v) => updateSettings({ keyHints: v })} />
       <Toggle title="Low effects" text="No shaders, glows or big animations. Faster on older computers and calmer to look at. Nothing in the game is only visible with effects on."
         on={s.lowEffects} set={(v) => updateSettings({ lowEffects: v })} />
+      <Toggle title="Sound effects" text="Chopping, mining, loot and menu sounds."
+        on={s.sound} set={(v) => updateSettings({ sound: v })} />
       <p class="muted small">Press <Key k="?" always /> on any screen to see every key that works there.</p>
     </div>
   );

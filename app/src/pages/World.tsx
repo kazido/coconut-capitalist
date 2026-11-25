@@ -16,6 +16,7 @@ import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
+import { sfx } from "../sfx";
 import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean; fresh: number[] }
@@ -255,6 +256,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       addLog(`Caught ${got.fish.name}${got.fish.quantity > 1 ? ` ×${got.fish.quantity}` : ""} (${got.size} cm)  ·  +${got.xp} xp${got.bits ? `  ·  ${got.bits} bits` : ""}`);
       got.haul.filter((h) => h.name !== got.fish.name).forEach((h) => addLog(`+ ${h.name} ×${h.quantity}`));
       got.notes.forEach((n) => addLog(n, true));
+      sfx(got.notes.length ? "rare" : "loot");
       s.pops.push({ x: at[0], y: at[1], text: got.fish.name, color: "#9ad1ff", at: performance.now() });
       burst(at, "#9ad1ff", 10);
       onBanked();
@@ -412,6 +414,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const hitFx = (at: [number, number], crit: boolean, rock: boolean) => {
     const s = g.current;
     s.squash = { x: at[0], y: at[1], at: performance.now(), crit };
+    sfx("hit");
     burst(at, rock ? (crit ? "#ffd84a" : "#c9c4d0") : (crit ? "#ffd84a" : "#a0713f"), crit ? 18 : 7);
     if (crit) s.shakeAt = performance.now();
   };
@@ -421,6 +424,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     if (r.bits) parts.push(`${r.bits} bits`);
     addLog(`${parts.join(", ") || "Nothing"}  ·  +${r.xp} xp`);
     r.notes.forEach((n) => addLog(n, true));
+    sfx(r.notes.length ? "rare" : "loot");
     r.items.slice(0, 3).forEach((i, n) =>
       g.current.pops.push({ x: at[0], y: at[1], text: `+${i.quantity} ${i.name}`, color: "#f2d36b", at: performance.now() + n * 180 }));
     onBanked();
@@ -428,6 +432,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
 
   const mined = (m: NonNullable<ActView["mined"]>, at: [number, number]) => {
     if (m.collapsed) {
+      sfx("crash");
       addLog(`The roof came down!${m.lost.length ? ` Lost ${m.lost.map((l) => `${l.name} ×${l.quantity}`).join(", ")}.` : ""}`, true);
       return;
     }

@@ -22,6 +22,7 @@ import { updateSettings, useSettings } from "./settings";
 import { applyFonts } from "./theme/fonts";
 import type { Me } from "./types";
 import { TopBar } from "./TopBar";
+import { sfx } from "./sfx";
 import { Icon } from "./ui/Icon";
 import { KeySheet, useKeys } from "./ui/keys";
 
@@ -65,7 +66,8 @@ export function App() {
 
   useEffect(() => {
     clearTimeout(closeTimer.current);
-    if (route.page !== "world") { setOver(route); setClosing(false); return; }
+    if (route.page !== "world") { if (!over) sfx("open"); setOver(route); setClosing(false); return; }
+    if (over) sfx("close");
     setClosing(true);
     closeTimer.current = window.setTimeout(() => { setOver(null); setClosing(false); }, 180);
   }, [route.page, route.arg]);
