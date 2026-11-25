@@ -16,11 +16,12 @@ import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
 import { QTE_CHANCE, QTE_MS, QTE_SLOW } from "./StrikeBar";
 import type { Item } from "../types";
-import { Icon } from "../ui/Icon";
+import { artUrl, Icon } from "../ui/Icon";
 import { sfx, type Sfx } from "../sfx";
 import { byCode, CHAR_H, CHAR_W, drawChar, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number; gone: boolean; fresh: number[] }
+const toolImgs = new Map<string, HTMLImageElement>();
 interface Rules { auto_swing: number; min_gap: number; spots: { count: number; wear_per_hit: number; min_fresh: number; recover: number }; bar: { good: number; perfect: number } }
 interface Combo { steps: string[]; i: number; presses: string[]; until: number; seconds: number; slack: number }
 interface Stack { id: string; name: string; quantity: number }
@@ -108,7 +109,8 @@ interface Game {
   hover: [number, number] | null;
   swirls: Set<string>;
   steps: number; // tiles walked (which foot leads)
-  actedAt: number; // the last action (the swing pose)
+  actedAt: number; // the last harvest swing (the swing pose)
+  swingSkill: string; // the skill that swing was for (picks the tool drawn in hand)
   line: { at: [number, number]; biteAt: number; until: number } | null; // a quick cast in the water (performance.now() times)
 }
 
@@ -130,6 +132,8 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const [combo, setCombo] = useState<Combo | null>(null);
   const [cave, setCave] = useState<CaveView | null>(null);
   const [tools, setTools] = useState<ToolSlot[]>([]);
+  const toolsRef = useRef<ToolSlot[]>([]); // (the frame loop keeps the first render's closures, so it reads this)
+  toolsRef.current = tools;
   // things that fade out before they go (a card, the bite banner, a note)
   const [talkShown, talkLeaving] = useFade(talk);
   const [soonShown, soonLeaving] = useFade(soon);
@@ -154,7 +158,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, qteUntil: 0, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
     facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
-    swirls: new Set(), line: null, steps: 0, actedAt: 0,
+    swirls: new Set(), line: null, steps: 0, actedAt: 0, swingSkill: "",
   });
   const logId = useRef(0);
   const fishingRef = useRef<"" | "waiting" | "bite" | "combo">("");
@@ -360,7 +364,15 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const now = performance.now();
     if (s.busy || modal.current) return;
     s.busy = true;
-    s.actedAt = now;
+    // Only a swing at something harvestable (a live tree or rock, or water to fish) plays the swing pose, with that skill's tool in hand;
+    // talking, stations and doors don't.
+    const tNode = s.nodes.get(k(target[0], target[1]));
+    const tObj = s.objects.get(s.visit!.map.objects[target[1]][target[0]]);
+    const tFish = !!s.ground.get(s.visit!.map.ground[target[1]][target[0]])?.fish && !!tObj?.walk;
+    if ((tNode && !tNode.gone && !(tNode.down_for > 0)) || tFish) {
+      s.actedAt = now;
+      s.swingSkill = tFish ? "fishing" : tObj?.skill ?? (tNode?.kind === "tree" ? "foraging" : "mining");
+    }
     s.lastSent = now;
     // The swing feels instant: a strike on a live tree or rock squashes, chips and sounds NOW, before the server answers. The server
     // still decides everything (damage, crit, loot); the reply only adds the crit extras and the numbers.
@@ -758,6 +770,22 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     actors.push({ y: py / TILE, draw: () => {
       shadow(px - cx, py - cy);
       if (!drawChar(ctx, "player", s.facing, frame, px - cx, py - cy, TILE)) drawTile(ctx, { id: "player", color: "#3f8fd6" } as TileKind, px - cx, py - cy, TILE);
+      if (frame === 3) { // the equipped tool for what is being worked, swung out in front
+        const held = toolsRef.current.find((t) => t.skill === s.swingSkill)?.tool;
+        const url = held && artUrl(held.art);
+        if (url) {
+          let img = toolImgs.get(url);
+          if (!img) { img = new Image(); img.src = url; toolImgs.set(url, img); }
+          if (img.complete && img.naturalWidth) {
+            const sz = TILE * 0.7, [fx, fy] = s.facing, t = (now - s.actedAt) / 180;
+            ctx.save();
+            ctx.translate(px - cx + TILE / 2 + fx * TILE * 0.5, py - cy + TILE * 0.35 + fy * TILE * 0.35);
+            ctx.rotate((fx < 0 ? -1 : 1) * (-0.9 + t * 1.8)); // a chop: down through the arc
+            ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
+            ctx.restore();
+          }
+        }
+      }
     } });
     actors.sort((a, b) => a.y - b.y).forEach((a) => a.draw()); // nearer the bottom draws on top
     // what you are working (drawn over the people, so the player never hides it): the trunk's spots (foraging) or the timing bar (mining)
