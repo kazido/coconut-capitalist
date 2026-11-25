@@ -37,9 +37,10 @@ export function Icon({ art, icon, size = SIZE.list, title, class: cls = "" }: {
 }
 
 /** An item's art, with its quality stars (1-3, yellow) in the corner of the art itself, never in its name. */
-export const ItemIcon = ({ item, size, class: cls }: { item: Item; size?: number; class?: string }) => {
+/** `bare` leaves the stars off the art: the caller shows them with <Stars> (e.g. beside the count). */
+export const ItemIcon = ({ item, size, class: cls, bare }: { item: Item; size?: number; class?: string; bare?: boolean }) => {
   const title = item.stars ? `${item.name} (${item.stars}★)` : item.name;
-  if (!item.stars) return <Icon art={item.art} icon={item.icon} size={size} title={title} class={cls} />;
+  if (!item.stars || bare) return <Icon art={item.art} icon={item.icon} size={size} title={title} class={cls} />;
   return (
     <span class="item-icon" style={{ "--size": `${size ?? SIZE.list}px` }}>
       <Icon art={item.art} icon={item.icon} size={size} title={title} class={cls} />
@@ -47,6 +48,11 @@ export const ItemIcon = ({ item, size, class: cls }: { item: Item; size?: number
     </span>
   );
 };
+
+/** Quality stars as the game's own pixel star (ui_star), n in a row. */
+export const Stars = ({ n, size = 14 }: { n: number; size?: number }) => (
+  <span class="stars" aria-label={`${n} stars`}>{Array.from({ length: n }, () => <Icon art={["ui_star"]} icon={{ url: null, text: "★" }} size={size} />)}</span>
+);
 
 /** A small rounded "3 × Iron Ore" chip for hauls and drop lists. */
 export function ItemChip({ item, size = SIZE.chip }: { item: Item; size?: number }) {

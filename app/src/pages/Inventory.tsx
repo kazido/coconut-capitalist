@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
 import { go } from "../router";
 import type { Item } from "../types";
-import { Icon, ItemIcon } from "../ui/Icon";
+import { Icon, ItemIcon, Stars } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
 import { ItemCard } from "./ItemCard";
 
@@ -129,8 +129,11 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
             {shown.map((item) => (
               <button class={`inv-item tier-${item.rarity} ${item.rarity >= 5 ? "high" : ""} ${item.id === current?.id ? "selected" : ""}`}
                 onClick={() => pick(item)} role="option" aria-selected={item.id === current?.id} title={`${item.name} (T${item.rarity})`}>
-                <ItemIcon item={item} size={52} />
-                <span class="inv-item-qty num">{(item.quantity ?? 0).toLocaleString()}</span>
+                <ItemIcon item={item} size={52} bare />
+                <span class="inv-item-foot">
+                  <span class="inv-item-stars">{item.stars ? <Stars n={item.stars} size={12} /> : null}</span>
+                  <span class="inv-item-qty num">{(item.quantity ?? 0).toLocaleString()}</span>
+                </span>
               </button>
             ))}
           </div>

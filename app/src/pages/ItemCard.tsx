@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { get, LoggedOut, post } from "../api";
 import type { InfoLine, ItemDetail } from "../types";
-import { ItemIcon, SIZE } from "../ui/Icon";
+import { ItemIcon, SIZE, Stars } from "../ui/Icon";
 import { Key, KeyButton, useKeys } from "../ui/keys";
 import { floatUp, glowPulse, popIn } from "../ui/motion";
 
@@ -34,14 +34,14 @@ export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
   return (
     <aside class={`item-card card tier-${item.rarity}`} ref={card}>
       <div class="item-card-top">
-        <div class={`card-art ${item.rarity >= 5 ? "glow" : ""}`} ref={art}><ItemIcon item={item} size={SIZE.card} /></div>
+        <div class={`card-art ${item.rarity >= 5 ? "glow" : ""}`} ref={art}><ItemIcon item={item} size={SIZE.card} bare /></div>
         <div class="card-title">
           <h2 class="display">{item.name}</h2>
           <div class="row">
             <span class="tier-badge">T{item.rarity}</span>
             <span class="pill">{item.category.replace("_", " ")}</span>
           </div>
-          <div class="owned">You have <b class="num">{(item.quantity ?? 0).toLocaleString()}</b></div>
+          <div class="owned">You have <b class="num">{(item.quantity ?? 0).toLocaleString()}</b>{item.stars ? <Stars n={item.stars} size={16} /> : null}</div>
         </div>
       </div>
       {detail.description && <p class="card-desc">{detail.description}</p>}

@@ -557,7 +557,10 @@ select { padding-right: 30px; background-position: right 8px center; }
 .inv-item.tier-6 { border-image-source: url("/ui/tile_6.png"); } .inv-item.tier-7 { border-image-source: url("/ui/tile_7.png"); }
 .inv-item.selected { background: none; outline: 2px solid var(--accent); outline-offset: 0; }
 .inv-item:hover:not(:disabled) { filter: brightness(1.25); transform: none; }
-.inv-item-qty { right: 0; bottom: 0; }
+.inv-item-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; display: flex; align-items: center; justify-content: space-between; padding: 0 2px; }
+.inv-item-stars, .inv-item-qty { display: inline-flex; align-items: center; height: 16px; }
+.inv-item-qty { position: static; background: none; padding: 0; }
+.stars { display: inline-flex; gap: 1px; vertical-align: middle; margin-left: 6px; }
 .dev-form > * { height: 44px; }
 .inv-search { height: 44px; }
 .inv-rail-btn { height: 80px; }

@@ -23,7 +23,7 @@ def _shade(hexcol: str, k: float) -> str:
     return "#%02x%02x%02x" % (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b * k)))
 
 
-def wood_frame(size: int, band: int, wood: str, fill: str, radius: int = 4, nails: bool = True, lip: str | None = C[1]) -> Image.Image:
+def wood_frame(size: int, band: int, wood: str, fill: str, radius: int = 7, nails: bool = True, lip: str | None = C[1]) -> Image.Image:
     """A wooden plank frame drawn pixel by pixel: a dark outline, a `band`-px plank of flat wood with grain lines (a 1px highlight on
     the top/left, a 1px shade on the bottom/right, no mitred bevel), then an inner lip (`lip` colour, 2px; None = no lip) and the fill.
     Corners are stair-stepped (a rounded plank) with a brass nail in each. Grain runs along each edge, so the slices stretch cleanly."""
@@ -62,7 +62,7 @@ def wood_frame(size: int, band: int, wood: str, fill: str, radius: int = 4, nail
                 col = fill
             px[x, y] = rgb(col)
     if nails:  # 3x3 brass nail heads in the corners, with a lit top-left pixel
-        n = band // 2
+        n = band - 1
         for cx, cy in ((n, n), (last - n - 2, n), (n, last - n - 2), (last - n - 2, last - n - 2)):
             for ox in range(3):
                 for oy in range(3):
@@ -83,15 +83,15 @@ def menu():
 
 
 def tile(tier: int):
-    return wood_frame(32, 5, C[3], C[2], radius=3, nails=False, lip=TIER[tier - 1]), 12  # a wood slot with a tier-coloured lip
+    return wood_frame(32, 5, C[3], C[2], radius=5, nails=False, lip=TIER[tier - 1]), 12  # a wood slot with a tier-coloured lip
 
 
 def button(kind: str):
     if kind == "primary":
-        return wood_frame(24, 4, C[8], C[8], radius=3, nails=False, lip=None), 8
+        return wood_frame(24, 4, C[8], C[8], radius=4, nails=False, lip=None), 8
     if kind == "pressed":
-        return wood_frame(24, 4, C[2], C[1], radius=3, nails=False, lip=None), 8
-    return wood_frame(24, 4, C[4], C[4], radius=3, nails=False, lip=None), 8
+        return wood_frame(24, 4, C[2], C[1], radius=4, nails=False, lip=None), 8
+    return wood_frame(24, 4, C[4], C[4], radius=4, nails=False, lip=None), 8
 
 
 def nine_slice(src_k: tuple[Image.Image, int], w: int, h: int) -> Image.Image:
