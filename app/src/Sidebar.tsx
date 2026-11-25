@@ -59,6 +59,32 @@ export function usePaged<T>(items: T[], perPage: number, resetKey: unknown = nul
   return { items: items.slice(page * perPage, (page + 1) * perPage), page, pages, from: page * perPage };
 }
 
+/** For a list that fills its panel: the ref goes on the list box (a flex child that fills the space left, with a `.list-head` and `.list-row`s
+ *  inside); `rows` is how many rows really fit, from the measured box and row height (so it follows font and layout changes). */
+export function useFitRows(): [preact.RefObject<HTMLDivElement>, number] {
+  const ref = useRef<HTMLDivElement>(null);
+  const [rows, setRows] = useState(1);
+  const calc = () => {
+    const el = ref.current;
+    if (!el) return;
+    const row = el.querySelector(".list-row:not(.list-head)") as HTMLElement | null;
+    const head = el.querySelector(".list-head") as HTMLElement | null;
+    const h = row?.getBoundingClientRect().height || 36;
+    setRows(Math.max(1, Math.floor((el.clientHeight - (head?.getBoundingClientRect().height ?? 0)) / h)));
+  };
+  useEffect(() => { // (every render: cheap, and picks up the first real row after the list loads)
+    calc();
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, rows];
+}
+
 /** The top row of every tab: its title on the left, the page count and prev/next on the right (mouse only). */
 export function PageHead({ title }: { title: string }) {
   const pg = usePager();

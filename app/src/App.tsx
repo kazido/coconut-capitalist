@@ -87,7 +87,8 @@ export function App() {
     { keys: ["escape"], label: "Close the sidebar / back to the island", run: () => (side.open ? closeSidebar() : route.page === "world" || (route.page === "location" && route.arg === "slime_hill" && !s.devWorld) ? null : go("world")) },
     { keys: ["?"], label: "This key sheet", run: () => setKeySheet(true) },
   ], { active: !!token, global: true });
-  useKeys("Sidebar", [
+  useKeys("Sidebar", [{ keys: ["escape"], label: "Close the sidebar", run: closeSidebar }], { active: side.open && !!token, over: true }); // (beats the page's own Esc)
+  useKeys("Sidebar tabs", [
     { keys: ["q"], label: "Previous sidebar tab", run: () => stepSidebarTab(-1, !!me?.dev) },
     { keys: ["e"], label: "Next sidebar tab", run: () => stepSidebarTab(1, !!me?.dev) },
   ], { active: side.open && !!token, global: true });

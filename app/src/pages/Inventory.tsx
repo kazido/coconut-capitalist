@@ -3,7 +3,7 @@
 // calm ring. Keys: arrows move, 1-9 pick a tab, / searches, S sells (with a confirm).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { apiUrl, get, LoggedOut } from "../api";
-import { openSidebar, PageHead, usePaged } from "../Sidebar";
+import { openSidebar, PageHead, useFitRows, usePaged } from "../Sidebar";
 import { DetailPanel } from "../ui/DetailPanel";
 import type { Item } from "../types";
 import { Icon, ItemIcon, Stars } from "../ui/Icon";
@@ -38,7 +38,6 @@ const SORTS: { id: string; label: string; cmp: (a: Item, b: Item) => number }[] 
   { id: "name", label: "A–Z", cmp: (a, b) => a.name.localeCompare(b.name) || b.stars - a.stars },
 ];
 
-const ROWS = 11; // rows per page: sized for the sidebar at 1280x800
 let lastItems: Item[] | null = null; // shown at once when the tab opens again (then refreshed), so it never flashes "loading"
 
 export function Inventory({ selected, onWallet, onLoggedOut }: { selected: string | null; onWallet: () => void; onLoggedOut: () => void }) {
@@ -76,10 +75,10 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
     return (items ?? []).filter((i) => categoryOf(i) === active?.id && (!q || i.name.toLowerCase().includes(q))).sort(by);
   }, [items, active?.id, search, sort]);
 
-  const paged = usePaged(shown, ROWS, active?.id + "|" + search); // (the sidebar never scrolls: a fixed number of rows a page)
-  const current = shown.find((i) => i.id === selected) ?? null; // the detail panel is open on this one
+  const [listRef, rows] = useFitRows();
+  const paged = usePaged(shown, rows, active?.id + "|" + search); // (the sidebar never scrolls: a fixed number of rows a page)
+  const current = shown.find((i) => i.id === selected) ?? paged.items[0] ?? null; // the detail panel always shows one: the picked row, else the first
   const pick = (item: Item) => openSidebar("inventory", item.id);
-  const closeDetail = () => openSidebar("inventory", null);
 
   if (error) return <div class="page-pad"><div class="card error-text">{error}</div></div>;
   if (!items) return null; // (the first open only: a blink, no "loading" card)
@@ -99,7 +98,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
           onKeyDown={(e) => { if (e.key === "Escape" || e.key === "Enter") { e.stopPropagation(); e.currentTarget.blur(); } }} />
         <span class="muted small">{shown.length} {shown.length === 1 ? "item" : "items"}</span>
       </label>
-      <div class="row-list" role="listbox" aria-label="Your items">
+      <div class="row-list" ref={listRef} role="listbox" aria-label="Your items">
         <div class="list-row list-head muted small"><span /><span>Item</span><span>Tier</span><span>Have</span><span>Value</span></div>
         {shown.length === 0 && <p class="muted inv-empty">{items.length === 0 ? "Your pack is empty. Go find something!" : "Nothing matches."}</p>}
         {paged.items.map((item) => (
@@ -113,7 +112,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
         ))}
       </div>
       {current && (
-        <DetailPanel title="Item" onClose={closeDetail}>
+        <DetailPanel title="Item">
           <ItemCard id={current.id} toolArt={toolArt[current.id]} selling={selling} onSelling={setSelling}
             onSold={(left) => {
               setItems((list) => (list ?? []).flatMap((i) => (i.id !== current.id ? [i] : left > 0 ? [{ ...i, quantity: left }] : [])));

@@ -21,6 +21,7 @@ interface Layer {
   group: string; // heading on the key sheet ("Everywhere", "Inventory", "Mine")
   modal: boolean;
   global: boolean;
+  over: boolean; // above the pages and scenes (the sidebar's Esc), but below dialogs
   bindings: () => Binding[];
 }
 
@@ -54,7 +55,7 @@ function onKeyDown(e: KeyboardEvent): void {
   const inInput = typing(e.target);
   // Who gets a key first: dialogs (modal), then pages and scenes, then the global keys; newest first within each. (Registration order
   // alone is not enough: Preact runs a child's effects before its parent's, so the shell registers AFTER the page it shows.)
-  const rank = (l: Layer) => (l.modal ? 2 : l.global ? 0 : 1);
+  const rank = (l: Layer) => (l.modal ? 3 : l.over ? 2 : l.global ? 0 : 1);
   const ordered = [...layers].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
   for (let i = ordered.length - 1; i >= 0; i--) {
     const layer = ordered[i];
@@ -98,21 +99,21 @@ if (typeof window !== "undefined") {
 /** True inside the sidebar: its pages answer only to the mouse (their own keys are off, so the game's keys keep working), and no key caps show. */
 export const KeysOff = createContext(false);
 
-export function useKeys(group: string, bindings: Binding[], opts: { modal?: boolean; global?: boolean; active?: boolean } = {}): void {
+export function useKeys(group: string, bindings: Binding[], opts: { modal?: boolean; global?: boolean; over?: boolean; active?: boolean } = {}): void {
   const latest = useRef(bindings);
   latest.current = bindings;
   const off = useContext(KeysOff) && !opts.modal; // (a dialog inside the sidebar still takes its keys)
   const active = (opts.active ?? true) && !off;
   useEffect(() => {
     if (!active) return;
-    const layer: Layer = { id: nextId++, group, modal: !!opts.modal, global: !!opts.global, bindings: () => latest.current };
+    const layer: Layer = { id: nextId++, group, modal: !!opts.modal, global: !!opts.global, over: !!opts.over, bindings: () => latest.current };
     layers = [...layers, layer];
     notify();
     return () => {
       layers = layers.filter((l) => l.id !== layer.id);
       notify();
     };
-  }, [group, active, opts.modal, opts.global]);
+  }, [group, active, opts.modal, opts.global, opts.over]);
 }
 
 /** Every key that works right now, by group, for the key sheet. */

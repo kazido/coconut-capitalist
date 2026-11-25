@@ -671,7 +671,7 @@ select { padding-right: 30px; background-position: right 8px center; }
 .sidebar .inv-rail { height: 44px; box-sizing: border-box; flex: none; display: flex; flex-direction: row; gap: 2px; padding: 2px; border: 0; border-image: none; overflow: hidden; background: var(--panel); }
 .sidebar .inv-rail-btn { height: 36px; flex: 1; min-width: 0; padding: 0; overflow: hidden; }
 .sidebar .inv-search { flex: none; margin: 0; }
-.row-list { display: flex; flex-direction: column; flex: none; }
+.row-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .list-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 36px 52px 60px; align-items: center; gap: var(--s2); height: 36px; padding: 0 var(--s2); box-sizing: border-box;
   border: 0; border-image: none; border-bottom: 1px solid var(--line); border-radius: 0; background: none; text-align: left; filter: none; box-shadow: none; }
 .list-row.foe-row { grid-template-columns: 28px minmax(0, 1fr) 52px; }
