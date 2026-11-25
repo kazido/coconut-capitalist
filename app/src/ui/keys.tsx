@@ -53,6 +53,9 @@ function onKeyDown(e: KeyboardEvent): void {
   if (e.metaKey || e.ctrlKey || e.altKey) return; // leave the OS / browser shortcuts alone (Cmd+Q, Ctrl+R...)
   const key = normalise(e);
   const inInput = typing(e.target);
+  // The game owns the keyboard: no browser focus-cycling on Tab, and Space/Enter never "click" whatever button was last clicked.
+  // Bindings still run below; only the browser's default action is cancelled.
+  if (!inInput && (key === "tab" || key === "space" || key === "enter")) e.preventDefault();
   // Who gets a key first: dialogs (modal), then pages and scenes, then the global keys; newest first within each. (Registration order
   // alone is not enough: Preact runs a child's effects before its parent's, so the shell registers AFTER the page it shows.)
   const rank = (l: Layer) => (l.modal ? 3 : l.over ? 2 : l.global ? 0 : 1);
