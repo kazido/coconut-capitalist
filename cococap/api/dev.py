@@ -5,7 +5,9 @@ dev account's save (DEV_ID), never on a real player's, so a mis-set flag cannot 
 save, so every rule the game applies to players applies to it too: the cheats only skip the grind.
 """
 
+import json
 import os
+import re
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,7 +19,8 @@ from cococap.db import get_database
 from cococap.db.tables import AppAccountRow
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
-from cococap.registry.models import PART_TIERS
+from cococap.registry.loader import CONFIG_DIR
+from cococap.registry.models import PART_TIERS, HandMap
 from cococap.services import app_accounts, areas, community, smithing
 from cococap.services.equipment import skill_for_tool
 from cococap.user import SKILL_MODELS, User
@@ -27,6 +30,7 @@ router = APIRouter(prefix="/dev", tags=["dev"])
 DEV_ID = 900_000_000_000_000_001  # the dev save (not a real Discord id: real ones are ~1e17-1e18 snowflakes, this one is fixed and fake)
 DEV_USERNAME = "devplayer"
 MAX_LEVEL = 100
+MAPS_DIR = CONFIG_DIR / "maps"
 
 
 def enabled() -> bool:
@@ -191,3 +195,43 @@ async def clear_items(player: Player = Depends(dev_player)) -> dict:
             except (KeyError, ValueError):  # (an id no longer in the configs)
                 continue
     return {"ok": True}
+
+
+# ---- the Map Editor (app/src/pages/MapEditor.tsx): read and write configs/maps/<id>.json ---------------------------------------
+MAP_ID = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
+
+
+class MapSave(BaseModel):
+    area: str
+    name: str = ""
+    width: int = Field(gt=0, le=200)
+    height: int = Field(gt=0, le=200)
+    ground: list[str]
+    objects: list[str]
+    spawn: tuple[int, int]
+    npcs: dict[str, str] = Field(default_factory=dict)
+
+
+@router.get("/maps")
+async def list_maps(player: Player = Depends(dev_player)) -> dict:
+    reg = get_registry()
+    return {"maps": [{"id": m.id, "area": m.area, "name": m.name} for m in reg.world.maps.values()],
+            "areas": [{"id": a.id, "name": a.name} for a in reg.areas.areas]}
+
+
+@router.post("/maps/{map_id}")
+async def save_map(map_id: str, body: MapSave, player: Player = Depends(dev_player)) -> dict:
+    """Check the map against the legend (the same check the loader runs), then write it. The dev server reloads on the edit, so the
+    world uses the new map a second later (anyone walking an area of it is sent back to its spawn)."""
+    if not MAP_ID.match(map_id):
+        raise GameRuleError("A map id is lower-case letters, digits and _.")
+    reg = get_registry()
+    m = HandMap(id=map_id, **body.model_dump())
+    if problems := reg.world.problems(m, {a.id for a in reg.areas.areas}):
+        raise GameRuleError("Not saved: " + "; ".join(problems[:5]))
+    data = body.model_dump()
+    data["spawn"] = list(m.spawn)
+    MAPS_DIR.mkdir(parents=True, exist_ok=True)
+    # one row per line so a git diff shows exactly what was painted
+    (MAPS_DIR / f"{map_id}.json").write_text(json.dumps(data, indent=1) + "\n")
+    return {"ok": True, "id": map_id}

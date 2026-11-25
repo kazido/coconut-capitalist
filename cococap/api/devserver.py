@@ -1,8 +1,8 @@
 """The game server for development, with hot reload: `./play` runs
 
-    uvicorn cococap.api.devserver:app --factory --reload --reload-dir cococap --reload-dir configs --reload-include '*.toml'
+    uvicorn cococap.api.devserver:app --factory --reload --reload-dir cococap --reload-dir configs --reload-include '*.toml' --reload-include '*.json'
 
-so an edit to the rules (cococap/) or the data (configs/*.toml) restarts the server by itself in about a second. The client (app/src)
+so an edit to the rules (cococap/) or the data (configs/*.toml, configs/maps/*.json from the Map Editor) restarts the server by itself in about a second. The client (app/src)
 already hot-reloads through Vite. A reload starts a fresh process, so live runs kept in memory (a mine, a fishing line) are dropped:
 fine while developing. `python -m cococap.api` is the plain, non-reloading server.
 """

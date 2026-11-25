@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .models import NamedRules, QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
+from .models import HandMap, Npc, TileKind, WorldRules, NamedRules, QuestRules, LevelRules, LOCATION_SKILLS, LOCATIONS_PER_AREA, AccessoryRules, AreaRules, ChangelogEntry, LegacyTool, ForgeRules, MarketRules, Notice, Location, ScrollRules, ShipmentRules, SmithingRules, ToolRules, MasteryRules, CombatRules, DropTable, EconomyRules, BestiaryRules, Enchant, Enemy, FarmingRules, FishingRules, ForagingRules, Item, MiningRules, Pet, PetScoreRules, Rank, Recipe, Skill
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -102,6 +102,7 @@ class Registry:
         levels: LevelRules | None = None,
         quests: QuestRules | None = None,
         named_weapons: NamedRules | None = None,
+        world: WorldRules | None = None,
     ):
         # Player news, newest first (a stable sort keeps the file order for entries of the same day, so write new ones at the top).
         self.notices: list[Notice] = sorted(notices or [], key=lambda n: n.date, reverse=True)
@@ -131,6 +132,7 @@ class Registry:
         self.market = market  # the Travelling Merchant and Black Market (configs/market.toml)
         self.quests = quests  # the story and side quests (configs/quests.toml)
         self.named_weapons = named_weapons or NamedRules()  # rare named Cores/Bindings and their weapons (configs/named_weapons.toml)
+        self.world = world  # the tile grid: legend, people, hand-made maps (configs/world.toml, configs/maps/)
         self.levels = levels  # what every skill level pays (configs/levels.toml)
         self.scrolls = scrolls
         self.recipes: dict[str, Recipe] = {r.id: r for r in recipes or []}
@@ -184,6 +186,18 @@ class Registry:
             problems += [f"recipes.toml [{r.id}]: input '{i}' is a tool" for i in r.inputs if i in self.items and self.items[i].is_instance]
             if r.output in r.inputs:
                 problems.append(f"recipes.toml [{r.id}]: consumes its own output '{r.output}'")
+        return problems
+
+    def _validate_world(self) -> list[str]:
+        if self.world is None:
+            return []
+        problems = []
+        for layer in ("ground", "object"):
+            codes = [t.code for t in self.world.tiles.values() if t.layer == layer]
+            problems += [f"world.toml: {layer} code '{c}' is used twice" for c in sorted({c for c in codes if codes.count(c) > 1})]
+        area_ids = {a.id for a in self.areas.areas} if self.areas else None
+        for m in self.world.maps.values():
+            problems += self.world.problems(m, area_ids)
         return problems
 
     def _validate_areas(self, rules: AreaRules) -> list[str]:
@@ -352,6 +366,7 @@ class Registry:
             problems += [f"forge.toml [[imbuer]] {i.id}: needs a [[gate]] in areas.toml" for i in self.forge.imbuers
                          if self.areas and i.id not in {g.feature for g in self.areas.gates}]
         problems += self._validate_quests()
+        problems += self._validate_world()
         problems += self._validate_named()
         if self.scrolls is not None:
             for skill in ("mining", "foraging"):
@@ -645,11 +660,29 @@ def load_registry(config_dir: Path = CONFIG_DIR) -> Registry:
     seen = [n.id for n in notices]
     if dupes := sorted({i for i in seen if seen.count(i) > 1}):
         raise RegistryError(f"notices.toml: duplicate id(s) {dupes} (seen ids are stored per player, so every notice needs its own)")
+    world = _load_world(config_dir)
     changelog = _build(ChangelogEntry, "changelog", ((f"entry {i + 1}", e) for i, e in enumerate(_read(config_dir, "changelog").get("entry", []))))
     return Registry(items, pets, enemies, ranks, enchants, mining, economy, farming, foraging, fishing, combat, drops, bestiary, mastery, tools,
                     shipments, scrolls, recipes, pet_score, areas, locations, notices=notices, changelog=changelog, smithing=smithing,
                     legacy_tools=legacy_tools, market=market, forge=forge, accessories=accessories, levels=levels, quests=quests,
-                    named_weapons=named_weapons)
+                    named_weapons=named_weapons, world=world)
+
+
+def _load_world(config_dir: Path) -> WorldRules:
+    """The tile legend and people (world.toml) and every hand-made map (maps/*.json, which the Map Editor writes)."""
+    import json
+
+    raw = _read(config_dir, "world")
+    tiles = _build(TileKind, "world", ((f"tile.{k}", {"id": k, **v}) for k, v in raw.get("tile", {}).items()))
+    npcs = _build(Npc, "world", ((f"npc.{k}", {"id": k, **v}) for k, v in raw.get("npc", {}).items()))
+    maps = []
+    for path in sorted((config_dir / "maps").glob("*.json")):
+        try:
+            data = json.loads(path.read_text())
+            maps.append(HandMap(**{"id": path.stem, **data}))
+        except (ValueError, ValidationError) as e:
+            raise RegistryError(f"maps/{path.name}: {e}") from e
+    return WorldRules(tiles={t.id: t for t in tiles}, npcs={n.id: n for n in npcs}, maps={m.id: m for m in maps})
 
 
 def _name_waters(rules: FishingRules, locations: dict[str, list[Location]]) -> FishingRules:

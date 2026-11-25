@@ -2443,3 +2443,101 @@ class NamedRules(_Data):
             if n.slot == "binding" and (n.set_weapon or n.set_skill):
                 raise ValueError(f"{n.id}: only the core of a set names the set weapon and skill")
         return self
+
+
+# ---- the world grid (configs/world.toml, configs/maps/*.json; docs/plans/app-world.md) ------------------------------------------
+WORLD_OPENS = ("farm", "anvil", "bench", "cave", "dock", "ladder_down", "ladder_up", "npc")  # plus "wild:<kind>"
+
+
+class TileKind(_Data):
+    """One kind of tile: ground (what you stand on) or object (what sits on it). Nodes have a `skill`; stations/exits have `opens`."""
+
+    id: str
+    name: str
+    layer: Literal["ground", "object"]
+    code: str = Field(min_length=1, max_length=1)
+    walk: bool = True
+    fish: bool = False  # ground only: face it to cast a line
+    skill: Skill | None = None  # a node you break with hits
+    size: float = Field(default=1.0, gt=0)  # foraging: the tree's hp scale (a bush is a small tree)
+    respawn: float = Field(default=60.0, ge=0)  # seconds until a broken node grows back
+    rare: float = Field(default=0.0, ge=0, le=1)  # the chance it spawns glowing
+    opens: str = ""
+    color: str = "#888888"  # the editor's fallback swatch
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.opens and self.opens not in WORLD_OPENS and not self.opens.startswith("wild:"):
+            raise ValueError(f"unknown opens '{self.opens}'")
+        if self.layer == "ground" and (self.skill or self.opens):
+            raise ValueError("ground tiles cannot be nodes or stations (put those on the object layer)")
+        return self
+
+
+class Npc(_Data):
+    id: str
+    name: str
+    lines: list[str] = Field(min_length=1)
+
+
+class HandMap(_Data):
+    """A hand-made map (configs/maps/<id>.json, written by the app's Map Editor). Rows are strings of one-character codes."""
+
+    id: str
+    area: str
+    name: str = ""
+    width: int = Field(gt=0, le=200)
+    height: int = Field(gt=0, le=200)
+    ground: list[str]
+    objects: list[str]
+    spawn: tuple[int, int]
+    npcs: dict[str, str] = Field(default_factory=dict)  # "x,y" -> npc id
+
+    def ground_at(self, x: int, y: int) -> str:
+        return self.ground[y][x]
+
+    def object_at(self, x: int, y: int) -> str:
+        return self.objects[y][x]
+
+
+class WorldRules(_Data):
+    tiles: dict[str, TileKind]
+    npcs: dict[str, Npc] = Field(default_factory=dict)
+    maps: dict[str, HandMap] = Field(default_factory=dict)
+
+    def by_code(self, layer: str) -> dict[str, TileKind]:
+        return {t.code: t for t in self.tiles.values() if t.layer == layer}
+
+    def hub_of(self, area_id: str) -> HandMap | None:
+        return next((m for m in self.maps.values() if m.area == area_id), None)
+
+    def problems(self, m: HandMap, area_ids: set[str] | None = None) -> list[str]:
+        """Everything wrong with a map (the loader and the editor's Save both use this)."""
+        where, out = f"maps/{m.id}.json", []
+        ground, objects = self.by_code("ground"), self.by_code("object")
+        if area_ids is not None and m.area not in area_ids:
+            out.append(f"{where}: unknown area '{m.area}'")
+        for name, rows, legend in (("ground", m.ground, ground), ("objects", m.objects, objects)):
+            if len(rows) != m.height:
+                out.append(f"{where}: {name} has {len(rows)} rows, height is {m.height}")
+            for y, row in enumerate(rows):
+                if len(row) != m.width:
+                    out.append(f"{where}: {name} row {y} is {len(row)} wide, width is {m.width}")
+                if bad := sorted(set(row) - set(legend)):
+                    out.append(f"{where}: {name} row {y}: unknown code(s) {bad}")
+        if out:
+            return out
+        x, y = m.spawn
+        if not (0 <= x < m.width and 0 <= y < m.height) or not (ground[m.ground_at(x, y)].walk and objects[m.object_at(x, y)].walk):
+            out.append(f"{where}: spawn {m.spawn} is not a walkable tile")
+        for key, npc in m.npcs.items():
+            try:
+                nx, ny = (int(v) for v in key.split(","))
+            except ValueError:
+                out.append(f"{where}: npc key '{key}' must be 'x,y'")
+                continue
+            if npc not in self.npcs:
+                out.append(f"{where}: unknown npc '{npc}' at {key}")
+            elif not (0 <= nx < m.width and 0 <= ny < m.height) or objects[m.object_at(nx, ny)].opens != "npc":
+                out.append(f"{where}: npc '{npc}' at {key} is not on a Person tile")
+        return out

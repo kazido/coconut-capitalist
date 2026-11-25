@@ -199,6 +199,7 @@ function Scenes() {
           <button class="small" onClick={() => go(s.page!)}><Icon art={s.art} icon={{ url: null, text: s.glyph }} size={22} /> {s.name}</button>
         ))}
         <button class="small" onClick={() => go("inventory")}>🎒 Inventory</button>
+        <button class="small" onClick={() => go("editor")}>🗺️ Map Editor</button>
       </div>
     </section>
   );

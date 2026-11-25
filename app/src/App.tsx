@@ -5,6 +5,7 @@ import { API_VERSION, get, GameError, LoggedOut, post, savedToken, saveToken } f
 import { Feed } from "./Feed";
 import { Login } from "./Login";
 import { DevPage } from "./pages/Dev";
+import { MapEditor } from "./pages/MapEditor";
 import { Fishing } from "./pages/Fishing";
 import { Inventory } from "./pages/Inventory";
 import { MapHub } from "./pages/Map";
@@ -101,6 +102,7 @@ export function App() {
         {route.page === "inventory" && <Inventory selected={route.arg} onWallet={refreshMe} onLoggedOut={loggedOut} />}
         {route.page === "settings" && <SettingsPage tab={route.arg} />}
         {route.page === "dev" && <DevPage me={me} onChanged={refreshMe} />}
+        {route.page === "editor" && (me?.dev ? <MapEditor /> : <div class="page-pad"><div class="card muted">The Map Editor is a dev tool.</div></div>)}
       </main>
       <Feed me={me?.username ?? ""} open={chatOpen} onClose={() => setChatOpen(false)} onUnread={() => !chatOpen && setUnread((n) => n + 1)}
         onLoggedOut={loggedOut} />

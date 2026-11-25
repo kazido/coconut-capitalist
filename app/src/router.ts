@@ -2,8 +2,8 @@
 // routes needed). Pages are listed in ORDER so a page transition knows whether it is going deeper (slide left) or back.
 import { useEffect, useState } from "preact/hooks";
 
-export type Page = "map" | "mine" | "fishing" | "inventory" | "settings" | "dev";
-export const ORDER: Page[] = ["map", "mine", "fishing", "inventory", "settings", "dev"];
+export type Page = "map" | "mine" | "fishing" | "inventory" | "settings" | "dev" | "editor";
+export const ORDER: Page[] = ["map", "mine", "fishing", "inventory", "settings", "dev", "editor"];
 
 export interface Route {
   page: Page;

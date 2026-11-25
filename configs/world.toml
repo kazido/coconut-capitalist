@@ -1,0 +1,249 @@
+# The world grid (services/world.py, plan: docs/plans/app-world.md). Every area is walked on a top-down tile grid: a hand-made HUB
+# (configs/maps/<id>.json, drawn in the app's Map Editor on the Dev page) plus generated WILDS (a forest, cave floors) off it.
+#
+# A map has two layers of one-character codes: `ground` (what you stand on) and `object` (what sits on it). Codes are unique per
+# layer. A tile is walkable when its ground is `walk` AND its object (if any) is `walk`.
+# Object fields:
+#   skill    = the skill a node belongs to (foraging, mining): you act on it from the tile next to it, it takes hits and breaks.
+#   size     = foraging: the tree's hp is scaled by this (a bush is a small tree). TODO(balance)
+#   respawn  = seconds until a broken node grows back. TODO(balance)
+#   rare     = the chance a node spawns glowing (a rare event: its own minigame, or a bonus until that minigame is built). TODO(balance)
+#   opens    = what acting on it does: farm, anvil, bench, cave, wild:<kind>, dock, ladder_down, ladder_up, npc
+# Ground `fish = true`: face it to cast a line.
+# `color` is the map editor's fallback swatch; the art is app/public/art/tiles/<id>.png (scripts/make_tiles.py).
+
+[tile.grass]
+name = "Grass"
+layer = "ground"
+code = "."
+walk = true
+color = "#5fae4f"
+
+[tile.tall_grass]
+name = "Tall grass"
+layer = "ground"
+code = ","
+walk = true
+color = "#4a9a40"
+
+[tile.sand]
+name = "Sand"
+layer = "ground"
+code = ":"
+walk = true
+color = "#e3cf8c"
+
+[tile.path]
+name = "Path"
+layer = "ground"
+code = "="
+walk = true
+color = "#b8946a"
+
+[tile.water]
+name = "Water"
+layer = "ground"
+code = "~"
+walk = false
+fish = true
+color = "#3f8fd6"
+
+[tile.deep_water]
+name = "Deep water"
+layer = "ground"
+code = "w"
+walk = false
+fish = true
+color = "#2a5fa8"
+
+[tile.planks]
+name = "Planks"
+layer = "ground"
+code = "b"
+walk = true
+color = "#a0713f"
+
+[tile.soil]
+name = "Soil"
+layer = "ground"
+code = "s"
+walk = true
+color = "#7a5534"
+
+[tile.stone_floor]
+name = "Stone floor"
+layer = "ground"
+code = "_"
+walk = true
+color = "#6d6a73"
+
+[tile.cliff]
+name = "Cliff"
+layer = "ground"
+code = "#"
+walk = false
+color = "#3d3a42"
+
+# ---- objects -------------------------------------------------------------------------------------------
+[tile.none]
+name = "(nothing)"
+layer = "object"
+code = "."
+walk = true
+color = "#00000000"
+
+[tile.tree]
+name = "Tree"
+layer = "object"
+code = "T"
+walk = false
+skill = "foraging"
+size = 1.0
+respawn = 60
+rare = 0.03
+color = "#2f6b2a"
+
+[tile.bush]
+name = "Bush"
+layer = "object"
+code = "t"
+walk = false
+skill = "foraging"
+size = 0.4
+respawn = 30
+color = "#3f8a36"
+
+[tile.rock]
+name = "Rock"
+layer = "object"
+code = "R"
+walk = false
+skill = "mining"
+color = "#8a8790"
+
+[tile.ore]
+name = "Ore vein"
+layer = "object"
+code = "O"
+walk = false
+skill = "mining"
+rare = 0.04
+color = "#c9a04a"
+
+[tile.flowers]
+name = "Flowers"
+layer = "object"
+code = "*"
+walk = true
+color = "#e88fc0"
+
+[tile.fence]
+name = "Fence"
+layer = "object"
+code = "f"
+walk = false
+color = "#c49a62"
+
+[tile.house]
+name = "House"
+layer = "object"
+code = "H"
+walk = false
+color = "#b5523b"
+
+[tile.anvil]
+name = "Anvil"
+layer = "object"
+code = "A"
+walk = false
+opens = "anvil"
+color = "#4a4a55"
+
+[tile.workbench]
+name = "Workbench"
+layer = "object"
+code = "W"
+walk = false
+opens = "bench"
+color = "#8b5a2b"
+
+[tile.farm]
+name = "Farm sign"
+layer = "object"
+code = "F"
+walk = false
+opens = "farm"
+color = "#d9b25a"
+
+[tile.cave]
+name = "Cave mouth"
+layer = "object"
+code = "C"
+walk = false
+opens = "cave"
+color = "#1f1c24"
+
+[tile.forest_path]
+name = "Forest trail"
+layer = "object"
+code = "P"
+walk = false
+opens = "wild:forest"
+color = "#1e4a1b"
+
+[tile.dock]
+name = "Dock (sail)"
+layer = "object"
+code = "D"
+walk = false
+opens = "dock"
+color = "#6b4a2a"
+
+[tile.npc]
+name = "Person"
+layer = "object"
+code = "N"
+walk = false
+opens = "npc"
+color = "#f2d0a4"
+
+[tile.ladder_down]
+name = "Ladder down"
+layer = "object"
+code = "L"
+walk = false
+opens = "ladder_down"
+color = "#d4a15a"
+
+[tile.ladder_up]
+name = "Ladder up"
+layer = "object"
+code = "U"
+walk = false
+opens = "ladder_up"
+color = "#e8c27a"
+
+# ---- people --------------------------------------------------------------------------------------------
+# A map places them by tile ("x,y" = npc id). `lines` play one per Space. Quests come later.
+[npc.old_fisher]
+name = "Old Fisher"
+lines = [
+  "Washed up too, eh? Happens to the best of us.",
+  "Stand on the shore, face the water and press Space to cast. When it bites, tap Space again.",
+  "See the water swirl now and then? Something big lives there. Bring a steady hand.",
+]
+
+[npc.woodcutter]
+name = "Woodcutter Bram"
+lines = [
+  "Trees grow back, friend. Swing away.",
+  "The trail north goes into the deep woods. Different every time I walk it.",
+  "If a tree ever glows, chop it. Trust me.",
+]
+
+[npc.miner]
+name = "Grit the Miner"
+lines = [
+  "The cave east goes down a long way. Every rock you break, the roof groans a little more.",
+  "Climb back out before it comes down, or you lose what you are carrying.",
+]

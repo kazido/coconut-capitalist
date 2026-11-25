@@ -338,3 +338,13 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .dev-item { display: flex; align-items: center; gap: 6px; padding: 4px 8px; text-align: left; font-size: var(--t-sm); }
 .dev-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dev-item.on { border-color: var(--accent); }
+
+/* ---- Map Editor (pages/MapEditor.tsx) ---- */
+.map-editor-body { display: flex; gap: var(--s3); align-items: flex-start; margin-top: var(--s2); }
+.map-editor-side { width: 250px; flex: none; max-height: calc(100vh - 180px); overflow-y: auto; }
+.map-editor-canvas { flex: 1; overflow: auto; max-height: calc(100vh - 180px); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg-deep); }
+.map-editor-canvas canvas { display: block; image-rendering: pixelated; cursor: crosshair; }
+.map-palette { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: var(--s2); }
+.map-swatch { padding: 2px; aspect-ratio: 1; }
+.map-swatch img { width: 100%; height: 100%; image-rendering: pixelated; display: block; }
+.map-swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

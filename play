@@ -39,9 +39,9 @@ stop_ours
 [ -f "$DATABASE_PATH" ] || { echo "No $DATABASE_PATH: copy a save there first (cp ../coconut-capitalist/data/cococap.db data/dev.db)."; exit 1; }
 [ -d app/node_modules ] || npm --prefix app install
 
-echo "Starting the game server on $DATABASE_PATH (port $API_PORT), reloading on edits to cococap/ and configs/..."
+echo "Starting the game server on $DATABASE_PATH (port $API_PORT), reloading on edits to cococap/ and configs/ (maps too)..."
 "$PYTHON" -m uvicorn cococap.api.devserver:app --factory --host 127.0.0.1 --port "$API_PORT" --no-access-log \
-  --reload --reload-dir cococap --reload-dir configs --reload-include '*.toml' &
+  --reload --reload-dir cococap --reload-dir configs --reload-include '*.toml' --reload-include '*.json' &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do curl -fsS "$VITE_API_URL/health" >/dev/null 2>&1 && break; sleep 0.5; done
