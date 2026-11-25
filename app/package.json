@@ -12,7 +12,7 @@
     "tauri": "tauri",
     "mac": "tauri build --debug --bundles app",
     "export-art": "node scripts/export-art.mjs",
-    "export-ui": "cd .. && .venv/bin/python -m art.tools.ui_frames --export"
+    "export-ui": "cd .. && .venv/bin/python -m art.tools.import_packs"
   },
   "dependencies": {
     "@fontsource/baloo-2": "^5.3.0",

@@ -1,20 +1,20 @@
 /* THE PALETTE: the whole app is these 16 colours (docs/UI.md). Pages never write a hex; they use the semantic tokens below, which
    point here. A new colour means changing this list, on purpose. */
 :root {
-  --c0: #1f1410; --c1: #2b1d16; --c2: #3d2a1e; --c3: #5a3d28; --c4: #7a5436; --c5: #a07a4c; --c6: #c9a56a; --c7: #f4e4bc;
-  --c8: #f0b323; --c9: #d9712b; --c10: #c4382f; --c11: #4fa84a; --c12: #2f8f9e; --c13: #8f5bb0; --c14: #7fd1c8; --c15: #e8c98a;
+  --c0: #0e1316; --c1: #161d1d; --c2: #2e322a; --c3: #3a4036; --c4: #706255; --c5: #9f8873; --c6: #bdab8f; --c7: #f4e8c8;
+  --c8: #dcc47c; --c9: #d98a2f; --c10: #c92e34; --c11: #60bf5b; --c12: #4a8cc0; --c13: #a272c8; --c14: #8fd0e8; --c15: #fbd693;
 }
 /* The design tokens: EVERY colour, space, radius, shadow and speed the app uses lives here. Change one and every page follows.
    Pages never write a raw colour; they use these variables. */
 :root {
-  /* surfaces (warm wood and parchment: a tropical trading-post, retro RPG menu) */
+  /* surfaces (Dark Ages UI pack: charcoal and tan with honey-gold trim and powder blue, an old-world RPG menu) */
   --bg: var(--c1);
   --bg-deep: var(--c0);
   --panel: var(--c2);
   --panel-2: var(--c3);
   --panel-3: var(--c4);
-  --line: var(--c3);
-  --line-strong: var(--c4);
+  --line: var(--c4);
+  --line-strong: var(--c5);
 
   /* text */
   --text: var(--c7);
@@ -22,12 +22,12 @@
   --faint: var(--c5);
 
   /* the overlay dims (a panel over the island) and glass (a box over a scene) */
-  --scrim: rgba(31, 20, 16, 0.6);
-  --glass: rgba(43, 29, 22, 0.92);
+  --scrim: rgba(14, 19, 22, 0.6);
+  --glass: rgba(22, 29, 29, 0.92);
   --glass-line: var(--c4);
 
   /* meaning */
-  --accent: var(--c8); /* gold: the main action, the player's own things */
+  --accent: var(--c8); /* honey gold: the main action, the player's own things */
   --accent-hi: var(--c8);
   --accent-ink: var(--c0); /* text on gold */
   --accent-2: var(--c9);

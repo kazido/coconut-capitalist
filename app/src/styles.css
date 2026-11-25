@@ -59,7 +59,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .hint-line { margin-top: var(--s5); }
 
 /* overlays (key sheet, how-to, pause, sell) */
-.overlay { position: fixed; inset: 0; background: rgba(10, 7, 4, 0.66); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 50; padding: var(--s4); }
+.overlay { position: fixed; inset: 0; background: rgba(14, 19, 22, 0.66); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 50; padding: var(--s4); }
 .pop { animation: pop-in var(--med) var(--ease-out); }
 @keyframes pop-in { from { transform: scale(0.92); opacity: 0; } }
 .low-effects .pop { animation: none; }
@@ -73,7 +73,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .shell.center { align-items: center; justify-content: center; padding: var(--s4); gap: var(--s3); }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4);
-  background: rgba(35, 27, 20, 0.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
+  background: rgba(22, 29, 29, 0.92); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line);
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--area, var(--accent)) 45%, transparent); flex-wrap: wrap; }
 .brand { font-size: var(--t-lg); color: var(--accent); background: none; border: none; padding: 4px 6px; }
 .brand:hover:not(:disabled) { background: none; color: var(--accent-hi); }
@@ -201,7 +201,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .phaser-host.fallback.mine-fallback { background: radial-gradient(ellipse at 40% 30%, #3a2b1d 0%, #1a130d 55%, #0c0906 100%); }
 .scene-body { position: relative; }
 .keys-corner { position: fixed; right: var(--s4); bottom: var(--s4); z-index: 15; display: flex; flex-direction: column; gap: 4px; padding: var(--s2) var(--s3);
-  background: rgba(15, 11, 8, 0.78); border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--t-xs); backdrop-filter: blur(4px); }
+  background: rgba(14, 19, 22, 0.78); border: 1px solid var(--line); border-radius: var(--r-md); font-size: var(--t-xs); backdrop-filter: blur(4px); }
 .keys-corner-row { display: flex; align-items: center; gap: var(--s2); }
 .keys-corner-row .key { min-width: 2.4em; }
 .howto, .paused { width: min(520px, 100%); display: flex; flex-direction: column; gap: var(--s3); }
@@ -214,10 +214,10 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 @media (max-width: 900px) { .mine-live { grid-template-columns: 1fr; } }
 .mine-side { display: flex; flex-direction: column; gap: var(--s3); }
 .mine-side > *, .mine-idle .card { backdrop-filter: blur(2px); }
-.mine-head { display: flex; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); background: rgba(35, 27, 20, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); }
+.mine-head { display: flex; justify-content: space-between; gap: var(--s3); padding: var(--s3) var(--s4); background: rgba(22, 29, 29, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); }
 .mine-head h2 { font-size: var(--t-xl); }
 .depth { font-size: var(--t-lg); white-space: nowrap; font-family: var(--font-display); }
-.shaft { background: rgba(20, 15, 10, 0.55); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4) var(--s3); display: flex; flex-direction: column; gap: 6px; }
+.shaft { background: rgba(14, 19, 22, 0.55); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--s4) var(--s3); display: flex; flex-direction: column; gap: 6px; }
 .shaft-row { display: grid; grid-template-columns: 28px repeat(var(--cols), 66px); gap: 6px; align-items: center; }
 .shaft-label { font-size: var(--t-xs); padding-left: 34px; }
 .shaft-label.you { color: var(--accent); font-weight: 800; }
@@ -242,7 +242,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .low-effects .pick { animation: none; }
 .vault { text-align: center; color: var(--accent); font-weight: 800; padding: 6px; font-family: var(--font-display); }
 
-.gauge { background: rgba(35, 27, 20, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; }
+.gauge { background: rgba(22, 29, 29, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; }
 .gauge-top { display: flex; justify-content: space-between; font-size: var(--t-sm); margin-bottom: 6px; gap: 8px; }
 .gauge-track { height: 14px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
 .gauge-fill { height: 100%; background: linear-gradient(90deg, var(--good), var(--accent) 60%, var(--bad)); background-size: 300px 100%; transition: width 0.3s; }
@@ -253,13 +253,13 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 
 .strike-bar { width: 100%; height: 58px; display: block; }
 .controls { display: flex; gap: var(--s2); flex-wrap: wrap; justify-content: center; }
-.haul { background: rgba(35, 27, 20, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.haul { background: rgba(22, 29, 29, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 
 .toasts { position: fixed; bottom: 24px; left: 28px; display: flex; flex-direction: column; gap: 6px; z-index: 30; pointer-events: none; }
 .toast { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 14px; box-shadow: var(--shadow-2); animation: pop-in 0.2s ease-out; }
 
 .mine-idle { display: flex; flex-direction: column; gap: var(--s4); max-width: 720px; margin: 0 auto; }
-.mine-idle .card { background: rgba(35, 27, 20, 0.88); }
+.mine-idle .card { background: rgba(22, 29, 29, 0.88); }
 .result.good { border-color: var(--good); }
 .result.bad { border-color: var(--bad); }
 .note { margin: 8px 0 0; }
@@ -269,7 +269,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .fishing { display: grid; grid-template-columns: 1fr 300px; gap: var(--s4); min-height: calc(100vh - 58px - 2 * var(--s4)); align-items: start; }
 .fishing-hud { display: flex; flex-direction: column; align-items: center; gap: var(--s3); padding-top: var(--s3); position: relative; }
 .fishing-side { display: flex; flex-direction: column; gap: var(--s3); }
-.fishing-side .card, .fishing-hud .card { background: rgba(15, 11, 8, 0.82); }
+.fishing-side .card, .fishing-hud .card { background: rgba(14, 19, 22, 0.82); }
 .fishing-prompt { padding: var(--s2) var(--s4); }
 .fishing-toast { position: absolute; top: -6px; padding: 4px 14px; border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--line); font-weight: 700; z-index: 2; }
 .fishing-toast.good { border-color: var(--good); color: var(--good); }
@@ -373,7 +373,7 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-banner-sub { pointer-events: auto; }
 
 /* the talk box: the bottom quarter, portrait on the left */
-/* framed with the Dark Ages UI pack's ornate border (ui/dark_panel.png: 96px, 32px slices); delete this border-image line to go back to glass */
+/* framed with the Dark Ages UI pack's big ornate border (ui/dark_panel.png: 96px, 32px slices) */
 .world-dialogue { position: absolute; left: var(--s3); right: var(--s3); bottom: var(--s3); min-height: 25%; display: flex; gap: var(--s3);
   background: none; border: 0; border-style: solid; border-width: 32px; border-image: url("/ui/dark_panel.png") 32 fill / 32px stretch; border-radius: 0;
   image-rendering: pixelated; padding: 0; cursor: pointer; }
@@ -538,7 +538,7 @@ html.busy, html.busy * { cursor: url("/ui/cursor_wait.png") 16 16, wait !importa
 .world-combo-time > div { height: 100%; background: var(--c8); animation: combo-drain linear forwards; }
 @keyframes combo-drain { from { width: 100%; } to { width: 0; } }
 
-/* ---- pixel frames (docs/UI.md): 9-slice sprites from art/tools/ui_frames.py (npm run export-ui re-exports), 8px slices shown 1:1 ---- */
+/* ---- pixel frames (docs/UI.md): 9-slice sprites cut from the Dark Ages UI pack by art/tools/import_packs.py (npm run export-ui re-exports), shown 1:1 ---- */
 button, select, input:not([type="checkbox"]), .inv-search {
   border-style: solid; border-width: 8px; border-color: transparent; image-rendering: pixelated; box-shadow: none;
 }

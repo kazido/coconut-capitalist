@@ -7,7 +7,7 @@
      fantasy_ [version 2.0] (forest)  -> app/public/art/tiles/{grass,tall_grass,water,deep_water,tree,bush,rock,ore}.png
                                          (+ tree_autumn/tree_pine/ore_* variants to swap in by editing PICKS below)
      PixelRPGCursors_Lite             -> app/public/ui/cursor_wait.png, cursor_attack.png
-     DarkAgesUi_v1.0                  -> app/public/ui/dark_panel.png (ornate 9-slice), dark_parchment.png
+     DarkAgesUi_v1.0                  -> the whole UI skin: app/public/ui/{panel,menu,panel_ornate,button*,tile_1-7,dark_panel,dark_parchment}.png
 Re-running overwrites those files. scripts/make_tiles.py still draws the old procedural tiles if you want them back.
 """
 from __future__ import annotations
@@ -101,11 +101,45 @@ def cursors(pack: Path) -> None:
     save(Image.open(src / "UI_Cursor_Attack_32.png").convert("RGBA"), PUBLIC / "ui" / "cursor_attack.png")
 
 
+TIER_COLOURS = ["#bdab8f", "#60bf5b", "#4a8cc0", "#a272c8", "#dcc47c", "#d98a2f", "#c92e34"]  # T1..T7 (the --r1..--r7 tokens)
+FILLS = [(0x2E, 0x32, 0x2A), (0x16, 0x1D, 0x1D), (0x15, 0x20, 0x2F), (0x0E, 0x13, 0x16)]  # the pack's dark centres: never recoloured
+
+
+def recolour_border(im: Image.Image, hexcol: str) -> Image.Image:
+    """Repaint a frame's tan rim in `hexcol`, keeping its light/dark shading (the dark fills and transparency stay as they are)."""
+    r0, g0, b0 = (int(hexcol[i:i + 2], 16) for i in (1, 3, 5))
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a == 0 or (r, g, b) in FILLS:
+                continue
+            k = (0.299 * r + 0.587 * g + 0.114 * b) / 150  # 150 = the pack's mid tan (#9f8873) brightness
+            px[x, y] = (min(255, int(r0 * k)), min(255, int(g0 * k)), min(255, int(b0 * k)), a)
+    return out
+
+
 def dark_ui(pack: Path) -> None:
+    """The whole app skin (docs/UI.md): 9-slice frames in app/public/ui, used by styles.css through border-image."""
     sheet = Image.open(next(pack.glob("*/32x32-Tilesheet.png"))).convert("RGBA")
     ui = PUBLIC / "ui"
-    save(sheet.crop((0, 0, 96, 96)), ui / "dark_panel.png")  # ornate gold + blue frame, 32px corners (dark centre)
+    save(sheet.crop((0, 0, 96, 96)), ui / "dark_panel.png")  # the big ornate frame (dialogue box), 32px slices
     save(sheet.crop((96, 0, 192, 96)), ui / "dark_parchment.png")  # parchment sheet for notes / quest text
+    panel = sheet.crop((194, 101, 222, 128))  # charcoal-black with a tan rim and notched corners (28x27, 12px slices)
+    grey = sheet.crop((226, 101, 254, 128))  # the same rim over lighter charcoal
+    save(panel, ui / "panel.png")
+    save(grey, ui / "menu.png")  # closed expandables
+    save(recolour_border(panel, "#dcc47c"), ui / "panel_ornate.png")  # gold rim: an open expandable
+    save(grey, ui / "button.png")  # 8px slices
+    save(panel, ui / "button_pressed.png")  # darker: pressed and text fields
+    blue = sheet.crop((256, 101, 288, 128))  # blue and gold; wipe its crest (it would stretch across a wide button) with the plain rim beside it
+    for x in range(8, 24):
+        for y in range(0, 8):
+            blue.putpixel((x, y), blue.getpixel((7, y)))
+    save(blue, ui / "button_primary.png")
+    for i, col in enumerate(TIER_COLOURS, 1):
+        save(recolour_border(grey, col), ui / f"tile_{i}.png")  # inventory tiles: the rim is the tier colour
 
 
 def main() -> None:
