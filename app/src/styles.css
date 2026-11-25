@@ -524,3 +524,37 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-combo-time { width: 100%; height: 8px; background: var(--c3); }
 .world-combo-time > div { height: 100%; background: var(--c8); animation: combo-drain linear forwards; }
 @keyframes combo-drain { from { width: 100%; } to { width: 0; } }
+
+/* ---- pixel frames (docs/UI.md): 9-slice sprites from art/ui_frames.py (npm run export-ui re-exports), 8px slices shown 1:1 ---- */
+.card, .dev-section, .inv-rail, button, select, input:not([type="checkbox"]), .inv-item, .inv-search {
+  border-style: solid; border-width: 8px; border-color: transparent; image-rendering: pixelated; box-shadow: none;
+}
+.card, .inv-rail { background: none; border-image: url("/ui/panel.png") 8 fill / 8px stretch; padding: var(--s3); }
+.item-card { border-top-width: 8px; }
+.dev-section { background: none; border-image: url("/ui/menu.png") 8 fill / 8px stretch; }
+.dev-section.open { border-image-source: url("/ui/panel_ornate.png"); }
+.dev-head { padding: var(--s2) var(--s3); }
+.dev-body { padding: var(--s3); }
+button { background: none; border-image: url("/ui/button.png") 8 fill / 8px stretch; padding: 4px 10px; }
+button:hover:not(:disabled) { background: none; filter: brightness(1.18); }
+button:active:not(:disabled) { border-image-source: url("/ui/button_pressed.png"); transform: none; }
+button.primary { background: none; border-image-source: url("/ui/button_primary.png"); }
+button.primary:hover:not(:disabled) { background: none; }
+button.ghost, .inv-rail-btn, .dev-head { background: none; border-image: none; border: 8px solid transparent; filter: none; }
+button.ghost:hover:not(:disabled), button.ghost.on, .inv-rail-btn.on { background: var(--panel-3); border-color: transparent; }
+.inv-rail-btn.on { box-shadow: inset 0 0 0 2px var(--accent); }
+button.active-choice { filter: none; color: var(--accent); }
+select, input:not([type="checkbox"]) { background-color: var(--c0); background-clip: padding-box; border-image: url("/ui/button_pressed.png") 8 / 8px stretch; padding: 4px 8px; }
+select { padding-right: 30px; background-position: right 8px center; }
+.inv-search { background: none; border-image: url("/ui/button_pressed.png") 8 fill / 8px stretch; padding: 0 4px; margin: 0; }
+.inv-search input { border: none; border-image: none; background: transparent; padding: 6px 0; }
+.inv-item { background: none; padding: 0; border-image: url("/ui/tile_1.png") 8 fill / 8px stretch; }
+.inv-item.tier-2 { border-image-source: url("/ui/tile_2.png"); } .inv-item.tier-3 { border-image-source: url("/ui/tile_3.png"); }
+.inv-item.tier-4 { border-image-source: url("/ui/tile_4.png"); } .inv-item.tier-5 { border-image-source: url("/ui/tile_5.png"); }
+.inv-item.tier-6 { border-image-source: url("/ui/tile_6.png"); } .inv-item.tier-7 { border-image-source: url("/ui/tile_7.png"); }
+.inv-item.selected { background: none; outline: 2px solid var(--accent); outline-offset: 0; }
+.inv-item:hover:not(:disabled) { filter: brightness(1.25); transform: none; }
+.inv-item-qty { right: 0; bottom: 0; }
+.dev-form > * { height: 44px; }
+.inv-search { height: 44px; }
+.inv-rail-btn { height: 80px; }

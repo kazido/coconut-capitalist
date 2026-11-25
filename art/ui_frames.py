@@ -146,6 +146,18 @@ def sheet(path: Path) -> None:
     print("wrote", path)
 
 
+def export(out: Path) -> None:
+    """The frames the app uses, as 24x24 PNGs (CSS border-image, slice 8): app/public/ui/."""
+    out.mkdir(parents=True, exist_ok=True)
+    frames = {"panel": panel(False), "panel_ornate": panel(True), "button": button("raised"), "button_pressed": button("pressed"),
+              "button_primary": button("primary"), "menu": menu(), **{f"tile_{t}": tile(t) for t in range(1, 8)}}
+    for name, im in frames.items():
+        im.save(out / f"{name}.png")
+    print("exported", len(frames), "frames to", out)
+
+
 if __name__ == "__main__":
+    if "--export" in sys.argv:
+        export(Path(__file__).parent.parent / "app" / "public" / "ui")
     if "--sheet" in sys.argv:
         sheet(Path(__file__).parent / "out" / "sheets" / "ui_frames.png")
