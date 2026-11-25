@@ -59,7 +59,7 @@ def panel(ornate: bool) -> Image.Image:
     im, d = _new()
     _frame(d, C[0], C[6], C[4], C[3], C[0], C[2])
     if ornate:
-        for ox, oy in ((-1, -1), (S - 4, -1), (-1, S - 4), (S - 4, S - 4)):  # a gold stud poking out of each corner
+        for ox, oy in ((0, 0), (S - 5, 0), (0, S - 5), (S - 5, S - 5)):  # a gold stud in each corner
             _stud(d, ox, oy, C[15], C[8], C[9])
         # the frame behind the stud is cut so it reads as an overlay
     return im
@@ -77,14 +77,16 @@ def button(kind: str) -> Image.Image:
     return im
 
 
+def _shade(hexcol: str, k: float) -> str:
+    r, g, b = (int(hexcol[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % (int(r * k), int(g * k), int(b * k))
+
+
 def tile(tier: int) -> Image.Image:
-    """An item slot in its tier's colour: a dark well, a coloured bevelled frame, a light tick in each corner."""
+    """An item slot in its tier's colour: a dark well inside a bevelled frame (lit top/left, shaded bottom/right) of that colour."""
     t = TIER[tier - 1]
-    lit = C[7] if tier == 1 else C[15] if tier in (2, 3, 4) else C[7]
     im, d = _new()
-    _frame(d, C[0], lit, t, C[0], C[0], C[2])
-    for x, y in ((4, 4), (S - 5, 4), (4, S - 5), (S - 5, S - 5)):
-        d.point((x, y), fill=t)
+    _frame(d, C[0], _shade(t, 1.0), _shade(t, 0.75), _shade(t, 0.45), C[0], C[2])
     return im
 
 
@@ -104,6 +106,8 @@ def nine_slice(src: Image.Image, w: int, h: int) -> Image.Image:
     rows = [(0, K, 0, K), (K, S - K, K, h - K), (S - K, S, h - K, h)]
     for sy0, sy1, dy0, dy1 in rows:
         for sx0, sx1, dx0, dx1 in cols:
+            if dx1 <= dx0 or dy1 <= dy0:
+                continue  # a frame exactly 2K wide or tall has no stretch part
             piece = src.crop((sx0, sy0, sx1, sy1)).resize((dx1 - dx0, dy1 - dy0), Image.NEAREST)
             out.paste(piece, (dx0, dy0))
     return out
@@ -111,7 +115,7 @@ def nine_slice(src: Image.Image, w: int, h: int) -> Image.Image:
 
 def sheet(path: Path) -> None:
     """Everything is drawn at 1x (the app's pixel size) onto a canvas, then the whole canvas is scaled 3x with nearest-neighbour."""
-    W, H = 330, 250
+    W, H = 330, 280
     im = Image.new("RGBA", (W, H), C[1])
     d = ImageDraw.Draw(im)
 
@@ -119,24 +123,24 @@ def sheet(path: Path) -> None:
         im.alpha_composite(nine_slice(frame, w, h), (x, y))
 
     d.text((6, 3), "PANEL plain / ornate", fill=C[7]); put(panel(False), 6, 14, 70, 44); put(panel(True), 86, 14, 70, 44)
-    d.text((170, 3), "BUTTON raised / pressed / primary", fill=C[7])
+    d.text((170, 3), "BUTTONS", fill=C[7])
     for i, k in enumerate(("raised", "pressed", "primary")):
-        put(button(k), 170, 14 + i * 16, 70, 15)
-    d.text((252, 3), "MENU", fill=C[7]); put(menu(), 252, 14, 70, 44)
-    d.text((6, 66), "TILE T1..T7", fill=C[7])
+        put(button(k), 170, 14 + i * 20, 70, 18)
+    d.text((250, 66), "MENU", fill=C[7]); put(menu(), 250, 14, 70, 44)
+    d.text((6, 70), "TILES T1..T7", fill=C[7])
     for t in range(1, 8):
-        put(tile(t), 6 + (t - 1) * 44, 78, 40, 40)
-    d.text((6, 126), "IN CONTEXT", fill=C[7])
-    put(panel(True), 6, 138, 150, 104)
+        put(tile(t), 6 + (t - 1) * 44, 82, 40, 40)
+    d.text((6, 130), "IN CONTEXT", fill=C[7])
+    put(panel(True), 6, 142, 150, 104)
     for i in range(3):
-        put(menu(), 14, 146 + i * 28, 134, 24)
-        d.text((22, 154 + i * 28), ("MONEY", "GIVE ITEM", "SKILL LEVEL")[i], fill=C[8])
-    put(panel(False), 166, 138, 156, 104)
+        put(menu(), 14, 150 + i * 28, 134, 24)
+        d.text((22, 158 + i * 28), ("MONEY", "GIVE ITEM", "SKILL LEVEL")[i], fill=C[8])
+    put(panel(False), 166, 142, 156, 134)
     for r in range(2):
         for c in range(3):
-            put(tile(1 + (r * 3 + c) % 7), 174 + c * 46, 146 + r * 46, 40, 40)
-    put(button("primary"), 174, 224, 60, 16); put(button("raised"), 240, 224, 60, 16)
-    d.text((192, 228), "GIVE", fill=C[0]); d.text((254, 228), "CANCEL", fill=C[7])
+            put(tile(1 + (r * 3 + c) % 7), 176 + c * 48, 150 + r * 48, 40, 40)
+    put(button("primary"), 176, 250, 64, 18); put(button("raised"), 248, 250, 64, 18)
+    d.text((198, 255), "GIVE", fill=C[0]); d.text((262, 255), "CANCEL", fill=C[7])
     path.parent.mkdir(parents=True, exist_ok=True)
     im.resize((W * 4, H * 4), Image.NEAREST).save(path)
     print("wrote", path)
