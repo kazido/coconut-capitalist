@@ -143,6 +143,9 @@ name = "Quick Shot"
 description = "A fast arrow. Builds focus."
 power = 1.0
 gain = 5
+shape = "ray"  # one tile up to 4 away in a straight line: the first foe hit
+range = 4
+close_mult = 0.5
 
 [skills.aim]
 name = "Aim"
@@ -158,6 +161,10 @@ description = "A heavy arrow. Spends focus."
 power = 1.9
 cooldown = 2
 cost = 40
+shape = "ray"  # pierces the whole line
+range = 4
+through = true
+close_mult = 0.5
 
 [skills.volley]
 name = "Volley"
@@ -166,6 +173,10 @@ power = 0.6
 target = "all_enemies"
 cooldown = 3
 cost = 20
+shape = "target"  # a 2x2 area at range
+range = 4
+area = [[0, 0], [1, 0], [0, 1], [1, 1]]
+close_mult = 0.5
 
 [skills.frost_bolt]
 name = "Frost Bolt"
@@ -173,6 +184,9 @@ description = "A bolt of ice that slows the target."
 power = 1.0
 element = "frost"
 effects = [{ kind = "chill", chance = 60, turns = 2, value = 0.2 }]
+shape = "ray"  # a line that chills everything on it
+range = 4
+through = true
 
 [skills.fireball]
 name = "Fireball"
@@ -182,6 +196,9 @@ cooldown = 2
 cost = 20
 element = "fire"
 effects = [{ kind = "burn", turns = 3, value = 0.3 }]
+shape = "target"  # a plus-shaped blast: pick the centre tile
+range = 4
+area = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
 
 [skills.chain_lightning]
 name = "Chain Lightning"
@@ -191,6 +208,9 @@ target = "enemy"
 cooldown = 2
 cost = 30
 element = "storm"
+shape = "target"  # hits the foe on the picked tile, then jumps to the nearest others
+range = 5
+chain = 2
 
 [skills.blizzard]
 name = "Blizzard"
@@ -201,6 +221,9 @@ cooldown = 3
 cost = 40
 element = "frost"
 effects = [{ kind = "chill", chance = 80, turns = 2, value = 0.3 }]
+shape = "target"  # a big diamond of ice
+range = 4
+area = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [1, -1], [-1, 1], [-1, -1]]
 
 [skills.meteor]
 name = "Meteor"
@@ -209,6 +232,10 @@ power = 2.4
 cooldown = 4
 cost = 60
 element = "fire"
+shape = "target"  # a 3x3 blast; it CHARGES one turn first, so foes can see it and step away
+range = 5
+area = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]
+charged = true
 
 [skills.bash]
 name = "Bash"
@@ -1058,7 +1085,7 @@ kit = [{ skill = "spark", level = 0, tier = 1 }, { skill = "magic_missile", leve
 [weapons.staff]
 name = "Staff"
 description = "Slow, effect heavy AOEs."
-kit = [{ skill = "arcane_pulse", level = 0, tier = 1 }, { skill = "weakening_wave", level = 0, tier = 1 }, { skill = "slowing_field", level = 0, tier = 1 }, { skill = "sundering_burst", level = 0, tier = 1 }, { skill = "hex_storm", level = 6, tier = 3 }, { skill = "cataclysm", level = 10, tier = 5 }, { skill = "nether_surge", level = 15, tier = 7 }, { skill = "worldbreaker", level = 20, tier = 8 }]
+kit = [{ skill = "frost_bolt", level = 0, tier = 1 }, { skill = "fireball", level = 0, tier = 1 }, { skill = "chain_lightning", level = 0, tier = 1 }, { skill = "blizzard", level = 0, tier = 1 }, { skill = "meteor", level = 6, tier = 3 }, { skill = "sundering_burst", level = 10, tier = 5 }, { skill = "hex_storm", level = 15, tier = 7 }, { skill = "worldbreaker", level = 20, tier = 8 }]
 
 [weapons.orb]
 name = "Tome"  # id stays "orb" (saved weapons use it); players see Tome

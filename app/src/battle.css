@@ -13,10 +13,19 @@
 .bt-grid { display: grid; grid-template-columns: repeat(var(--w), var(--t)); grid-template-rows: repeat(var(--h), var(--t)); }
 .bt-tile { background: #3d5a36; box-sizing: border-box; border: 1px solid #34502f; }
 .bt-tile.alt { background: #44663c; }
-.bt-tile.reach { box-shadow: inset 0 0 0 2px var(--c14); cursor: pointer; }
-.bt-tile.dest { background: var(--c12); }
-.bt-tile.aim { background: var(--c12) !important; box-shadow: inset 0 0 0 2px var(--c14); }
-.bt-tile.danger { background: var(--c10) !important; box-shadow: inset 0 0 0 2px var(--c15); }
+/* tile highlights: a faint translucent wash in palette colours (the one glow the game board allows), a gentle 2-step pulse; none on Low effects */
+.bt-tile { position: relative; }
+.bt-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.bt-tile.reach { cursor: pointer; }
+.bt-tile.reach::after { background: var(--c14); opacity: 0.16; }
+.bt-tile.dest::after { background: var(--c14); opacity: 0.32; }
+.bt-tile.range::after { background: var(--c14); opacity: 0.1; }
+.bt-tile.aim::after { background: var(--c12); opacity: 0.5; animation: bt-pulse 1s steps(2) infinite; }
+.bt-tile.aim.bad::after { background: var(--c6); }
+.bt-tile.danger::after { background: var(--c10); opacity: 0.5; animation: bt-pulse 1s steps(2) infinite; }
+.bt-tile.mine::after { background: var(--c9); opacity: 0.5; animation: bt-pulse 1s steps(2) infinite; }
+@keyframes bt-pulse { 50% { opacity: 0.28; } }
+.low-effects .bt-tile::after { animation: none !important; }
 .bt-unit { position: absolute; width: var(--t); height: var(--t); display: grid; place-items: center; transition: left 0.22s steps(4), top 0.22s steps(4); pointer-events: none; }
 .bt-unit.flash { filter: brightness(2.5) saturate(0.3); }
 .bt-unit.enemy .art { transform: scaleX(-1); }

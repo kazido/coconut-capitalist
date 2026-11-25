@@ -65,7 +65,7 @@ async def inventory(player: Player = Depends(current_user)) -> dict:
     return {"items": views, "tools": await tool_list(player.user)}
 
 
-WORLD_SLOTS = ("foraging", "mining", "fishing", "farming")  # the four tool slots, in the order the menu shows them
+WORLD_SLOTS = ("foraging", "mining", "fishing", "farming", "combat")  # the tool slots, in the order the menu shows them (combat = the weapon)
 
 
 async def tool_list(user: User) -> list[dict]:

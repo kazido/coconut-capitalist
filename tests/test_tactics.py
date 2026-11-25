@@ -180,3 +180,91 @@ async def test_a_battle_from_a_zone_pays_xp_once(db):
     assert summary["xp"] == b.xp_earned and summary["kills"] == b.kills
     again = await tactics.settle(user, b)
     assert again is summary and (await user.skill("combat")).xp == summary["xp"]  # paid once
+
+
+def archer(**kw) -> Unit:
+    return hero(skills=["quick_shot", "aim", "power_shot", "volley"], **kw)
+
+
+def mage(**kw) -> Unit:
+    return hero(skills=["frost_bolt", "fireball", "chain_lightning", "meteor", "blizzard"], **kw)
+
+
+def test_bow_ray_hits_the_first_foe_and_power_shot_pierces_the_line():
+    place = {"p1": ((1, 2), "right"), "e1": ((3, 2), "left"), "e2": ((5, 2), "left")}
+    b = battle(archer(), foe("e1", speed=1), foe("e2", speed=1), place=place)
+    b.act("quick_shot", facing="right")
+    assert b.unit("e1").hp < 100 and b.unit("e2").hp == 100
+    b = battle(archer(), foe("e1", speed=1), foe("e2", speed=1), place=place)
+    b.act("power_shot", facing="right")
+    assert b.unit("e1").hp < 100 and b.unit("e2").hp < 100
+    b = battle(archer(), foe("e1", speed=1), place={"p1": ((1, 2), "right"), "e1": ((6, 2), "left")})
+    b.act("quick_shot", facing="right")
+    assert b.unit("e1").hp == 100  # range 4: x=5 is the last tile
+
+
+def test_bow_is_weak_up_close():
+    far = battle(archer(), foe(speed=1), place={"p1": ((1, 2), "right"), "e1": ((3, 2), "left")})
+    far.act("quick_shot", facing="right")
+    near = battle(archer(), foe(speed=1), place={"p1": ((1, 2), "right"), "e1": ((2, 2), "left")})
+    near.act("quick_shot", facing="right")
+    assert 100 - near.unit("e1").hp < 100 - far.unit("e1").hp
+
+
+def test_target_skills_need_a_tile_in_range_and_hit_their_area():
+    place = {"p1": ((2, 2), "right"), "e1": ((5, 1), "left"), "e2": ((6, 2), "left")}
+    b = battle(archer(), foe("e1", speed=1), foe("e2", speed=1), place=place)
+    with pytest.raises(CombatError):
+        b.act("volley")  # no target
+    with pytest.raises(CombatError):
+        b.act("volley", target=(8, 2))  # out of range
+    b.act("volley", target=(5, 1))  # 2x2 from (5,1): covers (5,1),(6,1),(5,2),(6,2)
+    assert b.unit("e1").hp < 100 and b.unit("e2").hp < 100
+
+
+def test_fireball_burns_and_chain_lightning_jumps_to_the_nearest_foes():
+    place = {"p1": ((1, 2), "right"), "e1": ((4, 2), "left"), "e2": ((7, 2), "left"), "e3": ((4, 4), "left")}
+    b = battle(mage(), foe("e1", speed=1), foe("e2", speed=1), foe("e3", speed=1), place=place)
+    b.act("chain_lightning", target=(4, 2))
+    assert all(b.unit(u).hp < 100 for u in ("e1", "e2", "e3"))
+    assert 100 - b.unit("e1").hp > 100 - b.unit("e3").hp  # the jump hits softer
+    b = battle(mage(), foe(speed=1), place={"p1": ((1, 2), "right"), "e1": ((4, 2), "left")})
+    b.act("fireball", target=(4, 2))
+    assert any(e.kind == "burn" for e in b.unit("e1").effects)
+    hp = b.unit("e1").hp
+    b._end_turn(b.unit("e1"))
+    assert b.unit("e1").hp < hp  # it burns on its own turn
+
+
+def test_frost_bolt_chills_the_whole_line():
+    b = battle(mage(), foe(speed=50), rng=Fixed(0.0), place={"p1": ((1, 2), "right"), "e1": ((4, 2), "left")})
+    b.act("frost_bolt", facing="right")
+    assert any(e.kind == "chill" for e in b.unit("e1").effects) and b.unit("e1").eff_speed < 50
+
+
+def test_meteor_is_charged_telegraphed_for_a_whole_turn_and_lands_when_you_next_act():
+    place = {"p1": ((1, 2), "right"), "e1": ((5, 2), "left")}
+    b = battle(mage(speed=200), foe(speed=1), place=place)
+    b.act("meteor", target=(5, 2))
+    assert b.unit("e1").hp == 100 and (5, 2) in b.charges["p1"].tiles  # shown to you and to the foes, not landed
+    b.act(None)
+    assert b.unit("e1").hp < 100 and "p1" not in b.charges
+
+
+def test_foes_step_out_of_a_telegraphed_blast():
+    place = {"p1": ((1, 2), "right"), "e1": ((5, 2), "left")}
+    b = battle(mage(speed=100), foe(speed=100), place=place)
+    b.act("meteor", target=(5, 2))  # (the foe moves before your next turn)
+    assert (b.pos["e1"] not in b.charges.get("p1", tactics.Charge("", [], "")).tiles) or b.unit("e1").hp < 100
+    assert b.pos["e1"] != (5, 2) or b.unit("e1").hp < 100
+
+
+def test_aim_buff_empowers_the_next_shot_once():
+    place = {"p1": ((1, 2), "right"), "e1": ((4, 2), "left")}
+    b = battle(archer(speed=200), foe(speed=1), place=place)
+    b.act("aim")
+    b.act("quick_shot", facing="right")
+    boosted = 100 - b.unit("e1").hp
+    b2 = battle(archer(speed=200), foe(speed=1), place=place)
+    b2.act("quick_shot", facing="right")
+    assert boosted > 100 - b2.unit("e1").hp

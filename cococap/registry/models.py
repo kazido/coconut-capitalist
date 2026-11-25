@@ -358,7 +358,16 @@ class CombatSkill(_Data):
     # the pattern is rotated to the chosen facing. None = the default (self skills hit nothing, others the one tile in front).
     pattern: list[tuple[int, int]] | None = None
     move: int = Field(default=0, ge=0, le=5)  # the user dashes up to this many tiles forward first (stops at a wall or a unit)
-    charged: bool = False  # enemies: a big hit shown on the board for one turn before it lands
+    charged: bool = False  # a big hit shown on the board for one turn before it lands (foes' and the player's)
+    # Ranged and targeted shapes (tile combat). "facing" = `pattern` rotated to the facing; "ray" = a straight line forward up to `range`
+    # tiles (hits the first unit on it, or every unit if `through`); "target" = you pick a centre tile within `range` and `area`
+    # (offsets around the centre, not rotated) is hit; `chain` jumps from the hit unit to that many nearest other foes.
+    shape: Literal["facing", "ray", "target"] = "facing"
+    range: int = Field(default=0, ge=0, le=9)
+    area: list[tuple[int, int]] | None = None
+    through: bool = False
+    chain: int = Field(default=0, ge=0, le=5)
+    close_mult: float = Field(default=1.0, gt=0, le=1)  # damage multiplier against a foe on an adjacent tile (bows are weak up close)
 
     _id = field_validator("id")(check_id)
 
@@ -368,6 +377,8 @@ class CombatSkill(_Data):
             raise ValueError("a skill needs power or an effect")
         if self.power > 0 and self.target in {"self", "ally"}:
             raise ValueError("damaging skills must target enemies")
+        if self.shape != "facing" and self.range < 1:
+            raise ValueError("a ray or target skill needs a range")
         return self
 
 

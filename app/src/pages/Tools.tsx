@@ -1,4 +1,4 @@
-// The tool loadout (a menu tab): the four tool slots (one per world skill) across the top, the tools you own for the picked slot
+// The tool loadout (a menu tab): the five slots (one per world skill, plus the combat weapon) across the top, the tools you own for the picked slot
 // as a grid below, and the picked tool's card with the one action, Equip. A smithed tool is two parts, each with its own tier, so
 // it shows as "5/6" (working end / handle), never one tier, and its picture is drawn in those two tiers' colours by the server.
 // Keys: arrows move in the grid, Space equips (slots are clicked: no keys needed just to look).
@@ -19,6 +19,7 @@ const SLOTS = [
   { skill: "mining", label: "Pickaxe", art: ["ui_skill_mining"] },
   { skill: "fishing", label: "Rod", art: ["ui_skill_fishing"] },
   { skill: "farming", label: "Can", art: ["ui_skill_farming"] },
+  { skill: "combat", label: "Weapon", art: ["ui_weapon_sword"] }, // the weapon you fight with picks your combat class and skills
 ];
 
 /** A tool's picture: its own two-tier colours when it is smithed, else the item's art. */

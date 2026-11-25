@@ -20,8 +20,9 @@ from cococap.services.combat import ActiveEffect, CombatError, Unit
 from cococap.user import User
 
 FACINGS = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}
-SELF_BUFFS = {"attack_up", "defense_up", "speed_up"}
-DEBUFFS = {"attack_down", "defense_down", "speed_down"}
+SELF_BUFFS = {"attack_up", "defense_up", "speed_up", "empower"}
+DEBUFFS = {"attack_down", "defense_down", "speed_down", "chill"}
+DOTS = {"burn", "bleed"}  # damage each turn of the bearer; the stored value is the damage per turn, fixed when it is applied
 SELF_COOLDOWN = 3  # a skill that costs class resource in the bot has no cooldown there; here it recharges this long instead
 
 Tile = tuple[int, int]
@@ -69,6 +70,7 @@ class Charge:
     skill_id: str
     tiles: list[Tile]
     facing: str
+    target: Tile | None = None
 
 
 class TacticalBattle:
@@ -204,6 +206,9 @@ class TacticalBattle:
             self._end_turn(actor)
 
     def _end_turn(self, unit: Unit) -> None:
+        for e in [e for e in unit.effects if e.kind in DOTS]:
+            if unit.alive:
+                self._deal(unit, max(1, round(e.value)))
         for e in unit.effects:
             if e.fresh:
                 e.fresh = False
@@ -233,8 +238,31 @@ class TacticalBattle:
         self._check_end()
 
     # --- the player's turn -------------------------------------------------------------------
-    def act(self, skill_id: str | None, move: Tile | None = None, facing: str | None = None) -> None:
-        """The player's turn: optionally walk to `move`, then use `skill_id` toward `facing` (None = just end the turn)."""
+    def aim(self, actor: Unit, skill, facing: str, target: Tile | None) -> list[Tile]:
+        """The board tiles this skill would hit from where `actor` stands now (raises if a targeted skill's tile is out of range)."""
+        pos = self.pos[actor.id]
+        if skill.shape == "ray":
+            dx, dy = FACINGS[facing]
+            tiles: list[Tile] = []
+            for i in range(1, skill.range + 1):
+                tile = (pos[0] + i * dx, pos[1] + i * dy)
+                if not self.inside(tile):
+                    break
+                tiles.append(tile)
+                if not skill.through and self.unit_at(tile):
+                    break  # a plain shot stops at the first unit
+            return tiles
+        if skill.shape == "target":
+            if target is None:
+                raise CombatError("Pick a tile to aim at.")
+            if not self.inside(target) or not 1 <= abs(target[0] - pos[0]) + abs(target[1] - pos[1]) <= skill.range:
+                raise CombatError("That tile is out of range.")
+            return [t for t in ((target[0] + a, target[1] + b) for a, b in (skill.area or [(0, 0)])) if self.inside(t)]
+        return [t for t in rotate(pos, facing, skill_pattern(skill)) if self.inside(t)]
+
+    def act(self, skill_id: str | None, move: Tile | None = None, facing: str | None = None, target: Tile | None = None) -> None:
+        """The player's turn: optionally walk to `move`, then use `skill_id` toward `facing` (or at the `target` tile for targeted skills);
+        None = just end the turn."""
         self.events = []
         if self.outcome:
             raise CombatError("The fight is over.")
@@ -245,6 +273,7 @@ class TacticalBattle:
         player = self.player
         if facing is not None and facing not in FACINGS:
             raise CombatError("Face up, down, left or right.")
+        target = tuple(target) if target is not None else None
         skill = None
         if skill_id is not None:
             if skill_id not in player.skills:
@@ -252,29 +281,48 @@ class TacticalBattle:
             skill = self.rules.skills[skill_id]
             if not player.ready(skill_id):
                 raise CombatError(f"{skill.name} is still recharging.")
-        if move is not None and tuple(move) != self.pos[player.id]:
-            steps = self.reachable(player, self.rules.player.move)
-            if tuple(move) not in steps:
-                raise CombatError("You can't walk there.")
-            self.pos[player.id] = tuple(move)
-            self.events.append({"t": "move", "unit": player.id, "to": list(move)})
+        dest = tuple(move) if move is not None else self.pos[player.id]
+        if dest != self.pos[player.id] and dest not in self.reachable(player, self.rules.player.move):
+            raise CombatError("You can't walk there.")
+        if skill is not None and skill.shape == "target":  # check the aim from where you will stand, before anything changes
+            here = self.pos[player.id]
+            self.pos[player.id] = dest
+            try:
+                self.aim(player, skill, facing or self.facing[player.id], target)
+            finally:
+                self.pos[player.id] = here
+        if dest != self.pos[player.id]:
+            self.pos[player.id] = dest
+            self.events.append({"t": "move", "unit": player.id, "to": list(dest)})
+        if skill is not None and skill.shape == "target":
+            facing = facing_toward(dest, target)
         if facing is not None:
             self.facing[player.id] = facing
         self.actor_id = None
-        if skill is not None:
-            self._use(player, skill)
+        due = self.charges.pop(player.id, None)
+        if due is not None:  # your own charged skill (Meteor) from last turn lands now, before this turn's action
+            self._fire(player, self.rules.skills[due.skill_id], due.tiles, due.target, press=False)
+        if skill is not None and self.outcome is None:
+            self._use(player, skill, target)
             player.cooldowns[skill.id] = cooldown_of(skill)
         if self.outcome is None:
             self._end_turn(player)
         if self.pending is None and self.outcome is None:
             self._run()
 
-    def _use(self, actor: Unit, skill) -> None:
+    def _use(self, actor: Unit, skill, target: Tile | None = None) -> None:
         facing = self.facing[actor.id]
         self.events.append({"t": "skill", "unit": actor.id, "skill": skill.id})
         if skill.move:
             self._dash(actor, facing, skill.move)
-        tiles = [t for t in rotate(self.pos[actor.id], facing, skill_pattern(skill)) if self.inside(t)]
+        tiles = self.aim(actor, skill, facing, target)
+        if skill.charged and actor.side == "player":  # shown on the board for a turn, lands at the start of your next one
+            self.charges[actor.id] = Charge(skill.id, tiles, facing, target)
+            self.events.append({"t": "charge", "unit": actor.id, "tiles": [list(t) for t in tiles]})
+            return
+        self._fire(actor, skill, tiles, target)
+
+    def _fire(self, actor: Unit, skill, tiles: list[Tile], target: Tile | None, press: bool = True) -> None:
         self.events.append({"t": "swing", "unit": actor.id, "tiles": [list(t) for t in tiles]})
         for e in skill.effects:
             if e.kind in SELF_BUFFS and (e.on == "self" or skill.target == "self"):
@@ -283,24 +331,50 @@ class TacticalBattle:
             return
         foe_side = "enemy" if actor.side == "player" else "player"
         targets = [u for u in self.living(foe_side) if self.pos[u.id] in tiles]
-        crit_hits: list[tuple[str, int]] = []
-        for target in targets:
-            for _ in range(skill.hits):
-                if not target.alive:
+        if skill.chain and targets:  # jump from the hit foe to the nearest others, each a little weaker
+            last, seen = targets[0], {targets[0].id}
+            for _ in range(skill.chain):
+                rest = [u for u in self.living(foe_side) if u.id not in seen]
+                if not rest:
                     break
-                damage = self._damage(actor, target, skill.power)
+                last = min(rest, key=lambda u: abs(self.pos[u.id][0] - self.pos[last.id][0]) + abs(self.pos[u.id][1] - self.pos[last.id][1]))
+                seen.add(last.id)
+                targets.append(last)
+        mult = 1.0
+        boost = next((e for e in actor.effects if e.kind == "empower"), None)
+        if boost is not None:  # the next damaging skill hits harder, once
+            mult = boost.value
+            actor.effects.remove(boost)
+        crit_hits: list[tuple[str, int]] = []
+        for i, victim in enumerate(targets):
+            link = self.rules.elements.chain if skill.chain and i > 0 else 1.0
+            for _ in range(skill.hits):
+                if not victim.alive:
+                    break
+                power = skill.power * mult * link
+                if skill.close_mult < 1 and abs(self.pos[actor.id][0] - self.pos[victim.id][0]) + abs(self.pos[actor.id][1] - self.pos[victim.id][1]) == 1:
+                    power *= skill.close_mult  # bows are weak up close
+                damage = self._damage(actor, victim, power)
                 crit = skill.always_crit or self.rng.random() * 100 < self.rules.crit_chance + actor.crit_bonus
                 if crit and actor.side == "player":
                     extra = round(damage * (self.rules.crit_damage + actor.crit_dmg_bonus - 1))
-                    crit_hits.append((target.id, extra))
+                    crit_hits.append((victim.id, extra))
                 elif crit:
                     damage = round(damage * self.rules.crit_damage)
-                self._deal(target, damage, crit=crit)
+                self._deal(victim, damage, crit=crit)
             for e in skill.effects:
-                if e.kind in DEBUFFS and e.on == "target" and target.alive and self.rng.randint(1, 100) <= e.chance:
-                    target.effects.append(ActiveEffect(e.kind, e.turns, e.value))
-        if crit_hits:
+                if e.on != "target" or not victim.alive or self.rng.random() * 100 >= e.chance:
+                    continue
+                if e.kind in DEBUFFS:
+                    victim.effects.append(ActiveEffect(e.kind, e.turns, e.value))
+                elif e.kind in DOTS:
+                    victim.effects.append(ActiveEffect(e.kind, e.turns, max(1, round(actor.eff_attack * e.value))))
+        if crit_hits and press:
             self.pending = Press("crit", hits=crit_hits)
+        else:  # a delayed blast has no press: its crits count in full
+            for uid, extra in crit_hits:
+                if self.unit(uid).alive:
+                    self._deal(self.unit(uid), max(1, extra), crit=True)
 
     # --- foes --------------------------------------------------------------------------------
     def _foe_turn(self, foe: Unit) -> None:
@@ -339,7 +413,9 @@ class TacticalBattle:
             else:
                 self._use(foe, skill)
             return
-        # nobody in reach: walk toward the player (closest tile, fewest steps)
+        # nobody in reach: walk toward the player (closest tile, fewest steps), stepping out of a charged blast if one is coming
+        danger = {t for uid, c in self.charges.items() if self.unit(uid).side == "player" for t in c.tiles}
+        walk = {t: d for t, d in walk.items() if t not in danger} or walk
         tile = min(walk, key=lambda t: (abs(t[0] - goal[0]) + abs(t[1] - goal[1]), walk[t]))
         if tile != self.pos[foe.id]:
             self.events.append({"t": "move", "unit": foe.id, "to": list(tile)})

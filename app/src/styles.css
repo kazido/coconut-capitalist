@@ -616,7 +616,7 @@ select { padding-right: 30px; background-position: right 8px center; }
 .tools { display: grid; grid-template-rows: auto 216px auto; align-content: start; gap: var(--s3); padding: var(--s3); height: 100%; box-sizing: border-box; }
 /* minmax(0, 1fr): a long label (Pickaxe) must not widen its column and push the last slot out of the drawer.
    Heights: the slot's 8px frame + 4px padding each side leave 120 = 20 + 64 + 20 + two 8px gaps. */
-.tool-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.tool-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s2); }
 .tool-slot { display: grid; grid-template-rows: 20px 64px 20px; justify-items: center; align-items: center; gap: var(--s1); height: 144px; padding: var(--s1); color: var(--muted); position: relative; }
 .tool-slot.on { color: var(--text); outline: 2px solid var(--accent); outline-offset: 0; }
 .tool-slot-head { display: inline-flex; align-items: center; gap: var(--s1); font-family: var(--font-display); font-size: var(--t-sm); }

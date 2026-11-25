@@ -28,6 +28,7 @@ class Act(BaseModel):
     skill: str | None = None
     move: tuple[int, int] | None = None
     facing: str | None = None
+    target: tuple[int, int] | None = None
 
 
 class PressIn(BaseModel):
@@ -48,7 +49,9 @@ def _view(player: Player, b: TacticalBattle) -> dict:
     for i, sid in enumerate(p.skills):
         s = b.rules.skills[sid]
         skills.append({"id": sid, "name": s.name, "description": s.description, "ready": p.ready(sid), "cooldown": p.cooldowns.get(sid, 0),
-                       "pattern": [list(t) for t in tactics.skill_pattern(s)], "move": s.move, "power": s.power})
+                       "pattern": [list(t) for t in tactics.skill_pattern(s)], "move": s.move, "power": s.power,
+                       "shape": s.shape, "range": s.range, "area": [list(t) for t in (s.area or [(0, 0)])], "through": s.through,
+                       "chain": s.chain, "charged": s.charged})
     mine = b.actor_id is not None and b.outcome is None and b.pending is None
     reach = [list(t) for t in b.reachable(p, b.rules.player.move)] if mine else []
     view = {
@@ -56,7 +59,7 @@ def _view(player: Player, b: TacticalBattle) -> dict:
         "units": [_unit_view(b, u) for u in b.units],
         "order": [u.id for u in b.turn_order(8)] if b.outcome is None else [],
         "your_turn": mine, "you": p.id, "move": b.rules.player.move, "reachable": reach, "skills": skills,
-        "charges": [{"unit": uid, "tiles": [list(t) for t in c.tiles]} for uid, c in b.charges.items()],
+        "charges": [{"unit": uid, "yours": uid == p.id, "tiles": [list(t) for t in c.tiles]} for uid, c in b.charges.items()],
         "press": {"kind": b.pending.kind} if b.pending else None,
         "events": b.events, "summary": None,
     }
@@ -99,7 +102,7 @@ async def state(player: Player = Depends(current_user)) -> dict:
 async def act(body: Act, player: Player = Depends(current_user)) -> dict:
     async with _locks[player.user.id]:
         b = _battle(player)
-        b.act(body.skill, body.move, body.facing)
+        b.act(body.skill, body.move, body.facing, body.target)
         await _finish(player, b)
         return _view(player, b)
 
