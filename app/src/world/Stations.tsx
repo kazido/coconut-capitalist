@@ -143,7 +143,7 @@ function Bench({ run }: { run: Run }) {
 }
 
 // ---- the anvil -------------------------------------------------------------------------------------------------------------
-interface Part { id: number; slot: string; tier: number; label: string; restricted: boolean; traits: { id: string; name: string; effect: string }[] }
+interface Part { id: number; slot: string; tier: number; art: string[]; label: string; restricted: boolean; traits: { id: string; name: string; effect: string }[] }
 interface AnvilView { kinds: string[]; parts: Part[]; max_traits: number; level: number }
 interface Made { name: string; quality: string | null; power: number; traits: string[] }
 
@@ -165,7 +165,7 @@ function Anvil({ run }: { run: Run }) {
       {of(slot).length === 0 && <p class="muted small">None yet: parts drop from every skill.</p>}
       {of(slot).map((p) => (
         <div class={`anvil-part ${chosen === p.id ? "on" : ""}`} onClick={() => choose(p.id)}>
-          <b>{p.label}</b>
+          <span class="row"><Icon art={p.art} size={48} title={p.label} /><b>{p.label}</b></span>
           {p.traits.map((t) => (
             <label class="small" title={t.effect}>
               <input type="radio" name={`trait-${p.id}`} checked={picks[p.id] === t.id} disabled={chosen !== p.id}

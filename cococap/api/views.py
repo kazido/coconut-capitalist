@@ -28,6 +28,8 @@ def art_names(item: Item) -> list[str]:
         names.append(item.star_of)
     if item.is_quest:
         names.append("ui_quest_item")
+    if item.category == "part":  # a part's art is per tier (part_base_t3); the template itself has none
+        names.append(f"{item.id}_t1")
     return names
 
 

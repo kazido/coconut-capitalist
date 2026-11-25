@@ -50,9 +50,17 @@ async def area_view(user: User) -> dict:
 async def inventory(player: Player = Depends(current_user)) -> dict:
     # Tools are unique instances, not stacks: show each kind you own as one tile (the count is how many you hold).
     stacks = dict(await player.user.items())
+    best_tier: dict[str, int] = {}  # parts: the tile wears the art of the best tier you hold
     for inst in await player.user.instances():
         stacks[inst.template_id] = stacks.get(inst.template_id, 0) + 1
-    return {"items": stack_views(stacks)}
+        if inst.template_id.startswith("part_"):
+            tier = int(inst.rolled.get("tier", 1))
+            best_tier[inst.template_id] = max(best_tier.get(inst.template_id, 0), tier)
+    views = stack_views(stacks)
+    for v in views:
+        if v["id"] in best_tier:
+            v["art"] = [f"{v['id']}_t{best_tier[v['id']]}", *v["art"]]
+    return {"items": views}
 
 
 # ---- the sea map: the islands and sailing between them ------------------------------------------------------------------------

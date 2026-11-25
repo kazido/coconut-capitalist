@@ -141,6 +141,7 @@ async def anvil_view(user: User) -> dict:
         if not inst.template_id.startswith("part_") or slot not in smithing.PART_TYPES:
             continue
         parts.append({"id": inst.id, "slot": slot, "tier": int(inst.rolled.get("tier", 1)), "restricted": smithing.is_restricted(inst),
+                      "art": [f"part_{slot}_t{int(inst.rolled.get('tier', 1))}"],
                       "label": smithing.part_label(slot, int(inst.rolled.get("tier", 1)), smithing.is_restricted(inst), plain=True),
                       "traits": [{"id": t, "name": rules.trait(t).name, "effect": smithing.trait_effect(t, rules)} for t in inst.traits]})
     parts.sort(key=lambda p: (p["slot"], -p["tier"]))
