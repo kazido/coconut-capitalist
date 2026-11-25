@@ -1,6 +1,6 @@
-// The inventory (a menu tab): a filter menu (by skill / kind), search and sort above a tidy grid of square tiles,
+// The inventory (a menu tab): a sidebar of built-in tabs (every item lives in exactly one, no "All"), search and sort above a grid of square tiles,
 // and the selected item's card on the right. Quality stars are drawn on the art (never in names); T5 and up get a
-// calm ring. Keys: arrows move, F opens the filter, 1-9 pick a category, / searches, O changes the sort, S sells (with a confirm).
+// calm ring. Keys: arrows move, 1-9 pick a tab, / searches, O changes the sort, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
 import { go } from "../router";
@@ -30,7 +30,6 @@ const CATEGORIES: Category[] = [
   { id: "quest", label: "Quest", art: ["ui_quest"], glyph: "📌", test: (i) => i.category === "quest_item" || i.category === "key_item" },
   { id: "other", label: "Other", art: ["ui_crate"], glyph: "📦", test: () => true },
 ];
-const ALL: Omit<Category, "test"> = { id: "all", label: "All", art: ["ui_bag"], glyph: "🎒" };
 const categoryOf = (i: Item) => CATEGORIES.find((c) => c.test(i))!.id;
 
 const SORTS: { id: string; label: string; cmp: (a: Item, b: Item) => number }[] = [
@@ -46,12 +45,10 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   const [items, setItemsState] = useState<Item[] | null>(lastItems);
   const setItems = (fn: (l: Item[] | null) => Item[]) => setItemsState((l) => (lastItems = fn(l)));
   const [search, setSearch] = useState("");
-  const [cat, setCat] = useState("all");
+  const [cat, setCat] = useState("");
   const [sort, setSort] = useState("rarity");
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
-  const [open, setOpen] = useState(false); // the filter menu
-  const menu = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
 
@@ -62,25 +59,18 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   }, []);
 
   const counts = useMemo(() => {
-    const c: Record<string, number> = { all: items?.length ?? 0 };
+    const c: Record<string, number> = {};
     for (const i of items ?? []) c[categoryOf(i)] = (c[categoryOf(i)] ?? 0) + 1;
     return c;
   }, [items]);
-  const rail = [ALL, ...CATEGORIES.filter((c) => counts[c.id])];
-
-  const active = rail.find((c) => c.id === cat) ?? ALL;
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (!menu.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", away);
-    return () => document.removeEventListener("mousedown", away);
-  }, [open]);
+  const rail = CATEGORIES.filter((c) => counts[c.id]);
+  const active = rail.find((c) => c.id === cat) ?? rail[0]; // the first tab until one is picked
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
     const by = SORTS.find((s) => s.id === sort)!.cmp;
-    return (items ?? []).filter((i) => (cat === "all" || categoryOf(i) === cat) && (!q || i.name.toLowerCase().includes(q))).sort(by);
-  }, [items, cat, search, sort]);
+    return (items ?? []).filter((i) => categoryOf(i) === active?.id && (!q || i.name.toLowerCase().includes(q))).sort(by);
+  }, [items, active?.id, search, sort]);
   const worth = useMemo(() => shown.reduce((n, i) => n + i.value * (i.quantity ?? 0), 0), [shown]);
 
   const index = Math.max(0, shown.findIndex((i) => i.id === selected));
@@ -100,8 +90,6 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
     { keys: ["arrowup"], label: "Move", run: () => move(-columns()), repeat: true, hidden: true },
     { keys: ["arrowdown"], label: "Move", run: () => move(columns()), repeat: true, hidden: true },
     { keys: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], label: "Pick a category", run: (e) => { const c = rail[Number(e.key) - 1]; if (c) setCat(c.id); } },
-    { keys: ["f"], label: "Filter", run: () => setOpen((o) => !o) },
-    { keys: ["escape"], label: "Close the filter", run: () => setOpen(false), hidden: true },
     { keys: ["/"], label: "Search", run: () => searchBox.current?.focus() },
     { keys: ["o"], label: "Change the sort", run: () => setSort(SORTS[(SORTS.findIndex((s) => s.id === sort) + 1) % SORTS.length].id) },
     { keys: ["s"], label: "Sell the selected item", run: () => current && setSelling(true) },
@@ -112,29 +100,18 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
 
   return (
     <div class="inv">
+      <nav class="inv-rail" aria-label="Categories">
+        {rail.map((c, n) => (
+          <button class={`inv-rail-btn ${active?.id === c.id ? "on" : ""}`} onClick={() => setCat(c.id)} title={`${c.label} (${n + 1})`}>
+            <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={30} />
+            <span class="inv-rail-label">{c.label}</span>
+            <span class="inv-rail-count num">{counts[c.id]}</span>
+          </button>
+        ))}
+      </nav>
+
       <section class="inv-main">
         <header class="inv-bar">
-          <div class="inv-filter" ref={menu}>
-            <button class={`inv-filter-btn ${open ? "on" : ""}`} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}>
-              <Icon art={active.art} icon={{ url: null, text: active.glyph }} size={20} />
-              <span>{active.label}</span>
-              <span class="muted num">{counts[active.id] ?? 0}</span>
-              <span class="inv-caret">▾</span>
-              <Key k="f" />
-            </button>
-            {open && (
-              <div class="inv-menu card pop" role="menu">
-                {rail.map((c, n) => (
-                  <button class={`inv-menu-row ${cat === c.id ? "on" : ""}`} role="menuitem" onClick={() => { setCat(c.id); setOpen(false); }}>
-                    <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={22} />
-                    <span class="inv-menu-label">{c.label}</span>
-                    <span class="muted num">{counts[c.id]}</span>
-                    <span class="inv-menu-key muted">{n + 1}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
           <label class="inv-search">
             <input ref={searchBox} placeholder="Search" value={search} onInput={(e) => setSearch(e.currentTarget.value)}
               onKeyDown={(e) => {
