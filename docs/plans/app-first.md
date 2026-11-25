@@ -1,4 +1,4 @@
-Status: PROPOSED (2026-11-25). Waiting on the owner's answers to "Decisions for the owner" (bottom). Builds on `standalone-app.md` (the slice is built).
+Status: APPROVED (2026-11-25), all five decisions yes. Work happens on the `app` branch in `../coconut-capitalist-next`. Builds on `standalone-app.md` (the slice is built).
 
 # App first: Coconut Capitalist becomes a Mac app (and the bot becomes its companion)
 
@@ -10,7 +10,12 @@ Status: PROPOSED (2026-11-25). Waiting on the owner's answers to "Decisions for 
   owner's story. Skills are *discovered* in the world, not just listed. "My perfect version of Skyblock", without its problem of
   every player being sorted onto a different island by progress.
 - **Look and feel:** big art, custom fonts, custom animations, a gorgeous inventory, readable and understandable everywhere.
-- **First target:** a Mac app for testing (owner + friends). Windows and phones later from the same code.
+- **Targets: Mac, Windows and the browser, from one codebase.** The app IS a web page: the browser build is the same code served
+  from a web host (no install, works for anyone with the link), and Tauri wraps that same page as a native Mac and Windows app.
+  Mac first for testing. Phones later (the browser build already runs there; touch controls come with it).
+- **Shaders are in.** Light WebGL effects (water shimmer, heat haze in the forge, glow on rare items, a CRT/pixel filter, lantern light
+  in the mine, a screen-wide colour grade per area) run in all three targets: Phaser's WebGL renderer and post-FX pipelines handle them.
+  Rule: every effect has a "low effects" setting off-switch, and nothing gameplay-critical is only visible through a shader.
 
 ## Where it lives (recommendation)
 **One repo, a new long-lived `app` branch, checked out in a new folder: `../coconut-capitalist-next`.** That folder is the "new
@@ -114,6 +119,11 @@ keys, readable hints, and the skill-check rule.
   app. For friends: the server is hosted (a small VPS, `docs/HOSTING.md`) and the app points at it.
 - Unsigned test builds open with right-click → Open the first time. Signing/notarising (Apple developer account) only when it is shared
   widely.
+- **Windows** builds with the same Tauri project, but must be compiled ON Windows (a Windows PC, or a free GitHub Actions Windows
+  runner later). Mac cannot build the Windows app itself.
+- **Browser:** `npm run build` makes a static site (`app/dist`) that any web host serves; the server's `API_CORS_ORIGINS` lists that
+  host. Same keys, same scenes. Browser limits that do not bite this game: no file system (not needed), and the tab must be focused for
+  keys (normal).
 
 ## Build order
 **Phase 0, foundation (one lead session, serial, first: everything else builds on it).**
@@ -145,7 +155,7 @@ skill screens, merge `app` into `master`, Mac builds for friends, then Windows.
 - **Every agent's brief** names its files, the skill-check rule, the design note it builds from, the tests to run, and "play it in the
   browser pane and attach screenshots" as the definition of done.
 
-## Decisions for the owner
+## Decisions for the owner (answered 2026-11-25: yes to all five)
 1. **Workspace:** `app` branch in `../coconut-capitalist-next` (recommended), or a brand new repo, or rough work on `master`?
 2. **Agent branches:** OK to create short-lived `app-<skill>` branches for parallel agents (deleted after merge)?
 3. **Skill order and concepts:** fishing → mining → foraging → combat → farming → smithing, with the concepts above? Change any.
