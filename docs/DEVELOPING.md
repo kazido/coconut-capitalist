@@ -4,11 +4,10 @@ Setup, running, tests, architecture and the database. (The overview is in the [R
 
 ## Setup (this Mac)
 
-- Python 3.12 venv in the master checkout: `/Users/ellalbrys/Coding/coconut-capitalist/.venv` (`uv venv --python 3.12 && uv pip install -e ".[dev]"`).
+- Python 3.12 venv: `/Users/ellalbrys/Coding/coconut-capitalist/.venv` (`uv venv --python 3.12 && uv pip install -e ".[dev]"`).
 - Node for the client: `npm --prefix app install` (`./play` does it the first time).
 - Rust/cargo for the Mac app (Tauri): Homebrew rustup in `/opt/homebrew/opt/rustup/bin` (`./play` puts it on PATH).
-- A save to play on: `data/dev.db`, a COPY (`cp ../coconut-capitalist/data/cococap.db data/dev.db`). Never point the app at the live
-  `data/cococap.db` of the master checkout.
+- A save to play on: `data/dev.db` (backups in `data/backups/`). `data/cococap.db` is the old bot's save: never point the app at it.
 
 ## Run
 
@@ -18,7 +17,8 @@ Setup, running, tests, architecture and the database. (The overview is in the [R
 ./play stop
 ```
 
-Client edits (`app/src`) show up live; server edits (`cococap/`, `configs/`) need `./play` again. `APP_SKIP_PASSWORD=1` (the default in
+Start it once. Client edits (`app/src`) show up live; the game server restarts itself on edits to `cococap/` or `configs/*.toml`
+(uvicorn `--reload`, `cococap/api/devserver.py`; a reload forgets a run in progress). Work happens on `master`, in this folder. `APP_SKIP_PASSWORD=1` (the default in
 `./play`) lets any password log in to an existing username. A sign-up code for a save: `DATABASE_PATH=data/dev.db <venv>/bin/python -m cococap.api code <id>`.
 
 ## Check

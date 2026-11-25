@@ -23,8 +23,9 @@ def allowed_origins() -> list[str]:
     return [*DEFAULT_ORIGINS, *extra]
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(title="Coconut Capitalist", version=str(API_VERSION))
+def create_app(lifespan=None) -> FastAPI:
+    """`lifespan` opens and closes the save around the server (the dev server passes one; `python -m cococap.api` opens it itself)."""
+    app = FastAPI(title="Coconut Capitalist", version=str(API_VERSION), lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins(),

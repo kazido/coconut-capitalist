@@ -1,5 +1,5 @@
 Status: READY (2026-11-25). Briefs for the Phase 1 skill agents of `app-first.md`. The lead starts them (3-5 at once), one per skill,
-each in its own worktree on a short branch off `app` (`app-fishing`, `app-mining`, ...), and merges them into `app` after review.
+on `master` (2026-11-25: one branch; an agent that must run next to another gets a short worktree branch merged back as soon as it is done).
 
 # Phase 1 briefs: every skill becomes a real-time scene
 
@@ -23,8 +23,8 @@ each in its own worktree on a short branch off `app` (`app-fishing`, `app-mining
   **Shared files, small appends only, land fast:** `configs/items.toml`, `cococap/registry/models.py`, `cococap/api/app.py` (one
   router line), `cococap/api/views.py`, `app/src/App.tsx` (one route), `app/src/router.ts` (one page id), `app/src/skills.ts`
   (set your skill's `page`), `app/src/types.ts`, `app/src/styles.css` (a section of your own at the end).
-- **No Discord on `app`:** the bot's code was cut from this branch (2026-11-25; it lives on `master` and in git history). Build for the app only.
-- **Testing:** the owner tests the app themself (`./play`; client edits are live, run `./play` again after server changes). Do NOT
+- **No Discord:** the bot's code was cut (2026-11-25; it is in git history). Build for the app only.
+- **Testing:** the owner tests the app themself (`./play`; client and server edits both reload live). Do NOT
   take screenshots or drive the browser. Run only your targeted Python tests: `pytest -q -p no:cacheprovider --tb=line <files>` with
   `/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python -m`, plus `ruff check .`, plus `npm --prefix app run check`.
 - Commit after each commit-worthy change on your branch; never push; never touch `master`.

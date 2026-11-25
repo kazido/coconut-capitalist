@@ -1,7 +1,7 @@
 # Status: what is true now
 
 Short on purpose. When work merges, remove its line here and delete its plan; never keep a changelog (use `git log`).
-Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.md`. Reset 2026-11-25 (the project restarted as an app).
+Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.md`. Reset 2026-11-25 (the project restarted as an app; one branch, `master`, and `./play` hot-reloads).
 
 ## Built
 - **The app** (`app/`, Vite + Preact + Phaser, Tauri for the Mac): log-in, the Map hub, inventory with item cards and selling, island chat
@@ -10,7 +10,7 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Fishing** in the app: charge a cast, hook the bite, tension fight with runs to steer (`docs/plans/app-fishing.md`).
 - **The game server** (`cococap/api/`) over the kept rules (`cococap/services/`).
 
-## Cut on `app` (2026-11-25; still on `master` and in git history)
+## Cut (2026-11-25; in git history, tags `v2.0.x`)
 The Discord bot (screens, cogs, UI, emoji upload, channel janitor), the minigames and casino (to be redesigned), the one-time Mongo import,
 and the Discord-era plans and design log.
 

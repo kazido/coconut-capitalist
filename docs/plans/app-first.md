@@ -1,4 +1,5 @@
-Status: APPROVED (2026-11-25); the Discord bot was cut from `app` on 2026-11-25 (companion later, Phase 3), all five decisions yes. **Phase 0 BUILT (2026-11-25)**; Phase 1 next (briefs: `app-phase1-briefs.md`). Work happens on the `app` branch in `../coconut-capitalist-next`. Builds on `standalone-app.md` (the slice is built).
+Status: APPROVED (2026-11-25). Since 2026-11-25 the app IS `master` (the `app` branch and `../coconut-capitalist-next` are gone; the
+Discord bot was cut, companion later in Phase 3); the workspace notes below are history, all five decisions yes. **Phase 0 BUILT (2026-11-25)**; Phase 1 next (briefs: `app-phase1-briefs.md`). Work happens on the `app` branch in `../coconut-capitalist-next`. Builds on `standalone-app.md` (the slice is built).
 
 # App first: Coconut Capitalist becomes a Mac app (and the bot becomes its companion)
 

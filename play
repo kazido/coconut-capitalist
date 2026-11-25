@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Play Coconut Capitalist on this Mac. Run it again any time to RESTART (it stops its own old servers first).
+# Play Coconut Capitalist on this Mac. Start it once and leave it running: everything hot-reloads.
 #
-#   ./play            the Mac app in dev mode: edits to app/src show up live, no restart needed
+#   ./play            the Mac app in dev mode
 #   ./play browser    the same app in your browser
 #   ./play stop       stop everything ./play started
 #
-# Client changes (app/src) appear live. Server changes (cococap/, configs/) need a restart: just run ./play again.
-# Uses ports 8766 (game server) and 5175 (app) so it never clashes with the bot or other checkouts on 8765/5173.
-# The save is data/dev.db (a copy). Never point this at data/cococap.db: that is the live save the bot runs on.
+# Client edits (app/src) show up instantly (Vite). Server edits (cococap/, configs/*.toml) restart the game server by itself in about a
+# second (a fresh server forgets a mine run or fishing line in progress). Only edits to ./play itself or app/src-tauri need ./play again.
+# Ports: 8766 (game server) and 5175 (app). The save is data/dev.db (a copy); data/cococap.db is the old bot's save: never use it here.
 set -euo pipefail
 cd "$(dirname "$0")"
 HERE="$(pwd)"
@@ -39,8 +39,9 @@ stop_ours
 [ -f "$DATABASE_PATH" ] || { echo "No $DATABASE_PATH: copy a save there first (cp ../coconut-capitalist/data/cococap.db data/dev.db)."; exit 1; }
 [ -d app/node_modules ] || npm --prefix app install
 
-echo "Starting the game server on $DATABASE_PATH (port $API_PORT)..."
-"$PYTHON" -m cococap.api &
+echo "Starting the game server on $DATABASE_PATH (port $API_PORT), reloading on edits to cococap/ and configs/..."
+"$PYTHON" -m uvicorn cococap.api.devserver:app --factory --host 127.0.0.1 --port "$API_PORT" --no-access-log \
+  --reload --reload-dir cococap --reload-dir configs --reload-include '*.toml' &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do curl -fsS "$VITE_API_URL/health" >/dev/null 2>&1 && break; sleep 0.5; done

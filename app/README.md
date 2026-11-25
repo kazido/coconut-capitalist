@@ -6,8 +6,8 @@ Plans: `../docs/plans/app-first.md` (the direction) and `../docs/plans/app-phase
 
 ## Play it locally
 
-From the repo root: `./play` (the Mac app, live: edits to `app/src` show up instantly) or `./play browser`. Run `./play` again to
-restart after server changes (`cococap/`, `configs/`); `./play stop` stops it. It serves the dev save `data/dev.db` on port 8766 and the
+From the repo root: `./play` (the Mac app, live: edits to `app/src` show up instantly) or `./play browser`. The game server reloads
+itself on edits to `cococap/` and `configs/`; `./play stop` stops it. It serves the dev save `data/dev.db` on port 8766 and the
 app on 5175. A sign-up code for a save: `DATABASE_PATH=data/dev.db <venv>/bin/python -m cococap.api code <discord id>`.
 The server address is a setting (Settings, or "Server:" under the log-in box). `npm run mac` builds the debug `.app`.
 

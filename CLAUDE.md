@@ -2,8 +2,8 @@
 
 An economy/adventure game being rebuilt as an app: a Mac app (Tauri; the same build runs in a browser) where each skill is a real-time
 scene, over a Python game server and rules engine. Skills (mining, fishing, foraging, farming; combat is PAUSED), tools and smithing,
-crafting, pets, shipments, quests, one shared economy. The Discord bot was cut from this branch on 2026-11-25 (it lives on `master`);
-it comes back later as a progress/AFK companion.
+crafting, pets, shipments, quests, one shared economy. The Discord bot was cut on 2026-11-25 (it is in git history); it comes back
+later as a progress/AFK companion.
 
 This file loads every turn, so it stays short. More detail loads only when needed:
 - `.claude/rules/*.md`: path-scoped rules (data model, configs/balance, DB). `.claude/skills/`: workflows (`add-item`, `remove-item`,
@@ -14,13 +14,13 @@ This file loads every turn, so it stays short. More detail loads only when neede
   `docs/plans/app-phase1-briefs.md`. **Staleness rule:** when work merges, in the same commit delete or update its plan, fix STATUS.md
   and any doc it made wrong. History lives in git, not in docs.
 
-## Branches and folders (keep it this simple)
+## One branch, one folder (fast iteration)
 
-- `app` = the game. Its checkout is `/Users/ellalbrys/Coding/coconut-capitalist-next`: that is where the owner runs `./play`.
-- Work happens on a short branch off `app` (one per task, in its own worktree), merged into `app` with `git merge --no-ff` once the
-  owner says yes. Then the branch is deleted.
-- `master` = the old Discord bot and the live save (`../coconut-capitalist/data/cococap.db`). Do not touch it. `history/pre-ai` is never
-  changed. No other long-lived branches without asking. `app` merges into `master` only when the owner says the app is ready.
+- **`master` is the game.** Its checkout `/Users/ellalbrys/Coding/coconut-capitalist` is where the owner runs `./play` and where work
+  happens: edit, commit, the owner sees it live. No other branches or worktrees for normal work.
+- Only when two sessions must work at the same time may one use a short worktree branch, merged into `master` with `git merge --no-ff`
+  as soon as it is done, then deleted. Ask first.
+- The old Discord bot is in git history (tags `v2.0.x`, `pre-ai-original`); it comes back later as a companion.
 
 ## How to work (usage is tight)
 
@@ -37,15 +37,16 @@ This file loads every turn, so it stays short. More detail loads only when neede
 - **Tests, cheaply:** only the tests for what you changed, `pytest -q -p no:cacheprovider --tb=line <files>`, plus `ruff check .` and
   `npm --prefix app run check`. The full suite only when the owner asks. Early on, prefer no new tests over many: the game is young.
 - Never write secrets (tokens, logins) into files, docs or commits.
-- Never point anything at the live save. The dev save is `data/dev.db` (a copy); back it up (`data/backups/`) before touching it.
+- The dev save is `data/dev.db`; back it up (`data/backups/`) before anything that changes it by hand. `data/cococap.db` is the old
+  bot's live save: never point the app at it.
 - Scripted edits: Python string replaces or the Edit tool, not `sed -i`. Scratch files go in the session scratchpad, never the repo.
 
 ## Environment (this Mac)
 
 - Python: `/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python` (the venv lives in the master checkout; system python has no
-  `tomllib`). Ruff: `.../.venv/bin/ruff`. Rust/cargo: `/opt/homebrew/opt/rustup/bin`. A worktree without `app/node_modules` can link the
-  `app` checkout's (same `package.json`).
-- `./play` (server on 8766 + app on 5175), `./play browser`, `./play stop`. Client edits are live; server edits need `./play` again.
+  `tomllib`). Ruff: `.../.venv/bin/ruff`. Rust/cargo: `/opt/homebrew/opt/rustup/bin`. 
+- `./play` (server on 8766 + app on 5175), `./play browser`, `./play stop`. Start it once: client edits are live (Vite) and the server
+  reloads itself on edits to `cococap/` and `configs/*.toml` (`cococap/api/devserver.py`).
 
 ## Architecture (data first, rules without UI, thin server, thin client)
 

@@ -25,6 +25,7 @@ dev = [
     "pytest>=8",
     "pytest-asyncio>=0.24",
     "ruff>=0.8",
+    "watchfiles>=0.21",  # ./play: the game server reloads itself on edits
 ]
 # Emoji art tooling (art/ build scripts, contact sheets).
 art = []
