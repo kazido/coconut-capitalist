@@ -44,3 +44,14 @@ async def test_the_anvil_smiths_a_tool_from_a_base_and_a_trim(db):
         r = await c.post("/anvil/smith", json={"kind": "axe", "base": base.id, "trim": trim.id}, headers=auth)
         assert r.status_code == 200, r.text
         assert r.json()["made"]["power"] > 0 and not r.json()["parts"]
+
+
+async def test_the_sea_map_shows_where_you_are_and_what_the_next_island_needs(db):
+    async with client() as c:
+        auth = await logged_in(c)
+        sea = (await c.get("/sea", headers=auth)).json()
+        here = [i for i in sea["islands"] if i["here"]]
+        assert len(here) == 1 and here[0]["id"] == REG.areas.areas[0].id and here[0]["has_map"]
+        nxt = next(i for i in sea["islands"] if i["next"])
+        assert nxt["needs"]  # (a new island needs a ship and fuel)
+        assert (await c.post("/sea/sail", json={"area": nxt["id"]}, headers=auth)).status_code == 400

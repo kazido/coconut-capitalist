@@ -1,68 +1,65 @@
-// The Map hub, the home page. For now: the area you are in and a door to each skill it has (Phase 2 turns this into the real
-// world map with islands, sailing and discovery). Number keys open the doors.
-import { useEffect, useRef } from "preact/hooks";
+// The sea map: every island, where you are, and sailing between them (cococap/api/player.py /sea). It opens over the island (M, or the
+// dock); an island you have reached is free to sail back to, the next new one needs its ship tier and burns its fuel.
+import { useEffect, useState } from "preact/hooks";
+import { get, LoggedOut, post } from "../api";
 import { go } from "../router";
-import { SKILLS, skillInfo } from "../skills";
-import type { Me } from "../types";
+import type { Icon as IconData } from "../types";
 import { Icon } from "../ui/Icon";
-import { Key, useKeys } from "../ui/keys";
-import { popIn } from "../ui/motion";
+import { KeyButton } from "../ui/keys";
 
-export function MapHub({ me }: { me: Me | null }) {
-  const doors = useRef<HTMLDivElement>(null);
-  const skills = me?.area.skills ?? [];
-  // Skills already rebuilt for the app but found in another area still get a door (their page says where they open).
-  const elsewhere = Object.values(SKILLS).filter((s) => s.page && !skills.includes(s.id)).map((s) => ({ ...s, away: true }));
-  const all = [
-    ...skills.map((id) => ({ ...skillInfo(id), away: false })),
-    ...elsewhere,
-    { id: "inventory", name: "Inventory", art: ["ui_bag"], glyph: "🎒", page: "inventory" as const, away: false },
-  ].map((door, i) => ({ ...door, key: String(i + 1) }));
+interface Island {
+  id: string; name: string; icon: IconData; art: string[]; description: string;
+  here: boolean; reached: boolean; next: boolean; needs: string[]; has_map: boolean;
+}
+interface Sea { islands: Island[]; ship: { tier: number; max_tier: number } }
 
+export function SeaMap({ onSailed, onLoggedOut }: { onSailed: () => void; onLoggedOut: () => void }) {
+  const [sea, setSea] = useState<Sea | null>(null);
+  const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   useEffect(() => {
-    doors.current?.querySelectorAll(".door").forEach((el, i) => popIn(el, i * 50));
-  }, [me?.area.id]);
-
-  useKeys("Map", [
-    { keys: ["enter"], label: "Explore the island", run: () => go("world") },
-    ...all.filter((d) => d.page).map((d) => ({ keys: [d.key], label: `Go to ${d.name}`, run: () => go(d.page!) })),
-  ]);
-
-  if (!me) return <div class="card muted">Finding where you are…</div>;
-  const level = (id: string) => me.skills.find((s) => s.skill === id)?.level ?? 1;
-
+    get<Sea>("/sea").then(setSea).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : setNote({ text: e.message, bad: true })));
+  }, []);
+  const sail = async (island: Island) => {
+    try {
+      setSea(await post<Sea>("/sea/sail", { area: island.id }));
+      onSailed();
+      go("world"); // ashore at the new island's dock
+    } catch (e) {
+      if (e instanceof LoggedOut) onLoggedOut();
+      else setNote({ text: (e as Error).message, bad: true });
+    }
+  };
+  if (!sea) return <div class="page-pad"><div class="card muted">{note?.text ?? "Unrolling the chart…"}</div></div>;
   return (
-    <div class="map page-pad" style={{ "--area": `var(--area-${me.area.id}, var(--accent))` }}>
-      <section class="area-hero">
-        <Icon art={me.area.art} icon={me.area.icon} size={128} class="area-art" />
-        <div>
-          <div class="eyebrow">You are in</div>
-          <h1 class="display">{me.area.name}</h1>
-          <p class="lead">{me.area.description}</p>
-          <button class="primary big" onClick={() => go("world")}>Explore the island <Key k="enter" /></button>
-        </div>
-      </section>
-
-      <h2 class="display section-title">Things to do here</h2>
-      <div class="doors" ref={doors}>
-        {all.map((d) => {
-          const ready = !!d.page;
-          const isSkill = d.id !== "inventory";
+    <div class="page-pad sea">
+      <div class="row spread">
+        <h1 class="display">The sea</h1>
+        <span class="muted">Ship tier {sea.ship.tier} of {sea.ship.max_tier} · <KeyButton k="escape" class="small ghost" onClick={() => go("world")}>Back to the island</KeyButton></span>
+      </div>
+      {note && <div class={`card fade-in ${note.bad ? "error-text" : ""}`}>{note.text}</div>}
+      <div class="sea-islands">
+        {sea.islands.map((island) => {
+          const known = island.reached || island.next;
           return (
-            <button class={`door ${ready ? "" : "soon"}`} disabled={!ready} onClick={() => d.page && go(d.page)}
-              title={ready ? `${d.name} (${d.key})` : `${d.name} is being rebuilt for the app`}>
-              <Icon art={d.art} icon={{ url: null, text: d.glyph }} size={72} />
-              <span class="door-name display">{d.name}</span>
-              <span class="door-sub">
-                {!isSkill ? "Your pack" : !ready ? "Coming to the app soon" : d.away ? `Level ${level(d.id)} · in another area` : `Level ${level(d.id)}`}
-              </span>
-              {ready && <span class="door-key"><Key k={d.key} /></span>}
-            </button>
+            <div class={`sea-island card fade-in ${island.here ? "here" : ""} ${known ? "" : "unknown"}`}>
+              <Icon art={known ? island.art : ["ui_lock"]} icon={known ? island.icon : { url: null, text: "❔" }} size={96} />
+              <div class="sea-island-text">
+                <h3 class="display">{known ? island.name : "Uncharted"}</h3>
+                {known && <p class="small muted">{island.description}</p>}
+                {island.here && <b class="accent">You are here</b>}
+                {!island.here && island.reached && <button class="small primary" onClick={() => sail(island)}>Sail here</button>}
+                {island.next && (
+                  <>
+                    <div class="small">To sail here: {island.needs.length ? island.needs.join(" · ") : "ready!"}</div>
+                    <button class="small" onClick={() => sail(island)}>Sail here</button>
+                  </>
+                )}
+                {known && !island.has_map && <div class="small muted">(No map drawn for this island yet.)</div>}
+              </div>
+            </div>
           );
         })}
       </div>
-      {skills.length === 0 && <p class="muted">There is nothing to do in this area yet.</p>}
-      <p class="muted small hint-line">The sea, the other islands and their secrets come to this map later. Sail between areas on Discord for now.</p>
     </div>
   );
 }

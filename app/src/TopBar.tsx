@@ -17,14 +17,15 @@ export function TopBar({ me, route, chatOpen, unread, onChat, onKeys, onLogOut }
   );
   return (
     <header class="topbar" style={me ? { "--area": `var(--area-${me.area.id}, var(--accent))` } : undefined}>
-      <button class="brand display" onClick={() => go("map")} title="Map (M)">Coconut Capitalist</button>
+      <button class="brand display" onClick={() => go("world")} title="Back to the island (Esc)">Coconut Capitalist</button>
       {me && (
         <div class="area-pill" title={me.area.description}>
           <Icon art={me.area.art} icon={me.area.icon} size={24} /> {me.area.name}
         </div>
       )}
       <nav class="navs">
-        {nav("map", "Map", ["ui_home"], "m")}
+        {nav("world", "Island", ["ui_home"])}
+        {nav("map", "Sea map", ["ui_compass", "ui_home"], "m")}
         {nav("inventory", "Inventory", ["ui_bag"], "i")}
         {me?.dev && (
           <button class={`nav ${route.page === "dev" ? "active" : ""}`} onClick={() => go("dev")} title="Dev tools (dev account only)">

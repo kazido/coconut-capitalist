@@ -1,5 +1,5 @@
-Status: BUILDING. Steps 1-5 built (2026-11-25): legend + Map Editor, walking + foraging + forest, fishing, caves, station panels;
-plus a polish pass (smooth walking, fades, talk box, reel banner, tool strip) and 16x24 characters. Next: "the world is home" (below).
+Status: BUILDING. Steps 1-5 built (2026-11-25), plus polish, 16x24 characters, free movement, a one-screen Slime Hill with a quarry,
+and "the world is home". Next: the list at the bottom.
 
 ## Decisions since the plan (owner, 2026-11-25)
 - **The world is home.** The walkable island IS the game screen. Inventory, the sea map (sailing), skills and settings become panels that
@@ -10,9 +10,17 @@ plus a polish pass (smooth walking, fades, talk box, reel banner, tool strip) an
   `mining.start_run(any_site)`), so Slime Hill tests every skill. Open question for the owner: list farming/mining/foraging in Slime
   Hill's `skills` in `areas.toml` (reshuffles every skill's locations) or keep the fallbacks.
 
-## Next: the world is home
-1. Default route is the world; the top bar shrinks to a HUD (bits, level-ups, the tool strip already there).
-2. Panels over the world, fading in: Inventory (I), Sea map / sail (M), Skills (K), Settings; the Map page is removed.
+- **Free movement** (owner, 2026-11-25): walking is free (a feet collision box), not tile-locked; actions still target the tile in front.
+- **One screen for now** (owner): the forest and the quarry are on the hub map, not separate screens. The forest wild and cave floors stay
+  in the code for dungeons.
+
+## Built: the world is home
+The app opens on the island (`World` is always mounted in `App.tsx`); every other page is a panel over it (fades in and out), the full
+scenes (fishing fight, old mine, editor) cover it; Esc goes back. The Map page is the sea map (`/sea`, `/sea/sail`).
+
+## Next
+1. A Skills panel (K) and a slimmer top bar (a HUD over the island).
+2. The ancient-tree rhythm chop and a crystal-vein rare event; NPC quests; more islands' hubs; moving water and swirl art.
 3. Then: the ancient-tree rhythm chop and a crystal-vein rare event; NPC quests; more islands' hubs; walk-cycle art for tiles that move
    (water, swirls).
 

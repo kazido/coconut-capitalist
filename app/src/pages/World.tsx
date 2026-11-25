@@ -92,7 +92,7 @@ const k = (x: number, y: number) => `${x},${y}`;
 /** Where you stood, so coming back from another page (the fishing fight) puts you back on the same tile. */
 let lastSpot: { map: string; pos: [number, number] } | null = null;
 
-export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLoggedOut: () => void }) {
+export function World({ active = true, onBanked, onLoggedOut }: { active?: boolean; onBanked: () => void; onLoggedOut: () => void }) {
   const { lowEffects } = useSettings();
   const [legend, setLegend] = useState<Legend | null>(null);
   const [title, setTitle] = useState("Exploring");
@@ -110,6 +110,16 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const [biteShown, biteLeaving] = useFade(fishing === "bite" ? "bite" : null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const on = useRef(active); // (the frame loop reads it: a page open over the island stops walking and drawing)
+  on.current = active;
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) { mounted.current = true; return; } // (the first load is the legend effect's)
+    if (active) {
+      // back on the island: catch up on what changed meanwhile (a sail, a fight's catch, things that grew back)
+      get<VisitView>("/world/visit").then(show).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : enter("hub")));
+    } else g.current.held = []; // (a key held as the page opened never gets its key-up here)
+  }, [active]);
   const low = useRef(lowEffects);
   low.current = lowEffects;
   const g = useRef<Game>({
@@ -131,12 +141,15 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
 
   const show = (v: VisitView) => {
     const s = g.current;
+    const same = !!s.visit && s.visit.map.id + s.visit.wild === v.map.id + v.wild; // (a refresh of the map you are on: stay put)
     s.visit = v;
     s.nodes = new Map(v.nodes.map((n) => [k(n.x, n.y), n]));
     s.nodesAt = performance.now();
     s.swirls = new Set(v.swirls.map(([x, y]) => k(x, y)));
     setCave(v.cave);
     if (v.tools) setTools(v.tools);
+    setTitle(v.map.name || (v.wild ? "The wilds" : "Exploring"));
+    if (same) return;
     const back = lastSpot && lastSpot.map === v.map.id + v.wild && walkable(...lastSpot.pos) ? lastSpot.pos : v.spawn;
     s.pos = [...back];
     s.x = back[0] + 0.5;
@@ -146,7 +159,6 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     s.path = [];
     s.then = null;
     s.facing = [0, 1];
-    setTitle(v.map.name || (v.wild ? "The wilds" : "Exploring"));
   };
 
   const enter = (to: string, came_from = "") =>
@@ -302,7 +314,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const opened = (r: ActView) => {
     const v = g.current.visit!;
     if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0, portrait: `npc_${r.npc.id}` });
-    else if (r.opens === "dock") go("map");
+    else if (r.opens === "dock") go("map"); // the sea map: sail from here
     else if (r.opens.startsWith("wild:")) enter(r.opens);
     else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
     else if (r.opens === "swirl") go("fishing");
@@ -324,7 +336,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     { keys: ["a", "arrowleft"], label: "Move left", ...hold("left") },
     { keys: ["d", "arrowright"], label: "Move right", ...hold("right") },
     { keys: ["space", "e"], label: "Use / chop / pull up", repeat: true, run: (e) => { if (g.current.line) { if (!e.repeat) reel(); } else act(faced()); } },
-  ], { active: !talk && !soon });
+  ], { active: active && !talk && !soon });
 
 
   // ---- the frame loop: move, then draw ----
@@ -334,7 +346,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       raf = requestAnimationFrame(frame);
       const s = g.current;
       const cv = canvas.current;
-      if (!s.visit || !cv || !host.current) return;
+      if (!s.visit || !cv || !host.current || !on.current) { g.current.lastFrame = 0; return; }
       const now = performance.now();
       if (s.line) {
         if (now >= s.line.until) { endLine(); addLog("It got away."); }
@@ -588,7 +600,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   if (!legend) return <div class="page-pad"><div class="card muted">{note?.text ?? "Walking ashore…"}</div></div>;
 
   return (
-    <SceneFrame id="world" title={title} howTo={HOW_TO} keys={fishing ? FISH_KEYS : KEYS} guideKeys={KEYS} class="world">
+    <SceneFrame id="world" title={title} howTo={HOW_TO} keys={fishing ? FISH_KEYS : KEYS} guideKeys={KEYS} active={active} class="world">
       <div class="world-view" ref={host}>
         <canvas ref={canvas} onClick={click} onMouseMove={(e) => { g.current.hover = tileAt(e); }} onMouseLeave={() => { g.current.hover = null; }} />
       </div>

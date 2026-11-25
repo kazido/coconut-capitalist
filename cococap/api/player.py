@@ -1,11 +1,13 @@
 """The logged-in player: profile, wallet, skill levels and inventory."""
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 
 from cococap.api import dev
 from cococap.api.auth import Player, current_user
-from cococap.api.views import icon, plain_text, stack_views
-from cococap.services import areas
+from cococap.api.views import icon, item_view, plain_text, stack_views
+from cococap.registry import get_registry
+from cococap.services import areas, world
 from cococap.user import SKILL_MODELS, User
 
 router = APIRouter(tags=["player"])
@@ -47,3 +49,40 @@ async def area_view(user: User) -> dict:
 @router.get("/inventory")
 async def inventory(player: Player = Depends(current_user)) -> dict:
     return {"items": stack_views(await player.user.items())}
+
+
+# ---- the sea map: the islands and sailing between them ------------------------------------------------------------------------
+async def sea_view(user: User) -> dict:
+    """Every island: where you are, which you have reached (free to sail back to), and what the next one needs (ship tier, fuel)."""
+    reg = get_registry()
+    st = await areas.state(user, reg)
+    out = []
+    for i, a in enumerate(reg.areas.areas):
+        reached, nxt = i <= st.highest, i == st.highest + 1
+        needs = []
+        if nxt:
+            if st.tier < i:
+                needs.append(f"Ship tier {i} (you have {st.tier})")
+            needs += [f"{item_view(reg.item(f))['name']} ×{n}" for f, n in a.fuel.items()]
+        out.append({"id": a.id, "name": a.name, "icon": icon(a.emoji), "art": [f"area_{a.id}"], "description": plain_text(a.description),
+                    "here": i == st.current, "reached": reached, "next": nxt, "needs": needs,
+                    "has_map": reg.world.hub_of(a.id) is not None})
+    return {"islands": out, "ship": {"tier": st.tier, "max_tier": len(reg.areas.ship_tiers)}}
+
+
+class Sail(BaseModel):
+    area: str
+
+
+@router.get("/sea")
+async def sea(player: Player = Depends(current_user)) -> dict:
+    return await sea_view(player.user)
+
+
+@router.post("/sea/sail")
+async def sail(body: Sail, player: Player = Depends(current_user)) -> dict:
+    """Sail to an island (any you reached is free; the next new one burns its fuel). Leaving banks a quarry's pack and ends the visit."""
+    await world.bank_cave(player.user)
+    await areas.travel(player.user, body.area)
+    world.leave(player.user.id)
+    return await sea_view(player.user)

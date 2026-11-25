@@ -41,13 +41,14 @@ function markSeen(id: string): void {
   }
 }
 
-export function SceneFrame({ id, title, howTo, keys, guideKeys, pausable = true, backdrop, children, class: cls = "" }: {
+export function SceneFrame({ id, title, howTo, keys, guideKeys, pausable = true, active = true, backdrop, children, class: cls = "" }: {
   id: string; // remembers whether this scene's how-to card was seen
   title: string;
   howTo: ComponentChildren; // a few short lines: the goal, then what each key does
   keys: SceneKey[]; // the keys that work right now (the corner)
   guideKeys?: SceneKey[]; // every key of the scene, for the how-to card (defaults to `keys`)
   pausable?: boolean; // false while there is nothing running to pause (Esc then goes back as usual)
+  active?: boolean; // false while a page is open over this scene (the island under a panel): its keys rest
   backdrop?: ComponentChildren; // the scene's background layer (a Phaser canvas), drawn behind the page
   children: ComponentChildren;
   class?: string;
@@ -60,7 +61,7 @@ export function SceneFrame({ id, title, howTo, keys, guideKeys, pausable = true,
   useKeys(title, [
     { keys: ["?"], label: "How to play", run: () => setShowHowTo(true) },
     ...(pausable ? [{ keys: ["escape"], label: "Pause", run: () => setPaused(true) }] : []),
-  ]);
+  ], { active });
 
   return (
     <SceneContext.Provider value={{ paused: paused || showHowTo, lowEffects }}>
@@ -104,7 +105,7 @@ function Paused({ title, onResume, onHowTo }: { title: string; onResume: () => v
   useKeys("Paused", [
     { keys: ["escape", "space", "enter"], label: "Resume", run: onResume },
     { keys: ["?"], label: "How to play", run: onHowTo },
-    { keys: ["m"], label: "Leave to the map", run: () => go("map") },
+    { keys: ["m"], label: "Leave to the island", run: () => go("world") },
   ], { modal: true });
   return (
     <div class="overlay">
@@ -113,7 +114,7 @@ function Paused({ title, onResume, onHowTo }: { title: string; onResume: () => v
         <p class="muted">{title}</p>
         <KeyButton k="escape" class="primary" onClick={onResume}>Resume</KeyButton>
         <KeyButton k="?" onClick={onHowTo}>How to play</KeyButton>
-        <KeyButton k="m" class="ghost" onClick={() => go("map")}>Leave to the map</KeyButton>
+        <KeyButton k="m" class="ghost" onClick={() => go("world")}>Leave to the island</KeyButton>
       </div>
     </div>
   );

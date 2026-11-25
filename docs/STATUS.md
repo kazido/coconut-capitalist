@@ -9,10 +9,10 @@ Systems: `docs/DESIGN.md`. Setup: `docs/DEVELOPING.md`. Working rules: `CLAUDE.m
 - **Mining** in the app: the bot's mine rules with keys and a strike bar (the Delve scene is Phase 1 step 2).
 - **Fishing** in the app: charge a cast, hook the bite, tension fight with runs to steer (`docs/plans/app-fishing.md`).
 - **The game server** (`cococap/api/`) over the kept rules (`cococap/services/`).
-- **The world grid** (`docs/plans/app-world.md`, steps 1-5 built): walk Slime Hill's hub (Map -> Explore the island), chop trees and
-  bushes, quick-cast on water (swirls open the fishing fight), the cave (floors, pressure, collapse, bank on the ladder up), the farm,
-  workbench and anvil panels, people with a talk box. A generated forest off the trail. 16x24 characters with a walk cycle
-  (`scripts/make_tiles.py`). Dev: the Map Editor (Dev page). Next: the world becomes home (inventory, sea map, skills as panels over it).
+- **The world grid is home** (`docs/plans/app-world.md`): the app opens on the island; inventory, the sea map (sailing), settings and the
+  scenes open over it and Esc goes back. Slime Hill is one 64x44 screen: free walking, trees and bushes, quick-cast fishing (swirls open
+  the fight), a quarry (pack, pressure, collapse, the minecart banks), the farm, workbench and anvil panels, people with a talk box.
+  16x24 characters (`scripts/make_tiles.py`). Dev: the Map Editor. The cave floors and forest wild are kept in code for dungeons.
 
 ## Cut (2026-11-25; in git history, tags `v2.0.x`)
 The Discord bot (screens, cogs, UI, emoji upload, channel janitor), the minigames and casino (to be redesigned), the one-time Mongo import,

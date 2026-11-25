@@ -418,3 +418,19 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .anvil-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 .anvil-part { padding: 8px; border: 1px solid var(--line); border-radius: var(--r-sm); margin-bottom: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
 .anvil-part.on { border-color: var(--accent); background: var(--panel-2); }
+
+/* the island is home: it is always underneath, and pages open over it (App.tsx) */
+.world-home { position: relative; padding: 0; height: calc(100vh - 58px); overflow: hidden; }
+.page-over { position: absolute; inset: 0; z-index: 20; background: rgba(12, 9, 14, 0.55); backdrop-filter: blur(3px); overflow-y: auto;
+  display: flex; justify-content: center; padding: var(--s4); }
+.page-over-body { width: min(1100px, 100%); background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 16px 50px rgba(0,0,0,0.55); height: fit-content; min-height: 50%; }
+.page-over.scene { padding: 0; background: var(--bg); backdrop-filter: none; }
+.page-over.scene .page-over-body { width: 100%; border: none; border-radius: 0; box-shadow: none; min-height: 100%; }
+.low-effects .page-over { backdrop-filter: none; }
+.sea-islands { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--s3); margin-top: var(--s3); }
+.sea-island { display: flex; gap: var(--s3); align-items: center; }
+.sea-island.here { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.sea-island.unknown { opacity: 0.5; }
+.sea-island-text { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.accent { color: var(--accent); }

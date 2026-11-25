@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 
 export type Page = "map" | "world" | "mine" | "fishing" | "inventory" | "settings" | "dev" | "editor";
-export const ORDER: Page[] = ["map", "world", "mine", "fishing", "inventory", "settings", "dev", "editor"];
+export const ORDER: Page[] = ["world", "map", "mine", "fishing", "inventory", "settings", "dev", "editor"];
 
 export interface Route {
   page: Page;
@@ -13,7 +13,7 @@ export interface Route {
 export function parse(hash: string = location.hash): Route {
   const [page, arg] = hash.replace(/^#\/?/, "").split("/");
   if (page === "type-sheet") return { page: "settings", arg: "type-sheet" }; // the "hidden" route to the font picker
-  return { page: (ORDER as string[]).includes(page) ? (page as Page) : "map", arg: arg ? decodeURIComponent(arg) : null };
+  return { page: (ORDER as string[]).includes(page) ? (page as Page) : "world", arg: arg ? decodeURIComponent(arg) : null }; // (the island is home)
 }
 
 export function go(page: Page, arg: string | null = null, replace = false): void {
