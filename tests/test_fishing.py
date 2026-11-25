@@ -167,7 +167,7 @@ def test_casting_fixes_everything_up_front():
 # ---- paying out -------------------------------------------------------------------------------------------------
 async def test_you_need_a_rod(db):
     user = await player(rod_name=None)
-    with pytest.raises(f.FishingError, match="rod"):
+    with pytest.raises(f.NoToolError, match="rod"):
         await f.rod_stats(user)
 
 

@@ -143,7 +143,7 @@ async def test_a_standing_tree_pays_nothing(db):
 
 async def test_you_need_an_axe(db):
     user = await player(1, axe_name=None)
-    with pytest.raises(f.ForagingError, match="need an axe"):
+    with pytest.raises(f.NoToolError, match="need an axe"):
         await f.axe_stats(user)
     await equip(user, "foraging", (await user.give_instance("tool_axe_starter")).id)
     assert (await f.axe_stats(user)).power == REG.item("tool_axe_starter").tool.power

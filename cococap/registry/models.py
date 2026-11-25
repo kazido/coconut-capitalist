@@ -2566,6 +2566,7 @@ class WorldRules(_Data):
     min_gap: float = Field(default=0.12, gt=0)  # the fastest hits can come (mashing): sooner is refused
     crit_chance: float = Field(default=0.08, ge=0, le=1)  # luck: a hit counts crit_mult times
     crit_mult: float = Field(default=2.0, ge=1)
+    coco_price: int = Field(default=40, ge=0)  # what Coco charges for a starter tool you have lost (bits)
     spots: "TreeSpots" = Field(default_factory=lambda: TreeSpots())
     bar: "MiningBar" = Field(default_factory=lambda: MiningBar())
     forest: ForestWild | None = None

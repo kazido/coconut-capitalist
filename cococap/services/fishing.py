@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from cococap.constants import Rarities
-from cococap.errors import GameRuleError
+from cococap.errors import GameRuleError, NoToolError
 from cococap.models.skills.fishing import TreasureState
 from cococap.models.instance import ItemInstance
 from cococap.registry import Item, Registry, get_registry
@@ -541,7 +541,7 @@ def join_boss_cast(stats: EffectiveStats, rng: random.Random, now: float, boss_n
 async def rod_stats(user: User, registry: Registry | None = None) -> EffectiveStats:
     stats = await equipped_stats(user, "fishing", registry)
     if stats is None:
-        raise FishingError("You need a rod. Claim your free Starter Rod on the Tools page.")
+        raise NoToolError("You need a rod. Coco sells one.", "fishing")
     return stats
 
 

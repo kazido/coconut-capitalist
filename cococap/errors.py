@@ -12,3 +12,11 @@ class CustomError(GameRuleError):
         super().__init__(message)
         self.title = title
         self.footer = footer
+
+
+class NoToolError(GameRuleError):
+    """You act on a skill's work with no tool of its kind. `skill` tells the app which tool to offer (Coco sells it)."""
+
+    def __init__(self, message, skill):
+        super().__init__(message)
+        self.skill = skill

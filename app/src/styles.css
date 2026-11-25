@@ -622,3 +622,9 @@ select { padding-right: 30px; background-position: right 8px center; }
 .tool-card-stats dt { color: var(--muted); } .tool-card-stats dd { margin: 0; }
 .tool-card-held { font-family: var(--font-display); color: var(--accent); height: 36px; display: flex; align-items: center; }
 .tool-card .primary { justify-self: start; }
+
+/* Coco's tool window (world/CocoTools.tsx): a small card over the island */
+.coco-window { width: min(340px, 100%); display: grid; gap: var(--s3); text-align: center; justify-items: center; }
+.coco-offer { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-md); }
+.coco-offer-emoji { font-size: 28px; }
+.coco-actions { display: grid; gap: var(--s2); width: 100%; }

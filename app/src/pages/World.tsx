@@ -11,6 +11,7 @@ import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
 import { Key, KeyButton, useKeys } from "../ui/keys";
 import { useFade } from "../ui/fade";
+import { CocoTools } from "../world/CocoTools";
 import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
 import type { Item } from "../types";
@@ -117,6 +118,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const [legend, setLegend] = useState<Legend | null>(null);
   const [title, setTitle] = useState("Exploring");
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [toolFor, setToolFor] = useState<string | null>(null); // a skill you hold no tool for: Coco's window offers one
   const [log, setLog] = useState<{ id: number; text: string; rare?: boolean }[]>([]);
   const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number; portrait: string } | null>(null);
   const [soon, setSoon] = useState<string | null>(null);
@@ -389,7 +391,8 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       if (s.work && s.work.kind !== "fish" && e instanceof GameError && e.message.startsWith("Easy there")) { /* (just early: carry on) */ }
       else {
         s.work = null;
-        if (e instanceof GameError) setNote({ text: e.message, bad: true });
+        if (e instanceof GameError && e.noTool) { setToolFor(e.noTool); setNote(null); }
+        else if (e instanceof GameError) setNote({ text: e.message, bad: true });
         else fail(e);
       }
     } finally {
@@ -941,6 +944,10 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         <Dialogue key={talkShown.name} leaving={talkLeaving} name={talkShown.name} portrait={talkShown.portrait}
           line={talkShown.lines[talkShown.i]} last={talkShown.i + 1 >= talkShown.lines.length} typing={!lowEffects}
           onNext={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))} onClose={() => setTalk(null)} />
+      )}
+      {toolFor && (
+        <CocoTools skill={toolFor} onLoggedOut={onLoggedOut} onClose={() => setToolFor(null)}
+          onBought={(name) => { setToolFor(null); setNote({ text: `Coco gave you a ${name}.` }); get<{ tools: ToolSlot[] }>("/world/tools").then((r) => setTools(r.tools)).catch(() => {}); }} />
       )}
       {soonShown && (
         <StationPanel kind={soonShown} leaving={soonLeaving} onClose={() => setSoon(null)} onLoggedOut={onLoggedOut}

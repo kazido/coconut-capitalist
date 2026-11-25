@@ -108,7 +108,7 @@ async def test_without_an_axe_you_cannot_start_a_tree(db):
     await player(2)
     party = await Party.create(1)
     await party.add_member(2)
-    with pytest.raises(f.ForagingError, match="need an axe"):
+    with pytest.raises(f.NoToolError, match="need an axe"):
         await pt.start(await User.get(1), 1, T0, REG)
     assert party
 

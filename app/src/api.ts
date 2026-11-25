@@ -26,7 +26,10 @@ export function saveToken(token: string | null): void {
 }
 
 /** A refusal the player should read (a broken game rule, a wrong password...). */
-export class GameError extends Error {}
+export class GameError extends Error {
+  /** Set when the player has no tool for that skill: the app offers Coco's tool instead of a plain warning. */
+  noTool?: string;
+}
 /** The session is gone: back to the log-in page. */
 export class LoggedOut extends Error {}
 
@@ -70,7 +73,9 @@ async function callInner<T>(method: "GET" | "POST", path: string, body?: unknown
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new GameError(data.error ?? (typeof data.detail === "string" ? data.detail : "Something went wrong on the server."));
+    const err = new GameError(data.error ?? (typeof data.detail === "string" ? data.detail : "Something went wrong on the server."));
+    if (typeof data.no_tool === "string") err.noTool = data.no_tool;
+    throw err;
   }
   return data as T;
 }

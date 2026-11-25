@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from cococap.api import auth, dev, fishing, islands, items, live, mining, player, stations, world
-from cococap.errors import GameRuleError
+from cococap.errors import GameRuleError, NoToolError
 
 API_VERSION = 1  # bumped when a change would break an older client, so the client can say "please update"
 
@@ -38,7 +38,10 @@ def create_app(lifespan=None) -> FastAPI:
     async def game_rule_error(request: Request, exc: GameRuleError) -> JSONResponse:
         # The message is written for the player (see cococap/errors.py), so the client shows it as-is.
         # Anything else is a bug and falls through to FastAPI's plain 500.
-        return JSONResponse(status_code=400, content={"error": str(exc)})
+        content = {"error": str(exc)}
+        if isinstance(exc, NoToolError):  # the app offers Coco's tool for that skill instead of a plain warning
+            content["no_tool"] = exc.skill
+        return JSONResponse(status_code=400, content=content)
 
     for router in (auth.router, player.router, items.router, mining.router, fishing.router, live.router, world.router, stations.router, islands.router, dev.router):
         app.include_router(router)

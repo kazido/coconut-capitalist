@@ -16,7 +16,7 @@ from cococap.api.views import item_view, plain_text, stack_views
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.models import HandMap
-from cococap.services import accessories, equipment, fishing, pets, smithing, world
+from cococap.services import accessories, coco, equipment, fishing, pets, smithing, world
 from cococap.user import User
 
 router = APIRouter(prefix="/world", tags=["world"])
@@ -161,6 +161,21 @@ async def visit(player: Player = Depends(current_user)) -> dict:
 @router.get("/tools")
 async def tools(player: Player = Depends(current_user)) -> dict:
     return {"tools": await tools_view(player.user)}
+
+
+@router.get("/coco")
+async def coco_offer(skill: str, player: Player = Depends(current_user)) -> dict:
+    return await coco.offer(player.user, skill)
+
+
+class CocoBuy(BaseModel):
+    skill: str
+
+
+@router.post("/coco/buy")
+async def coco_buy(body: CocoBuy, player: Player = Depends(current_user)) -> dict:
+    name = await coco.buy_tool(player.user, body.skill)
+    return {"name": name, "tools": await tools_view(player.user)}
 
 
 @router.post("/act")

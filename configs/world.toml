@@ -22,6 +22,8 @@ auto_swing = 1.5
 min_gap = 0.12
 crit_chance = 0.08
 crit_mult = 2.0
+# Coco the tutorial guy sells the starter tool of a skill you have none of (lost or sold) for this many bits.
+coco_price = 40 # TODO(balance)
 
 # Foraging: the trunk has `count` spots (left, middle, right). Every chop wears the spot it hits by `wear_per_hit` (its freshness is
 # 1 - wear, never under `min_fresh`), and a chop does axe power x freshness. Wear heals by `recover` a second. A / D moves the axe to
@@ -335,4 +337,12 @@ name = "Grit the Miner"
 lines = [
   "The cave east goes down a long way. Every rock you break, the roof groans a little more.",
   "Climb back out before it comes down, or you lose what you are carrying.",
+]
+
+[npc.coco]
+name = "Coco"
+lines = [
+  "Hiya! I'm Coco, I show new folk the ropes. Welcome to the island!",
+  "Every tree needs an axe, every line needs a rod. Walk up to a tree or the water and press Space to work.",
+  "Lost your tool? No bother. Walk up to me again, or stand at the work, and I'll sell you a starter one for a few bits.",
 ]

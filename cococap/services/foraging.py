@@ -24,7 +24,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from cococap.db import get_database
 from cococap.db.tables import CommunityTreeRow, SkillRow, TreeChopRow, TreeRewardRow
-from cococap.errors import GameRuleError
+from cococap.errors import GameRuleError, NoToolError
 from cococap.models.skills.foraging import Foraging
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
@@ -484,7 +484,7 @@ async def windfall(user: User, every: int, rng: random.Random, registry: Registr
 async def axe_stats(user: User, registry: Registry | None = None) -> EffectiveStats:
     stats = await equipped_stats(user, "foraging", registry)
     if stats is None:
-        raise ForagingError("You need an axe. Claim your free Starter Axe on the Tools page.")
+        raise NoToolError("You need an axe. Coco sells one.", "foraging")
     return stats
 
 
