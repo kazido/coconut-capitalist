@@ -21,7 +21,7 @@ async def item_detail(item_id: str, player: Player = Depends(current_user)) -> d
     except KeyError:
         raise HTTPException(status_code=404, detail="No such item.") from None
     user = player.user
-    owned = (await user.items()).get(item_id, 0)
+    owned = (await user.items()).get(item_id, 0) + sum(1 for i in await user.instances() if i.template_id == item_id)
     item = info.item
     sellable = item.sellable and not item.is_instance
     return {

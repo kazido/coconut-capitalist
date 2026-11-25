@@ -48,7 +48,11 @@ async def area_view(user: User) -> dict:
 
 @router.get("/inventory")
 async def inventory(player: Player = Depends(current_user)) -> dict:
-    return {"items": stack_views(await player.user.items())}
+    # Tools are unique instances, not stacks: show each kind you own as one tile (the count is how many you hold).
+    stacks = dict(await player.user.items())
+    for inst in await player.user.instances():
+        stacks[inst.template_id] = stacks.get(inst.template_id, 0) + 1
+    return {"items": stack_views(stacks)}
 
 
 # ---- the sea map: the islands and sailing between them ------------------------------------------------------------------------

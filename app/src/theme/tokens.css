@@ -65,17 +65,19 @@
   --s7: 48px;
 
   /* radii */
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
-  --r-pill: 999px;
+  --r-sm: 0;
+  --r-md: 0;
+  --r-lg: 0;
+  --r-pill: 0;
   --radius: var(--r-md);
 
   /* shadows */
-  --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.35);
-  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-3: 0 18px 48px rgba(0, 0, 0, 0.55);
-  --glow-gold: 0 0 10px rgba(242, 183, 5, 0.3);
+  --shadow-1: 0 3px 0 rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 4px 0 rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 6px 0 rgba(0, 0, 0, 0.55);
+  --glow-gold: none;
+  /* a pixel frame: a 2px outline whose corners are notched (no rounding), set --frame to colour it */
+  --pixel: 0 -2px 0 0 var(--frame, var(--line-strong)), 0 2px 0 0 var(--frame, var(--line-strong)), -2px 0 0 0 var(--frame, var(--line-strong)), 2px 0 0 0 var(--frame, var(--line-strong));
 
   /* type scale */
   --t-xs: 0.75rem;

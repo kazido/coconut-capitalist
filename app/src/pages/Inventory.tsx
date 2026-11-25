@@ -1,6 +1,6 @@
 // The inventory (a menu tab): a sidebar of built-in tabs (every item lives in exactly one, no "All"), search and sort above a grid of square tiles,
 // and the selected item's card on the right. Quality stars are drawn on the art (never in names); T5 and up get a
-// calm ring. Keys: arrows move, 1-9 pick a tab, / searches, O changes the sort, S sells (with a confirm).
+// calm ring. Keys: arrows move, 1-9 pick a tab, / searches, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
 import { go } from "../router";
@@ -17,7 +17,7 @@ interface Category {
   test: (i: Item) => boolean;
 }
 
-// The categories, in order. An item lands in the first whose test it passes ("All" is separate).
+// The categories, in order. An item lands in the first whose test it passes (there is no "All").
 const CATEGORIES: Category[] = [
   { id: "ores", label: "Ores", art: ["ui_skill_mining"], glyph: "⛏️", test: (i) => i.category === "material" && i.skill === "mining" },
   { id: "fish", label: "Fish", art: ["ui_skill_fishing"], glyph: "🐟", test: (i) => i.category === "fish" },
@@ -46,7 +46,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   const setItems = (fn: (l: Item[] | null) => Item[]) => setItemsState((l) => (lastItems = fn(l)));
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState("");
-  const [sort, setSort] = useState("rarity");
+  const sort = "rarity"; // (the sort picker is off for now)
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -91,7 +91,6 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
     { keys: ["arrowdown"], label: "Move", run: () => move(columns()), repeat: true, hidden: true },
     { keys: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], label: "Pick a category", run: (e) => { const c = rail[Number(e.key) - 1]; if (c) setCat(c.id); } },
     { keys: ["/"], label: "Search", run: () => searchBox.current?.focus() },
-    { keys: ["o"], label: "Change the sort", run: () => setSort(SORTS[(SORTS.findIndex((s) => s.id === sort) + 1) % SORTS.length].id) },
     { keys: ["s"], label: "Sell the selected item", run: () => current && setSelling(true) },
   ]);
 
@@ -105,7 +104,6 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
           <button class={`inv-rail-btn ${active?.id === c.id ? "on" : ""}`} onClick={() => setCat(c.id)} title={`${c.label} (${n + 1})`}>
             <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={30} />
             <span class="inv-rail-label">{c.label}</span>
-            <span class="inv-rail-count num">{counts[c.id]}</span>
           </button>
         ))}
       </nav>
@@ -119,11 +117,6 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
                 if (e.key === "Escape" || e.key === "Enter") { e.stopPropagation(); e.currentTarget.blur(); }
               }} />
             <Key k="/" />
-          </label>
-          <label class="inv-sort">
-            <select value={sort} onChange={(e) => setSort(e.currentTarget.value)} aria-label="Sort">
-              {SORTS.map((s) => <option value={s.id}>Sort: {s.label}</option>)}
-            </select>
           </label>
         </header>
         <div class="inv-summary muted small">
