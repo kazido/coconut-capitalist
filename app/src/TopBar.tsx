@@ -37,8 +37,9 @@ function SkillPill({ id, skill }: { id: string; skill: Skill | undefined }) {
   );
 }
 
-export function TopBar({ me, unread, onMenu, onChat, onKeys, onLogOut }: {
-  me: Me | null; unread: number; onMenu: () => void; onChat: () => void; onKeys: () => void; onLogOut: () => void;
+export function TopBar({ me, unread, onKeys, onLogOut }: {
+  me: Me | null; unread: number; onKeys: () => void; onLogOut: () => void;
+  onMenu?: () => void; onChat?: () => void; // unused: Tab opens the menu and Enter opens chat
 }) {
   return (
     <header class="topbar" style={me ? { "--area": `var(--area-${me.area.id}, var(--accent))` } : undefined}>
@@ -55,12 +56,9 @@ export function TopBar({ me, unread, onMenu, onChat, onKeys, onLogOut }: {
         </div>
       )}
       <div class="topbar-end">
-        <button class="tb-btn" onClick={onMenu} title="The menu: inventory, skills, sea map, settings (Tab)">Menu <Key k="tab" /></button>
-        <button class="tb-btn" onClick={onChat} title="Chat (Enter)">
-          Chat {unread > 0 && <span class="badge">{unread}</span>} <Key k="enter" />
-        </button>
-        <button class="tb-btn" onClick={onKeys} title="Keys (?)">Keys <Key k="?" always /></button>
-        <button class="tb-btn" onClick={onLogOut} title={`Logged in as ${me?.username ?? ""}`}>Log out</button>
+        {unread > 0 && <span class="chat-mark" title={`${unread} unread chat (Enter)`}><Icon art={["ui_sq_red"]} icon={{ url: null, text: "●" }} size={10} /><b class="num">{unread}</b></span>}
+        <button class="tb-icon" onClick={onKeys} title="Keys (?)"><Icon art={["ui_key"]} icon={{ url: null, text: "⌨" }} size={22} /><Key k="?" always /></button>
+        <button class="tb-icon" onClick={onLogOut} title={`Log out ${me?.username ?? ""}`}><Icon art={["ui_door"]} icon={{ url: null, text: "🚪" }} size={22} /></button>
       </div>
     </header>
   );
