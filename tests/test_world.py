@@ -107,3 +107,43 @@ async def test_the_hub_opens_its_stations_and_people(db):
     stand = next((x + dx, y + dy) for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)) if world.walkable(v, x + dx, y + dy, REG))
     r = await world.act(user, stand, (x, y), Random(1))
     assert r.kind == "open" and r.opens == "npc" and r.npc == npc
+
+
+async def _at_the_shore(uid: int):
+    user = await User.get(uid)
+    await user.give_instance("tool_rod_starter")
+    v = await world.enter(user, "hub", Random(1))
+    v.swirls.clear()  # (a plain cast, not the fight)
+    for y in range(v.map.height):
+        for x in range(v.map.width):
+            if world.fishable(v, x, y, REG):
+                for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                    if world.walkable(v, x + dx, y + dy, REG):
+                        return user, v, (x + dx, y + dy), (x, y)
+    raise AssertionError("no shore on the hub")
+
+
+async def test_a_quick_cast_lands_a_fish_on_the_bite_without_a_fight(db, monkeypatch):
+    monkeypatch.setattr(world, "_refill_swirls", lambda *a: None)  # no swirl may land on our water
+    user, v, stand, water = await _at_the_shore(1)
+    r = await world.act(user, stand, water, Random(3), now=100.0)
+    assert r.kind == "cast" and r.line is not None
+    catch = await world.reel(user, now=r.line.cast.bite_at, rng=Random(3))
+    assert await user.item_quantity(catch.fish.id) >= 1
+    with pytest.raises(world.WorldError, match="isn't in the water"):
+        await world.reel(user, now=r.line.cast.bite_at)  # once
+
+
+async def test_pulling_up_before_the_bite_loses_the_fish(db, monkeypatch):
+    monkeypatch.setattr(world, "_refill_swirls", lambda *a: None)
+    user, v, stand, water = await _at_the_shore(1)
+    r = await world.act(user, stand, water, Random(3), now=100.0)
+    with pytest.raises(world.WorldError, match="Too early"):
+        await world.reel(user, now=r.line.cast.bite_at - 0.5)
+
+
+async def test_a_swirl_opens_the_fight(db):
+    user, v, stand, water = await _at_the_shore(1)
+    v.swirls = {water: 10**12}
+    r = await world.act(user, stand, water, Random(3), now=100.0)
+    assert r.kind == "open" and r.opens == "swirl" and water not in v.swirls

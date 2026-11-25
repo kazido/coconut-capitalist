@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from cococap.errors import GameRuleError
 from cococap.registry import Registry, get_registry
 from cococap.registry.models import HandMap, TileKind
-from cococap.services import areas, equipment, foraging, world_gen
+from cococap.services import areas, equipment, fishing, foraging, world_gen
+from cococap.services import fishing_fight as ff
 from cococap.user import User
 
 
@@ -42,6 +43,9 @@ class Visit:
     zone: int = 1  # foraging: which forest's trees grow here (the player's best open forest)
     nodes: dict[tuple[int, int], Node] = field(default_factory=dict)
     spawn: tuple[int, int] = (0, 0)
+    swirls: dict[tuple[int, int], float] = field(default_factory=dict)  # glowing water -> when it moves on
+    line: ff.Line | None = None  # a quick cast in the water
+    line_at: tuple[int, int] | None = None
 
 
 _visits: dict[int, Visit] = {}
@@ -119,28 +123,52 @@ async def enter(user: User, to: str, rng: random.Random, came_from: str = "", re
                 node = Node(kind)
                 _roll_node(v, node, rng, reg)
                 v.nodes[(x, y)] = node
+    _refill_swirls(v, time.time(), rng, reg)
     _visits[user.id] = v
     return v
 
 
+def fishable(v: Visit, x: int, y: int, reg: Registry) -> bool:
+    """Water you can cast into: fishable ground with nothing on it."""
+    m = v.map
+    return 0 <= x < m.width and 0 <= y < m.height and _tile(m, "ground", x, y, reg).fish and _tile(m, "object", x, y, reg).walk
+
+
+def _shore_water(v: Visit, reg: Registry) -> list[tuple[int, int]]:
+    """Fishable tiles you can stand next to: where a swirl may show."""
+    return [(x, y) for y in range(v.map.height) for x in range(v.map.width) if fishable(v, x, y, reg)
+            and any(walkable(v, x + dx, y + dy, reg) for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)))]
+
+
+def _refill_swirls(v: Visit, now: float, rng: random.Random, reg: Registry) -> None:
+    rules = reg.world.fishing
+    v.swirls = {at: until for at, until in v.swirls.items() if until > now}
+    free = [at for at in _shore_water(v, reg) if at not in v.swirls]
+    while len(v.swirls) < rules.swirls and free:
+        at = free.pop(rng.randrange(len(free)))
+        v.swirls[at] = now + rules.swirl_seconds * rng.uniform(0.75, 1.25)
+
+
 def regrow(v: Visit, now: float, rng: random.Random, registry: Registry | None = None) -> None:
-    """Nodes whose time is up grow back (fresh: a new tree, maybe glowing this time)."""
+    """Nodes whose time is up grow back (fresh: a new tree, maybe glowing this time); swirls that have had their time move on."""
     reg = registry or get_registry()
     for node in v.nodes.values():
         if node.down_until and node.up(now):
             node.down_until = 0.0
             _roll_node(v, node, rng, reg)
+    _refill_swirls(v, now, rng, reg)
 
 
 @dataclass
 class ActResult:
-    kind: str  # "hit" (a node took a hit), "open" (a station, exit or person), "nothing"
+    kind: str  # "hit" (a node took a hit), "open" (a station, exit, person or swirl), "cast" (a line in the water), "nothing"
     at: tuple[int, int]
     opens: str = ""
     npc: str = ""  # the person's id, for "npc"
     node: Node | None = None
     damage: int = 0
     reward: foraging.Reward | None = None  # the node broke and paid
+    line: ff.Line | None = None  # "cast": the line (its bite time and window)
 
 
 async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: random.Random, now: float | None = None,
@@ -159,6 +187,14 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
     if obj.opens:
         npc = v.map.npcs.get(f"{tx},{ty}", "") if obj.opens == "npc" else ""
         return ActResult("open", target, opens=obj.opens, npc=npc)
+    if fishable(v, tx, ty, reg):
+        if v.swirls.pop(target, None) is not None:
+            _refill_swirls(v, now, rng, reg)
+            return ActResult("open", target, opens="swirl")  # the full fishing scene: the fight reaches the rarer fish
+        await _hold(user, "fishing", reg)
+        v.line = await ff.cast(user, None, reg.world.fishing.quick_power, rng, now, reg)
+        v.line_at = target
+        return ActResult("cast", target, line=v.line)
     node = v.nodes.get(target)
     if node is None:
         return ActResult("nothing", target)
@@ -169,9 +205,14 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
     raise WorldError("Nothing happens (yet).")
 
 
+async def _hold(user: User, skill: str, reg: Registry) -> None:
+    """A tool for the skill in your bag counts: if none is held, hold the newest one (the world has no Tools page in the way)."""
+    if await equipment.equipped_stats(user, skill, reg) is None:
+        await equipment.auto_equip(user, skill, reg)
+
+
 async def _chop(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry) -> ActResult:
-    if await equipment.equipped_stats(user, "foraging", reg) is None:
-        await equipment.auto_equip(user, "foraging", reg)  # an axe in the bag counts: hold it
+    await _hold(user, "foraging", reg)
     stats = await foraging.axe_stats(user, reg)
     tree = node.tree
     damage = tree.chop(foraging.swing_power(stats, tree.zone, reg.foraging))
@@ -180,6 +221,23 @@ async def _chop(user: User, v: Visit, node: Node, at: tuple[int, int], rng: rand
         result.reward = await foraging.fell_private(user, tree, rng, reg)
         node.down_until = now + node.kind.respawn
     return result
+
+
+async def reel(user: User, now: float | None = None, rng: random.Random | None = None,
+               registry: Registry | None = None) -> fishing.Catch:
+    """Pull up the quick line: in its bite window the fish comes straight in; too early or too late and it swims off."""
+    reg = registry or get_registry()
+    now = time.time() if now is None else now
+    v = visit_of(user.id)
+    line, v.line = v.line, None
+    if line is None or line.done:
+        raise WorldError("Your line isn't in the water.")
+    if now < line.cast.bite_at:
+        line.done = True
+        await fishing.lose_streak(user)
+        raise WorldError("Too early: it swam off.")
+    await ff.hook(user, line, now)  # (too late: "Too slow: it got away.")
+    return await ff.land_unfought(user, line, now, rng, reg)
 
 
 def leave(user_id: int) -> None:

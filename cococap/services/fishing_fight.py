@@ -198,6 +198,17 @@ async def settle(user: User, line: Line, report: Report, now: float | None = Non
     return Outcome(True, catch=catch, reveals=catch.reveals, quick_seconds=offer)
 
 
+async def land_unfought(user: User, line: Line, now: float | None = None, rng: random.Random | None = None,
+                        registry: Registry | None = None) -> Catch:
+    """The world's quick catch (services/world.py): a plain fish hooked in its bite window comes straight in, no fight. Only a short,
+    low-reach cast is ever landed this way (the world casts it), so the fight stays the way to the rarer fish."""
+    if line.hooked_at is None or line.done:
+        raise FishingError("Nothing is on the line.")
+    line.done = True
+    line.cast.progress = len(line.cast.pattern)  # no runs to play: it is reeled
+    return await fishing.land(user, line.cast, registry or get_registry(), now, rng or random.Random())
+
+
 @dataclass(frozen=True)
 class Profile:
     """What the app needs to play the fight (sent when the line comes up)."""

@@ -5,7 +5,7 @@
 // Drawn on a plain 2D canvas, not Phaser: the map IS the game, so it must show with Low effects on too. Low effects only drops the
 // step glide, the glow pulse, the hit shake and the floating numbers (the loot log on the page says it all anyway).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { GameError, LoggedOut, post } from "../api";
+import { GameError, get, LoggedOut, post } from "../api";
 import { go } from "../router";
 import { type SceneKey, SceneFrame } from "../scenes/SceneFrame";
 import { useSettings } from "../settings";
@@ -13,12 +13,14 @@ import { KeyButton, useKeys } from "../ui/keys";
 import { byCode, drawTile, type HandMap, type Legend, loadLegend, type TileKind } from "../world/tiles";
 
 interface NodeView { x: number; y: number; kind: string; rare: boolean; hp: number; max_hp: number; down_for: number }
-interface VisitView { map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string> }
+interface VisitView { map: HandMap; wild: string; spawn: [number, number]; nodes: NodeView[]; people: Record<string, string>; swirls: [number, number][] }
 interface Reward { items: { id: string; name: string; quantity: number }[]; bits: number; xp: number; notes: string[] }
 interface ActView {
-  kind: "hit" | "open" | "nothing"; at: [number, number]; opens: string; damage: number; node: NodeView | null;
+  kind: "hit" | "open" | "cast" | "nothing"; at: [number, number]; opens: string; damage: number; node: NodeView | null;
   reward: Reward | null; npc: { id: string; name: string; lines: string[] } | null;
+  line: { bite_in: number; window: number } | null; swirls: [number, number][] | null;
 }
+interface CatchView { fish: { name: string; quantity: number }; size: number; xp: number; haul: { name: string; quantity: number }[]; bits: number; notes: string[] }
 
 const TILE = 48; // 16px art at 3x
 const STEP_MS = 140; // one tile's glide
@@ -29,13 +31,16 @@ const KEYS: SceneKey[] = [
   { k: "space", label: "Use / chop what you face" },
   { k: "e", label: "Use (same as Space)" },
 ];
+const FISH_KEYS: SceneKey[] = [{ k: "space", label: "Pull it up when it bites!" }, { k: "w", label: "Walk away (lets it go)" }];
 const HOW_TO = (
   <>
     <p>Walk the island and find things to do. Trees, bushes, the shore, the forge: walk up to them and act.</p>
     <p><b>WASD</b> or the arrows move one tile. <b>Space</b> (or <b>E</b>) acts on the tile you face: chop a tree (it takes a few hits),
       talk to someone, use a station. Hold it to keep chopping.</p>
     <p>Or use the mouse: click a tile to walk there, click a tree or a person to walk up and act.</p>
-    <p>A <b>glowing</b> tree pays double. The trail north goes into woods that are different every time.</p>
+    <p>Face the water and press <b>Space</b> to cast. When the bobber dips (<b>!</b>), press <b>Space</b> again to pull it up.</p>
+    <p>A <b>glowing</b> tree pays double. A <b>swirl</b> on the water is a big fish: it opens the full fishing fight.
+      The trail north goes into woods that are different every time.</p>
   </>
 );
 
@@ -60,9 +65,13 @@ interface Game {
   pops: Pop[];
   shake: { x: number; y: number; at: number } | null;
   hover: [number, number] | null;
+  swirls: Set<string>;
+  line: { at: [number, number]; biteAt: number; until: number } | null; // a quick cast in the water (performance.now() times)
 }
 
 const k = (x: number, y: number) => `${x},${y}`;
+/** Where you stood, so coming back from another page (the fishing fight) puts you back on the same tile. */
+let lastSpot: { map: string; pos: [number, number] } | null = null;
 
 export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLoggedOut: () => void }) {
   const { lowEffects } = useSettings();
@@ -72,6 +81,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const [log, setLog] = useState<{ id: number; text: string; rare?: boolean }[]>([]);
   const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number } | null>(null);
   const [soon, setSoon] = useState<string | null>(null);
+  const [fishing, setFishing] = useState<"" | "waiting" | "bite">("");
   const canvas = useRef<HTMLCanvasElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const low = useRef(lowEffects);
@@ -79,8 +89,11 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   const g = useRef<Game>({
     visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], from: [0, 0], movedAt: 0,
     facing: [0, 1], held: [], path: [], then: null, busy: false, lastAct: 0, pops: [], shake: null, hover: null,
+    swirls: new Set(), line: null,
   });
   const logId = useRef(0);
+  const fishingRef = useRef<"" | "waiting" | "bite">("");
+  fishingRef.current = fishing;
   const modal = useRef(false); // a talk or station card is open (read by the frame loop, which keeps the first render's closures)
   modal.current = !!talk || !!soon;
 
@@ -95,8 +108,12 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     s.visit = v;
     s.nodes = new Map(v.nodes.map((n) => [k(n.x, n.y), n]));
     s.nodesAt = performance.now();
-    s.pos = [...v.spawn];
-    s.from = [...v.spawn];
+    s.swirls = new Set(v.swirls.map(([x, y]) => k(x, y)));
+    const back = lastSpot && lastSpot.map === v.map.id + v.wild && walkable(...lastSpot.pos) ? lastSpot.pos : v.spawn;
+    s.pos = [...back];
+    s.from = [...back];
+    lastSpot = null;
+    endLine();
     s.path = [];
     s.then = null;
     s.facing = [0, 1];
@@ -111,9 +128,35 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       g.current.ground = byCode(l, "ground");
       g.current.objects = byCode(l, "object");
       setLegend(l);
-      enter("hub");
+      // pick up the visit you were on (back from the fight), else walk ashore at the hub
+      get<VisitView>("/world/visit").then(show).catch((e) => (e instanceof LoggedOut ? onLoggedOut() : enter("hub")));
     }).catch(fail);
+    return () => { const s = g.current; if (s.visit) lastSpot = { map: s.visit.map.id + s.visit.wild, pos: s.pos }; };
   }, []);
+
+  // ---- fishing: the quick line ----
+  const endLine = () => { g.current.line = null; setFishing(""); };
+  const reel = async () => {
+    const s = g.current;
+    if (!s.line || s.busy) return;
+    s.busy = true;
+    const at = s.line.at;
+    endLine();
+    try {
+      const r = await post<{ catch: CatchView }>("/world/reel");
+      const c = r.catch;
+      addLog(`Caught ${c.fish.name}${c.fish.quantity > 1 ? ` ×${c.fish.quantity}` : ""} (${c.size} cm)  ·  +${c.xp} xp${c.bits ? `  ·  ${c.bits} bits` : ""}`);
+      c.haul.filter((h) => h.name !== c.fish.name).forEach((h) => addLog(`+ ${h.name} ×${h.quantity}`));
+      c.notes.forEach((n) => addLog(n, true));
+      s.pops.push({ x: at[0], y: at[1], text: c.fish.name, color: "#9ad1ff", at: performance.now() });
+      onBanked();
+    } catch (e) {
+      if (e instanceof GameError) setNote({ text: e.message, bad: true });
+      else fail(e);
+    } finally {
+      s.busy = false;
+    }
+  };
 
   // ---- the rules the client needs to walk (the server checks again on every action) ----
   const inside = (x: number, y: number) => { const m = g.current.visit?.map; return !!m && x >= 0 && y >= 0 && x < m.width && y < m.height; };
@@ -171,6 +214,13 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
         if (r.damage) s.pops.push({ x: target[0], y: target[1], text: `-${r.damage}`, color: "#fff", at: performance.now() });
       }
       if (r.reward) reward(r.reward, target);
+      if (r.kind === "cast" && r.line) {
+        const biteAt = performance.now() + r.line.bite_in * 1000;
+        s.line = { at: target, biteAt, until: biteAt + r.line.window * 1000 };
+        setFishing("waiting");
+        setNote(null);
+      }
+      if (r.swirls) s.swirls = new Set(r.swirls.map(([x, y]) => k(x, y)));
       if (r.kind === "open") opened(r);
     } catch (e) {
       if (e instanceof GameError) setNote({ text: e.message, bad: true });
@@ -196,6 +246,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     else if (r.opens === "dock") go("map");
     else if (r.opens.startsWith("wild:")) enter(r.opens);
     else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
+    else if (r.opens === "swirl") go("fishing");
     else setSoon(r.opens);
   };
 
@@ -203,7 +254,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
 
   // ---- keys ----
   const hold = (dir: string) => ({
-    run: () => { const s = g.current; s.held = [...s.held.filter((d) => d !== dir), dir]; s.path = []; s.then = null; },
+    run: () => { const s = g.current; s.held = [...s.held.filter((d) => d !== dir), dir]; s.path = []; s.then = null; if (s.line) endLine(); },
     up: () => { g.current.held = g.current.held.filter((d) => d !== dir); },
   });
   useKeys("World", [
@@ -211,7 +262,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     { keys: ["s", "arrowdown"], label: "Move down", ...hold("down") },
     { keys: ["a", "arrowleft"], label: "Move left", ...hold("left") },
     { keys: ["d", "arrowright"], label: "Move right", ...hold("right") },
-    { keys: ["space", "e"], label: "Use / chop", repeat: true, run: () => act(faced()) },
+    { keys: ["space", "e"], label: "Use / chop / pull up", repeat: true, run: (e) => { if (g.current.line) { if (!e.repeat) reel(); } else act(faced()); } },
   ], { active: !talk && !soon });
 
   useKeys("Talking", [
@@ -229,6 +280,10 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
       const cv = canvas.current;
       if (!s.visit || !cv || !host.current) return;
       const now = performance.now();
+      if (s.line) {
+        if (now >= s.line.until) { endLine(); addLog("It got away."); }
+        else if (now >= s.line.biteAt && fishingRef.current !== "bite") setFishing("bite");
+      }
       // Walking speed is set by the clock (STEP_MS per tile), never by the frame rate. Low effects only drops the glide (the
       // player snaps to the new tile): it must not drop the wait, or the player takes a step every frame.
       if (now - s.movedAt >= STEP_MS) {
@@ -282,6 +337,16 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           ctx.fillRect(sx + TILE * 0.38, sy + TILE * 0.55, TILE * 0.24, TILE * 0.2);
           continue;
         }
+        if (s.swirls.has(k(x, y))) {
+          const spin = low.current ? 0 : now / 400;
+          ctx.strokeStyle = "rgba(255, 240, 160, 0.9)";
+          ctx.lineWidth = 2;
+          for (let r = 0; r < 3; r++) {
+            ctx.beginPath();
+            ctx.arc(sx + TILE / 2, sy + TILE / 2, 6 + r * 6, spin + r * 2, spin + r * 2 + Math.PI * 1.2);
+            ctx.stroke();
+          }
+        }
         let ox = 0;
         if (s.shake && s.shake.x === x && s.shake.y === y && !low.current && now - s.shake.at < 160) ox = Math.sin((now - s.shake.at) / 18) * 3;
         if (node?.rare) {
@@ -298,6 +363,28 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           ctx.fillStyle = node.rare ? "#f2d36b" : "#7cc65e";
           ctx.fillRect(sx + 7, sy - 3, (TILE - 14) * (node.hp / node.max_hp), 4);
         }
+      }
+    }
+    // the bobber: it dips and a "!" shows on the bite
+    if (s.line) {
+      const [bx, by] = s.line.at;
+      const bite = now >= s.line.biteAt;
+      const bob = low.current ? 0 : Math.sin(now / (bite ? 60 : 300)) * (bite ? 3 : 1.5);
+      ctx.strokeStyle = "rgba(255,255,255,0.6)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px - cx + TILE / 2, py - cy + TILE / 2);
+      ctx.lineTo(bx * TILE - cx + TILE / 2, by * TILE - cy + TILE / 2 + bob);
+      ctx.stroke();
+      ctx.fillStyle = "#e0475a";
+      ctx.beginPath();
+      ctx.arc(bx * TILE - cx + TILE / 2, by * TILE - cy + TILE / 2 + bob + (bite ? 4 : 0), 5, 0, Math.PI * 2);
+      ctx.fill();
+      if (bite) {
+        ctx.font = "bold 26px sans-serif";
+        ctx.fillStyle = "#f2d36b";
+        ctx.textAlign = "center";
+        ctx.fillText("!", bx * TILE - cx + TILE / 2, by * TILE - cy - 4);
       }
     }
     // people's names
@@ -364,6 +451,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
     const t = tileAt(e);
     const s = g.current;
     if (!t || modal.current) return;
+    if (s.line) return void reel();
     const next = Math.abs(t[0] - s.pos[0]) + Math.abs(t[1] - s.pos[1]) === 1;
     if (next && actionable(...t)) {
       s.facing = [t[0] - s.pos[0], t[1] - s.pos[1]];
@@ -381,7 +469,7 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
   if (!legend) return <div class="page-pad"><div class="card muted">{note?.text ?? "Walking ashore…"}</div></div>;
 
   return (
-    <SceneFrame id="world" title={title} howTo={HOW_TO} keys={KEYS} class="world">
+    <SceneFrame id="world" title={title} howTo={HOW_TO} keys={fishing ? FISH_KEYS : KEYS} guideKeys={KEYS} class="world">
       <div class="world-view" ref={host}>
         <canvas ref={canvas} onClick={click} onMouseMove={(e) => { g.current.hover = tileAt(e); }} onMouseLeave={() => { g.current.hover = null; }} />
       </div>
@@ -392,6 +480,11 @@ export function World({ onBanked, onLoggedOut }: { onBanked: () => void; onLogge
           {log.map((l) => <li key={l.id} class={l.rare ? "rare" : ""}>{l.text}</li>)}
         </ul>
       </div>
+      {fishing && (
+        <div class={`world-bite ${fishing === "bite" ? "on" : ""}`}>
+          {fishing === "bite" ? <>It's biting! <KeyButton k="space" class="primary" onClick={reel}>Pull up</KeyButton></> : "Waiting for a bite…"}
+        </div>
+      )}
       {talk && (
         <div class="world-talk card" onClick={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))}>
           <div class="world-talk-name display">{talk.name}</div>

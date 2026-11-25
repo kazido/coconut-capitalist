@@ -2513,8 +2513,15 @@ class ForestWild(_Data):
     clearings: int = Field(default=3, ge=0, le=12)
 
 
+class WorldFishing(_Data):
+    quick_power: float = Field(default=0.0, ge=0, le=1)  # a plain cast's throw (0..1): its reach, so which fish it can catch
+    swirls: int = Field(default=2, ge=0, le=20)  # glowing swirls a map keeps on its water
+    swirl_seconds: float = Field(default=90.0, gt=0)  # a swirl moves after this long
+
+
 class WorldRules(_Data):
     tiles: dict[str, TileKind]
+    fishing: WorldFishing = Field(default_factory=WorldFishing)
     rare_bonus: float = Field(default=1.0, ge=0)
     forest: ForestWild | None = None
     npcs: dict[str, Npc] = Field(default_factory=dict)

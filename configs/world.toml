@@ -15,6 +15,14 @@
 [rules]
 rare_bonus = 1.0  # a glowing node pays this much more (+100%) until its own minigame is built. TODO(balance)
 
+# Fishing on the grid: face a water tile and press to cast. A plain cast is short (low reach: the common fish of the best water open
+# here) and a tap on the bite lands it, no fight. A glowing SWIRL on the water opens the full fishing scene (the fight reaches the rare
+# fish). `swirls` = how many a map keeps; each moves after `swirl_seconds`. TODO(balance)
+[fishing]
+quick_power = 0.0
+swirls = 2
+swirl_seconds = 90
+
 # Generated wilds (services/world_gen.py): a fresh layout every time you walk in. Densities are the share of open tiles. TODO(balance)
 [wild.forest]
 name = "Deep Woods"

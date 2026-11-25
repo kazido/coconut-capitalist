@@ -685,7 +685,7 @@ def _load_world(config_dir: Path) -> WorldRules:
     rules = raw.get("rules", {})
     try:
         return WorldRules(tiles={t.id: t for t in tiles}, npcs={n.id: n for n in npcs}, maps={m.id: m for m in maps},
-                          forest=raw.get("wild", {}).get("forest"), **rules)
+                          forest=raw.get("wild", {}).get("forest"), fishing=raw.get("fishing", {}), **rules)
     except ValidationError as e:
         raise RegistryError(f"world.toml: {e}") from e
 

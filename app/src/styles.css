@@ -362,3 +362,6 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .world-talk { position: absolute; left: 50%; bottom: var(--s4); transform: translateX(-50%); width: min(640px, 90%); cursor: pointer; }
 .world-talk-name { color: var(--accent); font-size: var(--t-md); margin-bottom: var(--s1); }
 .world-talk p { font-size: var(--t-md); margin: 0 0 var(--s2); }
+.world-bite { position: absolute; left: 50%; top: var(--s4); transform: translateX(-50%); background: rgba(0,0,0,0.7); padding: 8px 16px;
+  border-radius: var(--r-sm); font-size: var(--t-md); display: flex; gap: var(--s2); align-items: center; }
+.world-bite.on { color: var(--accent); font-family: var(--font-display); }

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from cococap.api import live
+from cococap.api.fishing import _catch_view
 from cococap.api.auth import Player, current_user
 from cococap.api.views import plain_text, stack_views
 from cococap.errors import GameRuleError
@@ -48,6 +49,7 @@ def visit_view(v: world.Visit, now: float) -> dict:
         "map": map_view(v.map), "wild": v.wild, "spawn": list(v.spawn),
         "nodes": [node_view(at, n, now) for at, n in v.nodes.items()],
         "people": {k: npcs[i].name for k, i in v.map.npcs.items() if i in npcs},
+        "swirls": [list(at) for at in v.swirls],
     }
 
 
@@ -104,7 +106,13 @@ async def act(body: Act, player: Player = Depends(current_user)) -> dict:
     async with _locks[player.user.id]:
         now = _now()
         r = await world.act(player.user, body.pos, body.target, random.Random(), now=now)
-        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "node": None, "reward": None, "npc": None}
+        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "node": None, "reward": None, "npc": None,
+                     "line": None, "swirls": None}
+        if r.line is not None:  # when it bites and how long the bite lasts (never which fish: that shows once it is landed)
+            c = r.line.cast
+            out["line"] = {"bite_in": max(0.0, c.bite_at - now), "window": max(0.0, c.deadline - c.bite_at)}
+        if r.opens == "swirl":
+            out["swirls"] = [list(at) for at in world.visit_of(player.user.id).swirls]
         if r.node is not None:
             out["node"] = node_view(r.at, r.node, now)
         if r.npc:
@@ -114,6 +122,16 @@ async def act(body: Act, player: Player = Depends(current_user)) -> dict:
             out["reward"] = _reward_view(r.reward)
             await live.announce_drops(player.username, out["reward"]["items"])
         return out
+
+
+@router.post("/reel")
+async def reel(player: Player = Depends(current_user)) -> dict:
+    """Pull up the quick line (Space on the bite)."""
+    async with _locks[player.user.id]:
+        catch = await world.reel(player.user, _now(), random.Random())
+        view = _catch_view(catch)
+        await live.announce_drops(player.username, view["haul"])
+        return {"catch": view}
 
 
 @router.post("/leave")
