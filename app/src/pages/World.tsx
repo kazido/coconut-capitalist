@@ -14,6 +14,7 @@ import { useFade } from "../ui/fade";
 import { CocoTools } from "../world/CocoTools";
 import { Dialogue } from "../world/Dialogue";
 import { StationPanel } from "../world/Stations";
+import { QTE_CHANCE, QTE_MS, QTE_SLOW } from "./StrikeBar";
 import type { Item } from "../types";
 import { Icon } from "../ui/Icon";
 import { sfx, type Sfx } from "../sfx";
@@ -41,7 +42,8 @@ const TILE = 48; // 16px art at 3x
 const WALK = 5, RUN = 9; // tiles a second, by the clock (never by the frame rate)
 const STRIDE = 0.5; // tiles walked per step of the walk cycle
 const BAR_MS = 2400; // the mining bar's marker crosses and comes back in this long (slow enough to learn)
-const HIT_MS = 380; // after a strike the marker freezes where it landed and the bar shakes, then a fresh bar starts
+const HIT_MS = 380; // after a strike the bar shows where it landed for this long, shaking, with the word
+const QUEUE_MAX = 8; // presses waiting to be sent: a spammer's presses wait their turn instead of vanishing
 const BAR_HALF = 0.25; // how far from the bar's centre a press still counts at all (quality falls to 0 there)
 const STEPS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 const SIDES: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -93,6 +95,7 @@ interface Game {
   queue: number[]; // key hits waiting their turn (their bar quality), under the server's hits-per-second cap
   lastSent: number;
   bar: { start: number; center: number; hit?: { at: number; center: number; q: number; t: number } }; // mining: the marker's sweep started at, where the window's centre is (0..1)
+  qteUntil: number; // mining: a quick-strike window is open until this clock time (0: none); inside it the bar zooms in and slows
   combo: Combo | null;
   parts: { x: number; y: number; vx: number; vy: number; at: number; color: string; size: number }[]; // chips, sparks, splashes
   squash: { x: number; y: number; at: number; crit: boolean } | null;
@@ -148,7 +151,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   low.current = lowEffects;
   const g = useRef<Game>({
     visit: null, ground: new Map(), objects: new Map(), nodes: new Map(), nodesAt: 0, pos: [0, 0], x: 0.5, y: 0.5, moving: false, dist: 0, lastFrame: 0, run: true, work: null, rules: { auto_swing: 1.5, min_gap: 0.12, spots: { count: 3, wear_per_hit: 0.18, min_fresh: 0.15, recover: 0.25 }, bar: { good: 0.5, perfect: 0.85 } },
-    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
+    spot: 1, spotUntil: 0, queue: [], lastSent: 0, bar: { start: 0, center: 0.5 }, qteUntil: 0, combo: null, parts: [], squash: null, shakeAt: 0, cam: null, camAt: 0,
     mark: null,
     facing: [0, 1], path: [], then: null, busy: false, pops: [], hover: null,
     swirls: new Set(), line: null, steps: 0, actedAt: 0,
@@ -488,14 +491,20 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const w = s.work;
     if (!w || w.kind === "fish" || s.path.length) return;
     let quality = 0;
-    if (w.kind === "rock") { // how close to the bar's centre the marker was, then a fresh bar
+    if (w.kind === "rock") {
+      // Most strikes are plain. Now and then a strike opens a quick window: the bar zooms in and slows, and every press inside it
+      // is measured against the gold. Nothing freezes, so a spammer's presses all count.
       const now = performance.now();
-      if (now < s.bar.start) return; // still frozen on the last strike
-      const at = barPos(now);
-      quality = Math.max(0, 1 - Math.abs(at - s.bar.center) / BAR_HALF);
-      s.bar = { start: now + HIT_MS, center: 0.3 + Math.random() * 0.4, hit: { at, center: s.bar.center, q: quality, t: now } };
+      if (now < s.qteUntil) {
+        const at = barPos(now);
+        quality = Math.max(0, 1 - Math.abs(at - s.bar.center) / BAR_HALF);
+        s.bar.hit = { at, center: s.bar.center, q: quality, t: now };
+      } else if (Math.random() < QTE_CHANCE) { // this press is plain; the window is for the presses after it
+        s.qteUntil = now + QTE_MS;
+        s.bar = { start: now, center: 0.3 + Math.random() * 0.4, hit: s.bar.hit };
+      }
     }
-    if (s.queue.length < 2) s.queue.push(quality);
+    if (s.queue.length < QUEUE_MAX) s.queue.push(quality);
   };
   /** A / D (or the arrows): the axe across the trunk, or left / right in the combo. */
   const side = (dir: -1 | 1) => {
@@ -506,10 +515,10 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
     const next = (s.spot + dir + n) % n; // wraps, so the carousel always has a spot either side
     if (next !== s.spot) { s.spot = next; s.spotUntil = performance.now() + 220; s.queue = []; }
   };
-  const barPos = (now: number) => { // the marker: across and back, 0..1 (held where it landed while frozen on a strike)
-    const b = g.current.bar;
-    if (now < b.start) return b.hit?.at ?? 0;
-    const t = ((now - g.current.bar.start) % BAR_MS) / BAR_MS;
+  const barPos = (now: number) => { // the marker: across and back, 0..1; slower inside a quick window
+    const s = g.current;
+    const period = BAR_MS * (now < s.qteUntil ? QTE_SLOW : 1);
+    const t = (((now - s.bar.start) % period) + period) % period / period;
     return t < 0.5 ? t * 2 : 2 - t * 2;
   };
   useKeys("World", [
@@ -793,13 +802,15 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
           drawSpot(i, d < 0 ? mid - span / 2 - gap - small : mid + span / 2 + gap, small, 8);
         }
         hint("A ◂  SPACE chop  ▸ D", nx + TILE / 2, ny + TILE + 46);
-      } else if (w.kind === "rock") {
-        const hit = s.bar.hit && now < s.bar.start ? s.bar.hit : null; // the impact frames of the last strike
+      } else if (w.kind === "rock" && (now < s.qteUntil || (s.bar.hit && now - s.bar.hit.t < HIT_MS))) {
+        const open = now < s.qteUntil; // (the bar only shows inside a quick window, and for a moment after a press in one)
+        const zoom = open ? 1.6 : 1; // zoomed in while the window is open
+        const hit = s.bar.hit && now - s.bar.hit.t < HIT_MS ? s.bar.hit : null; // the impact frames of the last strike
         const kick = hit ? 1 - (now - hit.t) / HIT_MS : 0;
         const grade = !hit ? "" : hit.q >= s.rules.bar.perfect ? "PERFECT!" : hit.q >= s.rules.bar.good ? "Good" : "Miss";
         const hitColor = grade === "PERFECT!" ? "#ffd84a" : grade === "Good" ? "#5cc56a" : "#e2574c";
         const jolt = hit && !low.current ? (Math.random() - 0.5) * 10 * kick : 0; // the bar shakes on impact
-        const bw = TILE * 4, bh = 26, bx = nx + TILE / 2 - bw / 2 + jolt, by = ny - 44 + (hit && !low.current ? (Math.random() - 0.5) * 6 * kick : 0);
+        const bw = TILE * 4 * zoom, bh = 26 * zoom, bx = nx + TILE / 2 - bw / 2 + jolt, by = ny - 44 - (bh - 26) + (hit && !low.current ? (Math.random() - 0.5) * 6 * kick : 0);
         const c = hit ? hit.center : s.bar.center;
         ctx.fillStyle = "rgba(0,0,0,0.8)";
         ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
@@ -828,7 +839,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(bx + barPos(now) * bw - 3, by - 7, 6, bh + 14);
         }
-        if (!hit) hint("SPACE on the gold", nx + TILE / 2, by - 14);
+        if (!hit) hint("STRIKE! SPACE on the gold", nx + TILE / 2, by - 14);
       }
     }
     function shadow(sx: number, sy: number) { // a soft shadow under the feet
