@@ -18,14 +18,17 @@ This file loads every turn, so it stays short. More detail loads only when neede
 
 - **`master` is the game.** Its checkout `/Users/ellalbrys/Coding/coconut-capitalist` is where the owner runs `./play` and where work
   happens: edit, commit, the owner sees it live. No other branches or worktrees for normal work.
-- Only when two sessions must work at the same time may one use a short worktree branch, merged into `master` with `git merge --no-ff`
-  as soon as it is done, then deleted. Ask first.
+- Parallel sessions all share this checkout on `master` (no worktrees, no branches): the owner tests every change together, live.
 - The old Discord bot is in git history (tags `v2.0.x`, `pre-ai-original`); it comes back later as a companion.
 
 ## How to work (usage is tight)
 
-- Default model is Sonnet; Opus only for hard design. Do small changes (<= ~3 files) inline: no plan mode, no subagents. Delegate
-  (`worker`/`tester`/`writer`) only for large self-contained work, with the `delegate` skill.
+- **Lead + sessions.** The main chat is the design lead (Opus): it talks with the owner, designs, and sends each feature to its own
+  session (`start_session`, context "fresh", `use_worktree: false`, Haiku for mechanical work, Sonnet when judgment is needed). The
+  owner chats with those sessions directly; the lead does not relay or wait. Several run at once, but never two on the same files.
+- **Briefs are short** (~10-20 lines): goal, exact files, what done means, tests to run. A session touches only its brief's files,
+  commits only those files (`git add <files>`, never `-A`), switches no branch, and is archived when done.
+- Tiny changes (one or two edits) the lead just does inline.
 - For a new feature, ask the owner ONE design question before building; plan mode (write the plan, get approval) only for big features.
 - **The owner tests how the app plays** (`./play`). For UI layout, check it yourself cheaply: start `api-dev-alt` + `app-alt` from
   `.claude/launch.json` in the browser pane (if 8766 is taken, point the tab's `cococap.settings.apiUrl` at the port you got), log in with
