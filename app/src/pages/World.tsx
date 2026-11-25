@@ -740,15 +740,16 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
         ctx.fillText(text, x, y);
       };
       if (w.kind === "tree" && node) {
-        const n = s.rules.spots.count, span = TILE * 2, bw = span / n, left = nx + TILE / 2 - span / 2;
+        // a carousel: the spot the axe is on is the big bar in the centre, its neighbours are small bars either side (A / D moves along)
+        const n = s.rules.spots.count, span = TILE * 2, mid = nx + TILE / 2, by = ny + TILE + 6;
         const healed = ((now - s.nodesAt) / 1000) * s.rules.spots.recover;
-        for (let i = 0; i < n; i++) {
+        const drawSpot = (i: number, bx: number, bw: number, bh: number) => {
           const fresh = Math.min(1, (node.fresh?.[i] ?? 1) + healed);
-          const bx = left + i * bw, by = ny + TILE + 6;
+          const y = by + (14 - bh) / 2;
           ctx.fillStyle = "rgba(0,0,0,0.7)";
-          ctx.fillRect(bx + 1, by, bw - 2, 14);
+          ctx.fillRect(bx + 1, y, bw - 2, bh);
           ctx.fillStyle = fresh > 0.6 ? "#7cc65e" : fresh > 0.3 ? "#f2b705" : "#e2574c";
-          ctx.fillRect(bx + 3, by + 2, (bw - 6) * fresh, 10);
+          ctx.fillRect(bx + 3, y + 2, (bw - 6) * fresh, bh - 4);
           if (i === s.spot) { // the axe is here
             ctx.fillStyle = now < s.spotUntil ? "rgba(255,255,255,0.5)" : "#ffffff";
             ctx.strokeStyle = ctx.fillStyle;
@@ -758,6 +759,13 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
             ctx.moveTo(bx + bw / 2 - 8, by + 28); ctx.lineTo(bx + bw / 2 + 8, by + 28); ctx.lineTo(bx + bw / 2, by + 18);
             ctx.fill();
           }
+        };
+        drawSpot(s.spot, mid - span / 2, span, 14);
+        const small = TILE * 0.5, gap = 10;
+        for (const d of [-1, 1]) {
+          const i = s.spot + d;
+          if (i < 0 || i >= n) continue;
+          drawSpot(i, d < 0 ? mid - span / 2 - gap - small : mid + span / 2 + gap, small, 8);
         }
         hint("A ◂  SPACE chop  ▸ D", nx + TILE / 2, ny + TILE + 46);
       } else if (w.kind === "rock") {
