@@ -354,6 +354,11 @@ class CombatSkill(_Data):
     ramp_cap: float = Field(default=0, ge=0)  # ... up to this much, until the fight ends
     combo_gain: int = Field(default=0, ge=0)  # combo stacks gained per hit (gauntlets)
     combo_bonus: float = Field(default=0, ge=0)  # spends ALL combo stacks: +this share of damage per stack
+    # Tile combat (docs/plans/tile-combat.md): the tiles a skill hits, as (forward, side) offsets from the user, facing "forward";
+    # the pattern is rotated to the chosen facing. None = the default (self skills hit nothing, others the one tile in front).
+    pattern: list[tuple[int, int]] | None = None
+    move: int = Field(default=0, ge=0, le=5)  # the user dashes up to this many tiles forward first (stops at a wall or a unit)
+    charged: bool = False  # enemies: a big hit shown on the board for one turn before it lands
 
     _id = field_validator("id")(check_id)
 
@@ -449,6 +454,7 @@ class PlayerRules(_Data):
     base_defense: int = Field(ge=0)
     defense_per_level: int = Field(ge=0)
     speed: int = Field(ge=1)
+    move: int = Field(default=3, ge=0, le=9)  # tile combat: tiles you may walk before your skill
 
 
 class Encounter(_Data):
@@ -584,6 +590,11 @@ class CombatRules(_Data):
     crit_chance: int = Field(ge=0, le=100)
     crit_damage: float = Field(ge=1)
     max_rounds: int = Field(ge=1)  # a fight this long is a loss (stops stalemates)
+    board_width: int = Field(default=10, ge=3, le=20)  # tile combat: the single-battle board
+    board_height: int = Field(default=5, ge=3, le=20)
+    enemy_move: int = Field(default=2, ge=0, le=9)  # tiles a foe walks per turn
+    crit_press_min: float = Field(default=0.2, ge=0, le=1)  # a crit press below this quality adds nothing
+    block_cut: float = Field(default=0.75, ge=0, le=1)  # a perfect block press cuts a charged hit by this much
     player: PlayerRules
     skills: dict[str, CombatSkill]
     kits: dict[str, list[str]]  # only "default" (bare hands) -> skill ids, basic skill first

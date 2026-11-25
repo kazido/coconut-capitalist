@@ -8,6 +8,7 @@ import { go } from "../router";
 import type { Icon as IconData } from "../types";
 import { Icon } from "../ui/Icon";
 import { Key, useKeys } from "../ui/keys";
+import { Battle } from "./Battle";
 import { SceneMining } from "./SceneMining";
 import "../location.css";
 
@@ -22,6 +23,7 @@ export function Location({ id, onBanked, onLoggedOut, me }: { id: string; me?: u
   const [area, setArea] = useState<Area | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mining, setMining] = useState<string | null>(null); // the mine being worked
+  const [battle, setBattle] = useState<string | null>(null); // the combat zone being fought in (tile battle, pages/Battle.tsx)
   const [note, setNote] = useState<string | null>(null);
   const load = () => {
     const fail = (e: Error) => (e instanceof LoggedOut ? onLoggedOut() : setError(e.message));
@@ -32,17 +34,18 @@ export function Location({ id, onBanked, onLoggedOut, me }: { id: string; me?: u
 
   const rows = (area?.sections ?? []).flatMap((s) => s.locations.map((l) => ({ skill: s.skill, loc: l })));
   const open = (skill: string, l: Loc) => {
-    if (mining) return;
+    if (mining || battle) return;
     setNote(null);
     if (l.lock) return setNote(`${l.name}: ${l.lock}.`);
     if (skill === "mining") setMining(l.id);
+    else if (skill === "combat") setBattle(l.id);
     else if (skill === "fishing") go("fishing", l.id);
     else setNote(`${cap(skill)} is coming soon.`);
   };
   useKeys("Area", [
     ...rows.slice(0, 9).map((r, i) => ({ keys: [String(i + 1)], label: r.loc.name, run: () => open(r.skill, r.loc) })),
     { keys: ["m", "escape"], label: "Map", run: () => go("map") },
-  ], { active: !mining });
+  ], { active: !mining && !battle });
 
   if (!area) return <div class="page-pad"><div class="card muted">{error ?? "Looking around…"}</div></div>;
   let n = 0;
@@ -56,14 +59,14 @@ export function Location({ id, onBanked, onLoggedOut, me }: { id: string; me?: u
       <div class="menu-list">
         {area.sections.map((s) => (
           <section class="area-skill" key={s.skill}>
-            <h2 class="area-skill-name">{cap(s.skill)}{s.paused ? " (paused)" : ""}</h2>
+            <h2 class="area-skill-name">{cap(s.skill)}</h2>
             {s.locations.map((l) => {
               const key = ++n;
               const soon = SOON.has(s.skill);
               return (
                 <button class={`menu-row ${l.lock || soon ? "locked" : ""}`} key={l.id} onClick={() => open(s.skill, l)}>
                   <Icon art={l.art} icon={l.icon} size={40} />
-                  <span class="menu-label">{l.name}<small>{cap(s.skill)} {l.min_level}</small></span>
+                  <span class="menu-label">{l.name}<small>{s.skill === "combat" ? "Explore" : cap(s.skill)} {l.min_level}</small></span>
                   <span class="menu-state">{l.lock ?? (soon ? "Soon" : "")}</span>
                   {key <= 9 ? <Key k={String(key)} /> : <span />}
                 </button>
@@ -72,6 +75,11 @@ export function Location({ id, onBanked, onLoggedOut, me }: { id: string; me?: u
           </section>
         ))}
       </div>
+      {battle && (
+        <div class="menu-over">
+          <Battle zone={battle} onExit={(banked) => { setBattle(null); if (banked) onBanked(); }} onLoggedOut={onLoggedOut} />
+        </div>
+      )}
       {mining && (
         <div class="menu-over">
           <SceneMining location={mining} onBanked={onBanked} onLoggedOut={onLoggedOut} onExit={() => setMining(null)} rockEl={() => document.querySelector(".menu-over")} />

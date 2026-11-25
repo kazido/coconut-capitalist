@@ -1,4 +1,4 @@
-Status: approved design (owner interview 2026-11-25); slice 1 in progress
+Status: approved design (owner interview 2026-11-25); slice 1 built (single battle from Slime Hill's combat zones: services/tactics.py, api/tactics.py, pages/Battle.tsx); slices 2-4 not started
 
 # Tile combat
 

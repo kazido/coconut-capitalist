@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from cococap.api import auth, dev, fishing, islands, items, live, mining, player, areas, stations, world
+from cococap.api import auth, dev, fishing, islands, items, live, mining, player, areas, stations, tactics, world
 from cococap.errors import GameRuleError, NoToolError
 
 API_VERSION = 1  # bumped when a change would break an older client, so the client can say "please update"
@@ -43,7 +43,7 @@ def create_app(lifespan=None) -> FastAPI:
             content["no_tool"] = exc.skill
         return JSONResponse(status_code=400, content=content)
 
-    for router in (auth.router, player.router, items.router, mining.router, fishing.router, live.router, world.router, stations.router, islands.router, areas.router, dev.router):
+    for router in (auth.router, player.router, items.router, mining.router, fishing.router, live.router, world.router, stations.router, islands.router, areas.router, tactics.router, dev.router):
         app.include_router(router)
 
     @app.get("/health")

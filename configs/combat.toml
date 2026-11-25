@@ -5,6 +5,12 @@ defense_scale = 100  # damage = attack x skill power x 100 / (100 + defense)
 crit_chance = 15     # percent
 crit_damage = 1.5
 max_rounds = 150     # total turns (everyone's) before a fight counts as lost
+# Tile combat (docs/plans/tile-combat.md, services/tactics.py)
+board_width = 10
+board_height = 5
+enemy_move = 2       # tiles a foe walks per turn
+crit_press_min = 0.2 # a crit press worse than this adds no crit damage
+block_cut = 0.75     # a perfect block press cuts a charged hit by this much
 
 # Explore: how likely a fight is to have 1, 2, 3 or 4 foes (relative weights, cut at the zone's max_foes). Each extra foe adds a lot
 # of incoming damage, so big groups are rare: at a zone's opening level 1 foe is easy, 2 is a fight, 3 is a real risk.
@@ -18,6 +24,7 @@ attack_per_level = 1
 base_defense = 10
 defense_per_level = 1
 speed = 100
+move = 3                          # tile combat: tiles you may walk before your skill
 
 # --- skills -------------------------------------------------------------------------------------------------------
 [skills.bone_strike]
@@ -35,6 +42,7 @@ name = "Slash"
 description = "A clean cut. Builds rage."
 power = 1.0
 gain = 10
+pattern = [[1, 0]]  # the tile in front
 
 [skills.cleave]
 name = "Cleave"
@@ -43,6 +51,7 @@ power = 0.7
 target = "all_enemies"
 cooldown = 2
 gain = 10
+pattern = [[1, -1], [1, 0], [1, 1]]  # a wide arc: three tiles in front
 
 [skills.guard_break]
 name = "Guard Break"
@@ -51,6 +60,15 @@ power = 1.3
 cooldown = 4
 gain = 15
 effects = [{ kind = "defense_down", turns = 2, value = 0.5 }]
+pattern = [[1, 0], [2, 0]]  # a line of two
+
+[skills.lunge]
+name = "Lunge"
+description = "Dash two tiles forward and stab the tile in front."
+power = 1.1
+cooldown = 2
+pattern = [[1, 0]]
+move = 2
 
 [skills.guard_stance]
 name = "Guard Stance"
@@ -80,6 +98,7 @@ description = "Move faster for 2 turns and take a step toward your next turn."
 target = "self"
 cooldown = 4
 effects = [{ kind = "speed_up", on = "self", turns = 2, value = 0.3 }, { kind = "meter", on = "self", value = 0.3 }]
+move = 3  # a pure dash: three tiles forward
 
 [skills.brace]
 name = "Brace"
@@ -117,6 +136,7 @@ description = "A furious finisher. Spends rage."
 power = 2.2
 cooldown = 2
 cost = 50
+pattern = [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, -1], [-1, 0], [-1, 1]]  # all 8 tiles around you
 
 [skills.quick_shot]
 name = "Quick Shot"
@@ -841,6 +861,7 @@ name = "Armor Slam"
 power = 1.6
 cooldown = 3
 effects = [{ kind = "stun", chance = 40 }]
+charged = true
 
 [skills.rattle]
 name = "Bone Rattle"
@@ -860,6 +881,7 @@ name = "Death Knell"
 description = "A huge blow. Brace, or be ready to take it."
 power = 3.0
 cooldown = 5
+charged = true
 
 [skills.grave_chill]
 name = "Grave Chill"
@@ -1001,7 +1023,7 @@ description = "Guard builds when you are hit or Brace; spend it on defensive and
 [weapons.sword]
 name = "Sword"
 description = "Generic damage output, a nice blend of single target and AOE damage."
-kit = [{ skill = "slash", level = 0, tier = 1 }, { skill = "cleave", level = 0, tier = 1 }, { skill = "guard_stance", level = 0, tier = 1 }, { skill = "berserk", level = 0, tier = 1 }, { skill = "expose", level = 6, tier = 3 }, { skill = "guard_break", level = 10, tier = 5 }, { skill = "quick_step", level = 15, tier = 7 }, { skill = "rampage", level = 20, tier = 8 }]
+kit = [{ skill = "slash", level = 0, tier = 1 }, { skill = "cleave", level = 0, tier = 1 }, { skill = "guard_stance", level = 0, tier = 1 }, { skill = "lunge", level = 0, tier = 1 }, { skill = "expose", level = 6, tier = 3 }, { skill = "guard_break", level = 10, tier = 5 }, { skill = "quick_step", level = 15, tier = 7 }, { skill = "rampage", level = 20, tier = 8 }]
 
 [weapons.battleaxe]
 name = "Battle Axe"

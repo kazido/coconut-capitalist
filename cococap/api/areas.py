@@ -51,9 +51,6 @@ async def area_page(area_id: str, player: Player = Depends(current_user)) -> dic
     here = idx == st.current
     sections = []
     for skill in dict.fromkeys(area.skills):  # (in areas.toml order, once each)
-        if skill == "combat":
-            sections.append({"skill": skill, "paused": True, "gate": None, "locations": []})
-            continue
         gate = await areas.gate_problem(player.user, skill, reg)
         level = await areas.skill_level(player.user, skill)
         locs = []

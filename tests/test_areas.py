@@ -249,6 +249,6 @@ async def test_area_page_lists_only_the_skills_the_area_hosts_with_its_locations
         for area in reg.areas.areas:
             page = (await c.get(f"/areas/{area.id}", headers=auth)).json()
             assert [s["skill"] for s in page["sections"]] == list(dict.fromkeys(area.skills))
-            assert all(s["paused"] == (s["skill"] == "combat") for s in page["sections"])
+            assert not any(s["paused"] for s in page["sections"])  # (combat is on again: tile battles)
         first = (await c.get(f"/areas/{reg.areas.areas[0].id}", headers=auth)).json()
         assert "mining" not in {s["skill"] for s in first["sections"]} or "mining" in reg.areas.areas[0].skills
