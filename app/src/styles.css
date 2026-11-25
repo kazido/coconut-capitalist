@@ -695,8 +695,8 @@ select { padding-right: 30px; background-position: right 8px center; }
 .sidebar .setting { padding: var(--s2); }
 .sidebar .tools { padding: var(--s3); }
 
-/* the detail panel: attached to the sidebar's right edge, over the game */
-.detail-panel { position: fixed; z-index: 29; top: 58px; bottom: 0; left: 400px; width: 360px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); box-sizing: border-box;
+/* the detail panel: attached to the sidebar's right edge, over the game. Absolute inside the sidebar (not fixed), so it slides in and out with it as one unit. */
+.detail-panel { position: absolute; z-index: 29; top: 0; bottom: 0; left: calc(100% + 4px); width: 360px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3); box-sizing: border-box;
   background: var(--bg); border-right: 4px solid var(--c0); box-shadow: var(--shadow-3); overflow: hidden; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; height: 40px; flex: none; }
 .detail-head h2 { margin: 0; font-size: var(--t-md); }
