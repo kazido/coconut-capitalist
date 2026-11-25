@@ -1,6 +1,6 @@
-// The inventory (a menu tab): a slim rail of categories on the left, a roomy grid of small item cards in the middle, the selected
-// item's card on the right. Search and sort sit above the grid. Quality stars are drawn on the art (never in names); T5 and up get a
-// calm ring. Keys: arrows move, 1-9 pick a category, / searches, O changes the sort, S sells (with a confirm).
+// The inventory (a menu tab): a filter menu (by skill / kind), search and sort above a tidy grid of square tiles,
+// and the selected item's card on the right. Quality stars are drawn on the art (never in names); T5 and up get a
+// calm ring. Keys: arrows move, F opens the filter, 1-9 pick a category, / searches, O changes the sort, S sells (with a confirm).
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { get, LoggedOut } from "../api";
 import { go } from "../router";
@@ -50,6 +50,8 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   const [sort, setSort] = useState("rarity");
   const [error, setError] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
+  const [open, setOpen] = useState(false); // the filter menu
+  const menu = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
 
@@ -65,6 +67,14 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
     return c;
   }, [items]);
   const rail = [ALL, ...CATEGORIES.filter((c) => counts[c.id])];
+
+  const active = rail.find((c) => c.id === cat) ?? ALL;
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!menu.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -90,6 +100,8 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
     { keys: ["arrowup"], label: "Move", run: () => move(-columns()), repeat: true, hidden: true },
     { keys: ["arrowdown"], label: "Move", run: () => move(columns()), repeat: true, hidden: true },
     { keys: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], label: "Pick a category", run: (e) => { const c = rail[Number(e.key) - 1]; if (c) setCat(c.id); } },
+    { keys: ["f"], label: "Filter", run: () => setOpen((o) => !o) },
+    { keys: ["escape"], label: "Close the filter", run: () => setOpen(false), hidden: true },
     { keys: ["/"], label: "Search", run: () => searchBox.current?.focus() },
     { keys: ["o"], label: "Change the sort", run: () => setSort(SORTS[(SORTS.findIndex((s) => s.id === sort) + 1) % SORTS.length].id) },
     { keys: ["s"], label: "Sell the selected item", run: () => current && setSelling(true) },
@@ -100,32 +112,42 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
 
   return (
     <div class="inv">
-      <nav class="inv-rail" aria-label="Categories">
-        {rail.map((c, n) => (
-          <button class={`inv-rail-btn ${cat === c.id ? "on" : ""}`} onClick={() => setCat(c.id)} title={`${c.label} (${n + 1})`}>
-            <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={28} />
-            <span class="inv-rail-label">{c.label}</span>
-            <span class="inv-rail-count num">{counts[c.id]}</span>
-          </button>
-        ))}
-      </nav>
-
       <section class="inv-main">
         <header class="inv-bar">
+          <div class="inv-filter" ref={menu}>
+            <button class={`inv-filter-btn ${open ? "on" : ""}`} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}>
+              <Icon art={active.art} icon={{ url: null, text: active.glyph }} size={20} />
+              <span>{active.label}</span>
+              <span class="muted num">{counts[active.id] ?? 0}</span>
+              <span class="inv-caret">▾</span>
+              <Key k="f" />
+            </button>
+            {open && (
+              <div class="inv-menu card pop" role="menu">
+                {rail.map((c, n) => (
+                  <button class={`inv-menu-row ${cat === c.id ? "on" : ""}`} role="menuitem" onClick={() => { setCat(c.id); setOpen(false); }}>
+                    <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={22} />
+                    <span class="inv-menu-label">{c.label}</span>
+                    <span class="muted num">{counts[c.id]}</span>
+                    <span class="inv-menu-key muted">{n + 1}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <label class="inv-search">
-            <input ref={searchBox} placeholder="Search your pack" value={search} onInput={(e) => setSearch(e.currentTarget.value)}
+            <input ref={searchBox} placeholder="Search" value={search} onInput={(e) => setSearch(e.currentTarget.value)}
               onKeyDown={(e) => {
                 // Esc / Enter leave the box (back to the arrow keys) instead of leaving the page
                 if (e.key === "Escape" || e.key === "Enter") { e.stopPropagation(); e.currentTarget.blur(); }
               }} />
             <Key k="/" />
           </label>
-          <div class="inv-sort" role="radiogroup" aria-label="Sort">
-            {SORTS.map((s) => (
-              <button class={`inv-sort-btn ${sort === s.id ? "on" : ""}`} role="radio" aria-checked={sort === s.id} onClick={() => setSort(s.id)}>{s.label}</button>
-            ))}
-            <Key k="o" />
-          </div>
+          <label class="inv-sort">
+            <select value={sort} onChange={(e) => setSort(e.currentTarget.value)} aria-label="Sort">
+              {SORTS.map((s) => <option value={s.id}>Sort: {s.label}</option>)}
+            </select>
+          </label>
         </header>
         <div class="inv-summary muted small">
           {shown.length} {shown.length === 1 ? "item" : "items"} · worth <b class="num">{worth.toLocaleString()}</b> bits
@@ -137,9 +159,8 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
             {shown.map((item) => (
               <button class={`inv-item tier-${item.rarity} ${item.rarity >= 5 ? "high" : ""} ${item.id === current?.id ? "selected" : ""}`}
                 onClick={() => pick(item)} role="option" aria-selected={item.id === current?.id} title={`${item.name} (T${item.rarity})`}>
-                <ItemIcon item={item} size={48} />
+                <ItemIcon item={item} size={52} />
                 <span class="inv-item-qty num">{(item.quantity ?? 0).toLocaleString()}</span>
-                <span class="inv-item-name">{item.name}</span>
               </button>
             ))}
           </div>
