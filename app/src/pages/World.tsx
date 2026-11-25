@@ -650,37 +650,51 @@ export function World({ active = true, onBanked, onLoggedOut }: { active?: boole
     if (w && w.kind !== "fish" && !s.path.length) {
       const nx = w.at[0] * TILE - cx, ny = w.at[1] * TILE - cy;
       const node = s.nodes.get(k(...w.at));
+      // big enough to read at a glance: the bars sit under/over the node, with the keys to press written beside them
+      const hint = (text: string, x: number, y: number) => {
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(0,0,0,0.75)";
+        ctx.fillText(text, x + 1, y + 1);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(text, x, y);
+      };
       if (w.kind === "tree" && node) {
-        const n = s.rules.spots.count, bw = (TILE - 8) / n;
+        const n = s.rules.spots.count, span = TILE * 2, bw = span / n, left = nx + TILE / 2 - span / 2;
         const healed = ((now - s.nodesAt) / 1000) * s.rules.spots.recover;
         for (let i = 0; i < n; i++) {
           const fresh = Math.min(1, (node.fresh?.[i] ?? 1) + healed);
-          const bx = nx + 4 + i * bw, by = ny + TILE + 6;
-          ctx.fillStyle = "rgba(0,0,0,0.6)";
-          ctx.fillRect(bx + 1, by, bw - 2, 7);
+          const bx = left + i * bw, by = ny + TILE + 6;
+          ctx.fillStyle = "rgba(0,0,0,0.7)";
+          ctx.fillRect(bx + 1, by, bw - 2, 14);
           ctx.fillStyle = fresh > 0.6 ? "#7cc65e" : fresh > 0.3 ? "#f2b705" : "#e2574c";
-          ctx.fillRect(bx + 2, by + 1, (bw - 4) * fresh, 5);
+          ctx.fillRect(bx + 3, by + 2, (bw - 6) * fresh, 10);
           if (i === s.spot) { // the axe is here
             ctx.fillStyle = now < s.spotUntil ? "rgba(255,255,255,0.5)" : "#ffffff";
+            ctx.strokeStyle = ctx.fillStyle;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(bx, by - 1, bw, 16);
             ctx.beginPath();
-            ctx.moveTo(bx + bw / 2 - 5, by + 15); ctx.lineTo(bx + bw / 2 + 5, by + 15); ctx.lineTo(bx + bw / 2, by + 9);
+            ctx.moveTo(bx + bw / 2 - 8, by + 28); ctx.lineTo(bx + bw / 2 + 8, by + 28); ctx.lineTo(bx + bw / 2, by + 18);
             ctx.fill();
           }
         }
+        hint("A ◂  SPACE chop  ▸ D", nx + TILE / 2, ny + TILE + 46);
       } else if (w.kind === "rock") {
-        const bw = TILE * 1.6, bx = nx + TILE / 2 - bw / 2, by = ny - 18;
+        const bw = TILE * 2.6, bh = 16, bx = nx + TILE / 2 - bw / 2, by = ny - 30;
         const c = s.bar.center;
-        ctx.fillStyle = "rgba(0,0,0,0.7)";
-        ctx.fillRect(bx - 2, by - 2, bw + 4, 12);
+        ctx.fillStyle = "rgba(0,0,0,0.75)";
+        ctx.fillRect(bx - 3, by - 3, bw + 6, bh + 6);
         ctx.fillStyle = "#3d4651";
-        ctx.fillRect(bx, by, bw, 8);
+        ctx.fillRect(bx, by, bw, bh);
         const good = BAR_HALF * (1 - s.rules.bar.good), perfect = BAR_HALF * (1 - s.rules.bar.perfect);
         ctx.fillStyle = "#5cc56a";
-        ctx.fillRect(bx + (c - good) * bw, by, good * 2 * bw, 8);
+        ctx.fillRect(bx + (c - good) * bw, by, good * 2 * bw, bh);
         ctx.fillStyle = "#ffd84a";
-        ctx.fillRect(bx + (c - perfect) * bw, by, Math.max(2, perfect * 2 * bw), 8);
+        ctx.fillRect(bx + (c - perfect) * bw, by, Math.max(3, perfect * 2 * bw), bh);
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(bx + barPos(now) * bw - 1.5, by - 3, 3, 14);
+        ctx.fillRect(bx + barPos(now) * bw - 2.5, by - 6, 5, bh + 12);
+        hint("SPACE on the gold", nx + TILE / 2, by - 12);
       }
     }
     // chips and sparks: a little gravity, then gone
