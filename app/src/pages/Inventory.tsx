@@ -100,8 +100,8 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
   return (
     <div class="inv">
       <nav class="inv-rail" aria-label="Categories">
-        {rail.map((c, n) => (
-          <button class={`inv-rail-btn ${active?.id === c.id ? "on" : ""}`} onClick={() => setCat(c.id)} title={`${c.label} (${n + 1})`}>
+        {rail.map((c) => (
+          <button class={`inv-rail-btn ${active?.id === c.id ? "on" : ""}`} onClick={() => setCat(c.id)} title={c.label}>
             <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={30} />
             <span class="inv-rail-label">{c.label}</span>
           </button>
