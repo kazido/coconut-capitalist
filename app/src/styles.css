@@ -251,7 +251,10 @@ button.primary .key { color: var(--accent-ink); background: rgba(255, 255, 255, 
 .low-effects .gauge.hot { animation: none; }
 @keyframes pulse { 50% { box-shadow: 0 0 16px rgba(226, 87, 76, 0.5); } }
 
-.strike-bar { width: 100%; height: 58px; display: block; }
+/* Hidden between quick strikes (it keeps its slot so the panel does not jump). Inside a window it zooms in over the panel. */
+.strike-bar { width: 100%; height: 58px; display: block; visibility: hidden; position: relative; z-index: 2;
+  transform: scale(1); transition: transform 180ms ease-out; }
+.strike-bar.open { visibility: visible; transform: scale(1.18); }
 .controls { display: flex; gap: var(--s2); flex-wrap: wrap; justify-content: center; }
 .haul { background: rgba(22, 29, 29, 0.85); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 

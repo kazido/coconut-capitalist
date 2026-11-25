@@ -10,7 +10,9 @@ import type { AheadCell, DugCell, Item, MineEvent, MineState, Run, Site, Summary
 import { ItemChip, ItemIcon } from "../ui/Icon";
 import { KeyButton, useKeys } from "../ui/keys";
 import { floatUp, shake } from "../ui/motion";
-import { StrikeBar } from "./StrikeBar";
+import { QTE_CHANCE, StrikeBar, type StrikeControl } from "./StrikeBar";
+
+const MAX_QUEUED = 8; // presses waiting for the server; a spammer's extra presses wait their turn instead of vanishing
 
 const FEEL: Record<string, { label: string; glyph: string }> = {
   soft: { label: "Soft rock", glyph: "" },
@@ -54,15 +56,15 @@ const HOW_TO = (
   <>
     <p>Dig down row by row and bring ore back up. Harder rock holds better ore but adds more <b>pressure</b>; pressure means a
       collapse, and a collapse loses what you carry. Leave before it caves in, or push on for the vault at the bottom.</p>
-    <p>Every dig is a <b>strike</b>: press <b>Space</b> while the marker is in the gold. The marker stops where you struck and shows how
-      it landed. A Perfect strike adds the least pressure.</p>
+    <p>Now and then a dig opens a <b>quick strike</b>: the bar zooms in and slows down for a second. Keep pressing <b>Space</b>; each
+      press digs, and a press while the marker is in the gold is a strike. A Perfect strike adds the least pressure.</p>
   </>
 );
 
 const KEYS: SceneKey[] = [
   { k: "a", label: "Move left" },
   { k: "d", label: "Move right" },
-  { k: "space", label: "Dig (strike)" },
+  { k: "space", label: "Dig" },
   { k: "r", label: "Brace" },
   { k: "b", label: "Bomb" },
   { k: "p", label: "Ping" },
@@ -77,7 +79,8 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
   const busy = useRef(false);
-  const strike = useRef<{ press: () => number | null }>({ press: () => null });
+  const strike = useRef<StrikeControl>({ press: () => 0, open: () => {} });
+  const digs = useRef<number[]>([]); // the qualities of presses still waiting to go to the server
   const bridge = useRef<Record<string, number>>({ danger: 0, lanternX: 0.5, lanternY: 0.35 });
   const live = useRef<HTMLDivElement>(null);
   const { lowEffects } = useSettings();
@@ -100,36 +103,65 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
     setTimeout(() => setToasts((t) => t.filter((x) => !fresh.some((f) => f.id === x.id))), 3500);
   };
 
+  /** Applies a server reply: the new state, the toast, the finds rising from the tile dug, and banking. */
+  const settle = (next: MineState, picked: Element | null | undefined) => {
+    setState(next);
+    const event = next.event;
+    if (event) {
+      toast(describe(event));
+      // "+2 Iron Ore" rises from the tile you dug
+      event.found?.forEach((item, i) => setTimeout(() => picked && floatUp(`+${item.quantity ?? 1} ${item.name}`, picked,
+        { color: item.rarity >= 5 ? `var(--r${item.rarity})` : undefined, big: item.rarity >= 5 }), i * 160));
+      if (event.collapsed) shake(live.current, 10);
+    }
+    if (next.run?.finished) onBanked();
+  };
+
   const act = useCallback(async (path: string, body: unknown = {}) => {
-    if (busy.current) return; // one action at a time: a held key must not dig twice
+    if (busy.current) return; // one action at a time
     busy.current = true;
     setError(null);
     const picked = live.current?.querySelector(".shaft-row.current .tile.picked") ?? live.current;
     try {
-      const next = await post<MineState>(path, body);
-      setState(next);
-      const event = next.event;
-      if (event) {
-        toast(describe(event));
-        // "+2 Iron Ore" rises from the tile you dug
-        event.found?.forEach((item, i) => setTimeout(() => picked && floatUp(`+${item.quantity ?? 1} ${item.name}`, picked,
-          { color: item.rarity >= 5 ? `var(--r${item.rarity})` : undefined, big: item.rarity >= 5 }), i * 160));
-        if (event.collapsed) shake(live.current, 10);
-      }
-      if (next.run?.finished) onBanked();
+      settle(await post<MineState>(path, body), picked);
     } catch (e) {
       fail(e);
     } finally {
       busy.current = false;
+      if (digs.current.length) void drain(); // presses that came in while this was on its way
     }
   }, [onBanked]);
 
+  // Every press digs, one request at a time, in order. A press that lands while a request is on its way waits in the queue
+  // rather than being dropped, so a spammer's presses all count.
+  const drain = async () => {
+    if (busy.current) return; // act() drains the queue when it finishes
+    busy.current = true;
+    setError(null);
+    try {
+      while (digs.current.length) {
+        const quality = digs.current.shift() ?? 0;
+        const picked = live.current?.querySelector(".shaft-row.current .tile.picked") ?? live.current;
+        const next = await post<MineState>("/mining/dig", { strike: Math.round(quality * 1000) / 1000 });
+        settle(next, picked);
+        if (next.run?.finished) { digs.current = []; break; } // the run is over: the rest of the presses have nothing to dig
+      }
+    } catch (e) {
+      digs.current = [];
+      fail(e);
+    } finally {
+      busy.current = false;
+    }
+  };
+
   const start = () => act("/mining/start", { location: site || null });
   const dig = () => {
-    if (busy.current) return;
+    // The press is judged now, against the marker as it is, so a quick strike counts from the moment of the press.
     const quality = strike.current.press();
-    if (quality === null) return; // the marker is still showing the last strike
-    act("/mining/dig", { strike: Math.round(quality * 1000) / 1000 });
+    if (Math.random() < QTE_CHANCE) strike.current.open(); // this press is a plain dig; the window is for the next ones
+    digs.current.push(quality);
+    if (digs.current.length > MAX_QUEUED) digs.current.shift();
+    void drain();
   };
 
   const run = state?.run;
@@ -211,7 +243,7 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
 }
 
 /** The strike bar, paused with the scene. */
-function Strike({ run, control }: { run: Run; control: { press: () => number | null } }) {
+function Strike({ run, control }: { run: Run; control: StrikeControl }) {
   const { paused } = useScene();
   return <StrikeBar spot={run.strike.window} seconds={run.strike.seconds} control={control} paused={paused} />;
 }
