@@ -25,6 +25,25 @@ and "the world is home". Next: the list at the bottom.
 - Dungeons later use the same grid for tile-based attacks (no free hitboxes).
 - The painted island scene (`app-islands.md`) is a Dev-page test; its Tab menu and docked chat stay.
 
+## Next (PROPOSED, 2026-11-25): each skill gets its own key game (replaces the beat ring)
+Owner's design: every action starts with a click on the node (you walk up and engage it); then keys make it interesting. A slow
+auto-swing keeps working while you only chat; keys are much faster. Crits are pure luck (a chance per hit, tools/stats raise it) with
+big, bouncy feedback (squash, chips/sparks, a shake, a big number). The beat ring, `timing_bonus` and `good_from` go.
+
+- **Foraging: mash Space, move the axe.** Each Space is a chop. The trunk has 3 spots (left, middle, right) with wear bars: every chop
+  wears the spot it hits (damage falls off steeply), worn spots recover slowly; A / D moves the axe to the next spot (a short pause),
+  where it hits full again. Server: the node keeps the 3 spots' wear; `act` takes the spot; damage = axe power x the spot's freshness;
+  a cap on hits per second (mashing can't outrun it).
+- **Mining: a small timing bar per swing.** A bar appears over the rock with a marker sweeping across and a window; Space when the marker
+  is in the window. The tighter, centred zone does more (1, 2 or 3 hits' worth); easy windows so it grinds well. The app reports a
+  quality the server clamps (the skill-check rule); the auto-swing is a plain 1-hit swing. Rock and ore get more hits to make room.
+- **Fishing: cast, wait, then a short combo.** Click the water: a quick cast and a short wait; on the bite, Space hooks it and the fish's
+  reel shows (its real pattern from the cast: Left, Right, Reel = Space, and ❓ steps for tougher fish). Press them in order before the
+  time runs out; the rod's slack forgives a slip or two. The server replays the presses with `Cast.press` and lands it with
+  `fishing.land`. Swirls still open the full fight.
+- Config (`configs/world.toml`): auto-swing seconds, hits-per-second cap, spot wear/recovery, the bar's windows, crit chance and
+  multiplier, combo seconds per step. Tests: spot wear and the move, the bar's quality clamp, the combo landing and failing, crits.
+
 ## Built: the world is home
 The app opens on the island (`World` is always mounted in `App.tsx`); every other page is a panel over it (fades in and out), the full
 scenes (fishing fight, old mine, editor) cover it; Esc goes back. The Map page is the sea map (`/sea`, `/sea/sail`).
