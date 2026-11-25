@@ -1,10 +1,11 @@
-// Sound effects (Minifantasy Dungeon SFX, converted to small .m4a in public/sfx). One call: `sfx("hit")`. Silent when the Sound
+// Sound effects (Minifantasy Dungeon SFX and the pixel art pack chop, converted to small .m4a in public/sfx). One call: `sfx("hit")`. Silent when the Sound
 // setting is off. The clips are decoded once into memory and played through Web Audio, so a sound starts the instant it is asked
 // for, even ten times a second (an <audio> element copy re-opens the file every time and lags behind fast chopping).
 import { settings } from "./settings";
 
 const FILES = {
-  hit: ["hit_1", "hit_2", "hit_3"], // a strike landing on a tree or rock (one picked at random)
+  hit: ["hit_1", "hit_2", "hit_3"], // a strike landing on a rock (one picked at random)
+  chop: ["chop"], // an axe bite into a tree (pitch varies a little each time, so a run of chops doesn't sound identical)
   miss: ["miss"], // a whiff
   loot: ["loot"], // items land in the pack
   rare: ["rare"], // a rare find (the chest)
@@ -43,13 +44,15 @@ if (typeof window !== "undefined") {
   for (const ev of ["pointerdown", "keydown"] as const) window.addEventListener(ev, () => { start(); void ctx?.resume(); }, { once: false, passive: true });
 }
 
-export function sfx(name: Sfx): void {
+/** `varyPitch`: play a little higher or lower each time (about a semitone either way), so repeated sounds don't sound copied. */
+export function sfx(name: Sfx, varyPitch = false): void {
   if (!settings().sound || !ctx || !master || ctx.state !== "running") return;
   const options = FILES[name];
   const buf = buffers.get(options[Math.floor(Math.random() * options.length)]);
   if (!buf) return;
   const src = ctx.createBufferSource();
   src.buffer = buf;
+  if (varyPitch) src.playbackRate.value = 0.94 + Math.random() * 0.12;
   src.connect(master);
   src.start();
 }
