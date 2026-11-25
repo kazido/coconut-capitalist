@@ -4,14 +4,53 @@
     {
       "name": "api-dev",
       "runtimeExecutable": "env",
-      "runtimeArgs": ["DATABASE_PATH=data/dev.db", "/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python", "-m", "cococap.api"],
+      "runtimeArgs": [
+        "DATABASE_PATH=data/dev.db",
+        "/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python",
+        "-m",
+        "cococap.api"
+      ],
       "port": 8765
     },
     {
       "name": "app",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "app", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "app",
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "api-dev-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DATABASE_PATH=data/dev.db",
+        "API_PORT=8766",
+        "API_CORS_ORIGINS=http://localhost:5174,http://127.0.0.1:5174,http://localhost:5175,http://127.0.0.1:5175",
+        "/Users/ellalbrys/Coding/coconut-capitalist/.venv/bin/python",
+        "-m",
+        "cococap.api"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "app-alt",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_API_URL=http://127.0.0.1:8766",
+        "npm",
+        "--prefix",
+        "app",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5174"
+      ],
+      "port": 5174
     }
   ]
 }

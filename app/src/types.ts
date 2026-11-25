@@ -11,8 +11,32 @@ export interface Item {
   rarity: number;
   category: string;
   icon: Icon;
+  art: string[]; // bundled art names, best first (app/public/art); `icon` is the fallback
   rare: number; // 0 plain, 1 rare, 2 super rare (cococap/ui/flair.py)
+  stars: number; // quality 0-3
+  skill: string | null;
+  value: number; // base sell price (0 = can't be sold)
   quantity?: number;
+}
+
+export interface InfoLine {
+  kind: string; // "mining", "fishing", "foraging", "farming", "combat", "shop", "craft", "quest", "ship", "upgrade", "other"
+  text: string;
+}
+
+export interface ItemDetail {
+  item: Item;
+  description: string;
+  wiki: string;
+  rarity_name: string;
+  sell_price: number;
+  sell_bonuses: InfoLine[];
+  sources: InfoLine[];
+  uses: InfoLine[];
+  quest: boolean;
+  sellable: boolean;
+  sell_here: number; // one, here, with the area bonus and haggling
+  shop_problem: string | null;
 }
 
 export interface Skill {
@@ -29,6 +53,16 @@ export interface Me {
   tokens: number;
   luckbucks: number;
   skills: Skill[];
+  area: Area;
+}
+
+export interface Area {
+  id: string;
+  name: string;
+  icon: Icon;
+  art: string[];
+  description: string;
+  skills: string[];
 }
 
 export interface Site {

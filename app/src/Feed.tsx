@@ -1,18 +1,30 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { liveUrl } from "./api";
-import { Icon } from "./Icon";
+import { ItemIcon } from "./ui/Icon";
+import { Key, useKeys } from "./ui/keys";
 import type { LiveEvent } from "./types";
 
 type Line = Extract<LiveEvent, { type: "chat" | "drop" }>;
 
-/** Chat + everyone's rare drops, live. Reconnects by itself if the server restarts. */
-export function Feed({ me, onLoggedOut }: { me: string; onLoggedOut: () => void }) {
+/**
+ * Chat + everyone's rare drops, live, in a drawer on the right (Tab opens and closes it). It stays connected while closed, so the
+ * top bar can count what you missed. Reconnects by itself if the server restarts.
+ */
+export function Feed({ me, open, onClose, onUnread, onLoggedOut }: {
+  me: string; open: boolean; onClose: () => void; onUnread: () => void; onLoggedOut: () => void;
+}) {
   const [lines, setLines] = useState<Line[]>([]);
   const [online, setOnline] = useState<string[]>([]);
   const [connected, setConnected] = useState(false);
   const [text, setText] = useState("");
   const socket = useRef<WebSocket | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const unread = useRef(onUnread);
+  unread.current = onUnread;
+
+  useKeys("Chat", [{ keys: ["escape"], label: "Close chat", run: onClose, inInputs: true }], { active: open });
+  useEffect(() => { if (open) setTimeout(() => input.current?.focus(), 50); else input.current?.blur(); }, [open]);
 
   useEffect(() => {
     let stopped = false;
@@ -30,7 +42,10 @@ export function Feed({ me, onLoggedOut }: { me: string; onLoggedOut: () => void 
         const event = JSON.parse(m.data) as LiveEvent;
         if (event.type === "history") setLines(event.events.filter((e): e is Line => e.type === "chat" || e.type === "drop"));
         else if (event.type === "presence") setOnline(event.online);
-        else setLines((l) => [...l, event].slice(-100));
+        else {
+          setLines((l) => [...l, event].slice(-100));
+          unread.current();
+        }
       };
     };
     connect();
@@ -47,10 +62,13 @@ export function Feed({ me, onLoggedOut }: { me: string; onLoggedOut: () => void 
   };
 
   return (
-    <aside class="feed card">
+    <aside class={`feed drawer ${open ? "open" : ""}`} aria-hidden={!open}>
       <div class="row spread">
-        <h3>💬 Island chat</h3>
-        <span class={`dot ${connected ? "on" : ""}`} title={connected ? "Connected" : "Reconnecting…"} />
+        <h3 class="display">Island chat</h3>
+        <div class="row">
+          <span class={`dot ${connected ? "on" : ""}`} title={connected ? "Connected" : "Reconnecting…"} />
+          <button class="ghost small" onClick={onClose}>Close <Key k="tab" /></button>
+        </div>
       </div>
       <div class="muted small">{online.length} online: {online.join(", ") || "nobody"}</div>
       <div class="feed-lines" ref={list}>
@@ -60,13 +78,13 @@ export function Feed({ me, onLoggedOut }: { me: string; onLoggedOut: () => void 
             <div class={`line ${l.name === me ? "mine" : ""}`}><b>{l.name}</b> {l.text}</div>
           ) : (
             <div class={`line drop level-${l.level}`}>
-              <Icon icon={l.item.icon} size={18} /> <b>{l.name}</b> found {l.item.quantity ?? ""} <b>{l.item.name}</b>{l.level >= 2 ? "!!" : "!"}
+              <ItemIcon item={l.item} size={28} /> <b>{l.name}</b> found {l.item.quantity ?? ""} <b>{l.item.name}</b>{l.level >= 2 ? "!!" : "!"}
             </div>
           ),
         )}
       </div>
       <form class="row" onSubmit={send}>
-        <input value={text} maxLength={300} placeholder="Say something" onInput={(e) => setText(e.currentTarget.value)} />
+        <input ref={input} tabIndex={open ? 0 : -1} value={text} maxLength={300} placeholder="Say something" onInput={(e) => setText(e.currentTarget.value)} />
         <button class="primary small">Send</button>
       </form>
     </aside>

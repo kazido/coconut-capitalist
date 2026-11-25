@@ -1,8 +1,16 @@
+// The mine (the Discord rules, played with keys). Phase 1 replaces it with the Delve scene (scenes/mining/); until then it already
+// sits in the shared scene frame with the lantern backdrop, and its strike bar freezes to show how each strike landed.
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { get, LoggedOut, post } from "./api";
-import { Icon, ItemChip } from "./Icon";
+import { get, LoggedOut, post } from "../api";
+import { PhaserView } from "../scenes/PhaserView";
+import { mineBackdrop } from "../scenes/mine/MineBackdrop";
+import { type SceneKey, SceneFrame, useScene } from "../scenes/SceneFrame";
+import { useSettings } from "../settings";
+import type { AheadCell, DugCell, Item, MineEvent, MineState, Run, Site, Summary } from "../types";
+import { ItemChip, ItemIcon } from "../ui/Icon";
+import { KeyButton, useKeys } from "../ui/keys";
+import { floatUp, shake } from "../ui/motion";
 import { StrikeBar } from "./StrikeBar";
-import type { AheadCell, DugCell, Item, MineEvent, MineState, Run, Site, Summary } from "./types";
 
 const FEEL: Record<string, { label: string; glyph: string }> = {
   soft: { label: "Soft rock", glyph: "" },
@@ -42,6 +50,25 @@ function describe(e: MineEvent): string[] {
   return lines;
 }
 
+const HOW_TO = (
+  <>
+    <p>Dig down row by row and bring ore back up. Harder rock holds better ore but adds more <b>pressure</b>; pressure means a
+      collapse, and a collapse loses what you carry. Leave before it caves in, or push on for the vault at the bottom.</p>
+    <p>Every dig is a <b>strike</b>: press <b>Space</b> while the marker is in the gold. The marker stops where you struck and shows how
+      it landed. A Perfect strike adds the least pressure.</p>
+  </>
+);
+
+const KEYS: SceneKey[] = [
+  { k: "a", label: "Move left" },
+  { k: "d", label: "Move right" },
+  { k: "space", label: "Dig (strike)" },
+  { k: "r", label: "Brace" },
+  { k: "b", label: "Bomb" },
+  { k: "p", label: "Ping" },
+  { k: "l", label: "Leave" },
+];
+
 export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLoggedOut: () => void }) {
   const [state, setState] = useState<MineState | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
@@ -49,11 +76,11 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
   const [hint, setHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
-  const [round, setRound] = useState(0);
-  const [flash, setFlash] = useState<number | null>(null);
-  const [shake, setShake] = useState(false);
   const busy = useRef(false);
-  const strike = useRef<() => number>(() => 0);
+  const strike = useRef<{ press: () => number | null }>({ press: () => null });
+  const bridge = useRef<Record<string, number>>({ danger: 0, lanternX: 0.5, lanternY: 0.35 });
+  const live = useRef<HTMLDivElement>(null);
+  const { lowEffects } = useSettings();
 
   const fail = (e: unknown) => (e instanceof LoggedOut ? onLoggedOut() : setError((e as Error).message));
 
@@ -77,12 +104,17 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
     if (busy.current) return; // one action at a time: a held key must not dig twice
     busy.current = true;
     setError(null);
+    const picked = live.current?.querySelector(".shaft-row.current .tile.picked") ?? live.current;
     try {
       const next = await post<MineState>(path, body);
       setState(next);
-      if (next.event) {
-        toast(describe(next.event));
-        if (next.event.collapsed) { setShake(true); setTimeout(() => setShake(false), 500); }
+      const event = next.event;
+      if (event) {
+        toast(describe(event));
+        // "+2 Iron Ore" rises from the tile you dug
+        event.found?.forEach((item, i) => setTimeout(() => picked && floatUp(`+${item.quantity ?? 1} ${item.name}`, picked,
+          { color: item.rarity >= 5 ? `var(--r${item.rarity})` : undefined, big: item.rarity >= 5 }), i * 160));
+        if (event.collapsed) shake(live.current, 10);
       }
       if (next.run?.finished) onBanked();
     } catch (e) {
@@ -92,85 +124,101 @@ export function Mine({ onBanked, onLoggedOut }: { onBanked: () => void; onLogged
     }
   }, [onBanked]);
 
-  const start = () => { setFlash(null); act("/mining/start", { location: site || null }); };
+  const start = () => act("/mining/start", { location: site || null });
   const dig = () => {
-    const quality = strike.current();
-    setFlash(quality);
-    setRound((r) => r + 1);
+    if (busy.current) return;
+    const quality = strike.current.press();
+    if (quality === null) return; // the marker is still showing the last strike
     act("/mining/dig", { strike: Math.round(quality * 1000) / 1000 });
   };
 
   const run = state?.run;
-  const live = run && !run.finished;
+  const running = !!run && !run.finished;
 
+  // The backdrop's lantern follows the pick; its light reddens with the pressure.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.repeat) return;
-      const key = e.key.toLowerCase();
-      if (!live) {
-        if ((key === "enter" || key === " ") && sites.length) { e.preventDefault(); start(); }
-        return;
-      }
-      const actions: Record<string, () => void> = {
-        arrowleft: () => act("/mining/move", { step: -1 }), a: () => act("/mining/move", { step: -1 }),
-        arrowright: () => act("/mining/move", { step: 1 }), d: () => act("/mining/move", { step: 1 }),
-        " ": dig, arrowdown: dig, s: dig,
-        b: () => act("/mining/bomb"), r: () => act("/mining/brace"), p: () => act("/mining/ping"), l: () => act("/mining/leave"),
-      };
-      if (actions[key]) { e.preventDefault(); actions[key](); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [live, act, site, sites]);
+    bridge.current.danger = running ? Math.min(1, (run?.pressure ?? 0) / 100) : 0;
+    const frame = live.current?.closest(".scene-frame")?.getBoundingClientRect();
+    const tile = live.current?.querySelector(".shaft-row.current .tile.picked")?.getBoundingClientRect();
+    if (frame && tile) {
+      bridge.current.lanternX = (tile.left + tile.width / 2 - frame.left) / frame.width;
+      bridge.current.lanternY = (tile.top + tile.height / 2 - frame.top) / frame.height;
+    }
+  }, [state]);
+
+  const move = (step: number) => act("/mining/move", { step });
+  useKeys("Mine", running ? [
+    { keys: ["a", "arrowleft"], label: "Move left", run: () => move(-1) },
+    { keys: ["d", "arrowright"], label: "Move right", run: () => move(1) },
+    { keys: ["space", "s", "arrowdown"], label: "Dig (strike)", run: dig },
+    { keys: ["r"], label: "Brace", run: () => act("/mining/brace") },
+    { keys: ["b"], label: "Bomb", run: () => act("/mining/bomb") },
+    { keys: ["p"], label: "Ping", run: () => act("/mining/ping") },
+    { keys: ["l"], label: "Leave the mine", run: () => act("/mining/leave") },
+  ] : [
+    { keys: ["enter", "space"], label: "Start mining", run: () => sites.length && start() },
+  ]);
 
   return (
-    <div class="mine">
-      {error && <div class="banner error" onClick={() => setError(null)}>{error}</div>}
-      <div class="toasts">{toasts.map((t) => <div class="toast" key={t.id}>{t.text}</div>)}</div>
-      {live ? (
-        <div class={`mine-live ${shake ? "shake" : ""}`}>
-          <Shaft run={run} />
-          <aside class="mine-side">
-            <MineHeader run={run} />
-            <Gauge run={run} />
-            <StrikeBar spot={run.strike.window} seconds={run.strike.seconds} round={round} reading={strike} flash={flash} />
-            <div class="controls">
-              <button onClick={() => act("/mining/move", { step: -1 })} title="A or ←">◀</button>
-              <button class="primary big" onClick={dig} title="Space">⛏️ Dig</button>
-              <button onClick={() => act("/mining/move", { step: 1 })} title="D or →">▶</button>
-            </div>
-            <div class="controls">
-              <button onClick={() => act("/mining/brace")} disabled={run.braces <= 0 && !run.second_wind} title="R">🪵 Brace ({run.braces})</button>
-              <button onClick={() => act("/mining/bomb")} disabled={run.bombs <= 0} title="B">💣 Bomb ({run.bombs})</button>
-              {run.ping && <button onClick={() => act("/mining/ping")} title="P">📡 Ping</button>}
-              <button class="ghost" onClick={() => act("/mining/leave")} title="L">🪜 Leave</button>
-            </div>
-            <p class="keys">Keys: <kbd>A</kbd>/<kbd>D</kbd> move · <kbd>Space</kbd> dig · <kbd>R</kbd> brace · <kbd>B</kbd> bomb · <kbd>L</kbd> leave</p>
-            <Haul items={run.haul} />
-          </aside>
-        </div>
-      ) : (
-        <div class="mine-idle">
-          {state?.summary && run && <Result summary={state.summary} run={run} />}
-          <div class="card start">
-            <h2>⛏️ Head down a mine</h2>
-            <p class="muted">Dig row by row. Harder rock holds better ore but adds more pressure, and pressure means collapse.
-              Strike in the gold to dig clean. Leave before it caves in, or push for the vault.</p>
-            {sites.length > 0 && (
-              <div class="row">
-                <select value={site} onChange={(e) => setSite(e.currentTarget.value)}>
-                  {sites.map((s) => <option value={s.id}>{s.icon.text ?? ""} {s.name}</option>)}
-                </select>
-                <button class="primary" onClick={start}>{state?.summary ? "Mine again" : "Start mining"}</button>
-                <span class="keys">or press <kbd>Enter</kbd></span>
+    <SceneFrame id="mine" title="The mine" howTo={HOW_TO} keys={running ? KEYS : [{ k: "enter", label: "Start mining" }]} guideKeys={KEYS} pausable={running}
+      backdrop={<MineBackground bridge={bridge.current} lowEffects={lowEffects} />}>
+      <div class="mine page-pad">
+        {error && <div class="banner error" onClick={() => setError(null)}>{error}</div>}
+        <div class="toasts">{toasts.map((t) => <div class="toast" key={t.id}>{t.text}</div>)}</div>
+        {running ? (
+          <div class="mine-live" ref={live}>
+            <Shaft run={run} />
+            <aside class="mine-side">
+              <MineHeader run={run} />
+              <Gauge run={run} />
+              <Strike run={run} control={strike.current} />
+              <div class="controls">
+                <KeyButton k="a" onClick={() => move(-1)}>◀</KeyButton>
+                <KeyButton k="space" class="primary big" onClick={dig}>⛏️ Dig</KeyButton>
+                <KeyButton k="d" onClick={() => move(1)}>▶</KeyButton>
               </div>
-            )}
-            {hint && <p class={sites.length ? "muted small" : "banner info"}>🧭 {hint}</p>}
+              <div class="controls">
+                <KeyButton k="r" onClick={() => act("/mining/brace")} disabled={run.braces <= 0 && !run.second_wind}>🪵 Brace ({run.braces})</KeyButton>
+                <KeyButton k="b" onClick={() => act("/mining/bomb")} disabled={run.bombs <= 0}>💣 Bomb ({run.bombs})</KeyButton>
+                {run.ping && <KeyButton k="p" onClick={() => act("/mining/ping")}>📡 Ping</KeyButton>}
+                <KeyButton k="l" class="ghost" onClick={() => act("/mining/leave")}>🪜 Leave</KeyButton>
+              </div>
+              <Haul items={run.haul} />
+            </aside>
           </div>
-        </div>
-      )}
-    </div>
+        ) : (
+          <div class="mine-idle">
+            {state?.summary && run && <Result summary={state.summary} run={run} />}
+            <div class="card start">
+              <h2 class="display">Head down a mine</h2>
+              <p class="muted">Dig row by row. Harder rock holds better ore but adds more pressure, and pressure means collapse.
+                Strike in the gold to dig clean. Leave before it caves in, or push for the vault.</p>
+              {sites.length > 0 && (
+                <div class="row">
+                  <select value={site} onChange={(e) => setSite(e.currentTarget.value)}>
+                    {sites.map((s) => <option value={s.id}>{s.icon.text ?? ""} {s.name}</option>)}
+                  </select>
+                  <KeyButton k="enter" class="primary" onClick={start}>{state?.summary ? "Mine again" : "Start mining"}</KeyButton>
+                </div>
+              )}
+              {hint && <p class={sites.length ? "muted small" : "banner info"}>🧭 {hint}</p>}
+            </div>
+          </div>
+        )}
+      </div>
+    </SceneFrame>
   );
+}
+
+/** The strike bar, paused with the scene. */
+function Strike({ run, control }: { run: Run; control: { press: () => number | null } }) {
+  const { paused } = useScene();
+  return <StrikeBar spot={run.strike.window} seconds={run.strike.seconds} control={control} paused={paused} />;
+}
+
+function MineBackground({ bridge, lowEffects }: { bridge: Record<string, number>; lowEffects: boolean }) {
+  const { paused } = useScene();
+  return <PhaserView scene={mineBackdrop} bridge={bridge} paused={paused} off={lowEffects} fallbackClass="mine-fallback" />;
 }
 
 function MineHeader({ run }: { run: Run }) {
@@ -226,7 +274,7 @@ function AheadTile({ cell, picked }: { cell: AheadCell; picked: boolean }) {
   const feel = FEEL[cell.feel];
   return (
     <div class={`tile feel-${cell.feel} ${picked ? "picked" : ""}`} title={feel.label}>
-      {cell.item ? <Icon icon={cell.item.icon} size={26} /> : <span class="tile-glyph">{feel.glyph}</span>}
+      {cell.item ? <ItemIcon item={cell.item} size={44} /> : <span class="tile-glyph">{feel.glyph}</span>}
       {(cell.feel === "soft" || cell.feel === "firm" || cell.feel === "hard") && <span class="tile-feel">{cell.feel}</span>}
       {cell.best && <span class="mark">🧲</span>}
       {cell.vent && <span class="mark">💨</span>}
@@ -238,7 +286,7 @@ function AheadTile({ cell, picked }: { cell: AheadCell; picked: boolean }) {
 function PastCell({ cell }: { cell: DugCell }) {
   return (
     <div class={`tile past ${cell.dug ? "dug" : ""}`}>
-      {cell.dug && (cell.item ? <Icon icon={cell.item.icon} size={22} /> :
+      {cell.dug && (cell.item ? <ItemIcon item={cell.item} size={34} /> :
         <span class="tile-glyph">{cell.sign === "vent" ? "💨" : cell.sign === "cache" ? "📦" : "·"}</span>)}
     </div>
   );
@@ -257,9 +305,9 @@ function Result({ summary, run }: { summary: Summary; run: Run }) {
   const bad = summary.outcome === "collapse";
   return (
     <div class={`card result ${bad ? "bad" : "good"}`}>
-      <h2>{OUTCOME[summary.outcome] ?? "The mine is over"}</h2>
+      <h2 class="display">{OUTCOME[summary.outcome] ?? "The mine is over"}</h2>
       <p class="muted">{run.site.name} · row {summary.depth} of {run.floor} · {summary.lodes} lodes dug · +{summary.xp.toLocaleString()} mining xp</p>
-      {summary.haul.length ? <div class="chips">{summary.haul.map((i) => <ItemChip item={i} size={26} />)}</div> : <p class="muted">You came back empty-handed.</p>}
+      {summary.haul.length ? <div class="chips">{summary.haul.map((i) => <ItemChip item={i} size={40} />)}</div> : <p class="muted">You came back empty-handed.</p>}
       {summary.notes.map((n) => <p class="note">{n}</p>)}
       {summary.outcome === "wyrmhole" && <p class="muted small">Wyrmholes aren't in the app yet; your haul is banked.</p>}
     </div>

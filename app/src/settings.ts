@@ -1,5 +1,6 @@
 // Player settings, saved in this browser/app (localStorage). One small store every page reads; `useSettings()` re-renders on change.
 import { useEffect, useState } from "preact/hooks";
+import { DEFAULT_PAIRING } from "./theme/fonts";
 
 export interface Settings {
   apiUrl: string; // the game server; the Mac app and the browser build both default to this machine's dev server
@@ -13,7 +14,7 @@ const DEFAULTS: Settings = {
   apiUrl: import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8765",
   keyHints: true,
   lowEffects: typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches,
-  fonts: "lilita-nunito",
+  fonts: DEFAULT_PAIRING,
 };
 
 function load(): Settings {

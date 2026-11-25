@@ -1,0 +1,103 @@
+/* The design tokens: EVERY colour, space, radius, shadow and speed the app uses lives here. Change one and every page follows.
+   Pages never write a raw colour; they use these variables. */
+:root {
+  /* surfaces (warm cave-wood browns) */
+  --bg: #17120d;
+  --bg-deep: #0f0b08;
+  --panel: #231b14;
+  --panel-2: #2d231a;
+  --panel-3: #3a2d21;
+  --line: #3d3024;
+  --line-strong: #5a4632;
+
+  /* text */
+  --text: #f3e9da;
+  --muted: #a8977f;
+  --faint: #6f604e;
+
+  /* meaning */
+  --accent: #f2b705; /* gold: the main action, the player's own things */
+  --accent-hi: #ffc81f;
+  --accent-ink: #241a05; /* text on gold */
+  --accent-2: #e07a2e;
+  --good: #5cc56a;
+  --bad: #e2574c;
+  --info: #4a9ae0;
+
+  /* rarity T1..T7 (tiers, never names on labels) */
+  --r1: #a3a3a3;
+  --r2: #5cc56a;
+  --r3: #4a9ae0;
+  --r4: #b06be0;
+  --r5: #f2b705;
+  --r6: #f07b2e;
+  --r7: #ff4d6d;
+  --quest: #d8b26a;
+
+  /* area tints (Map hub, top bar, scene grades) */
+  --area-slime_hill: #6cc04a;
+  --area-rust_belt: #c4703a;
+  --area-twilight_desert: #c98a4b;
+  --area-cadrega_city: #8a7fd6;
+  --area-aerial_glades: #7ad0e0;
+  --area-star_kingdom: #f2d36b;
+  --area-the_void: #8a5cc9;
+
+  /* the mine (Phase 0 page; the Delve scene brings its own palette) */
+  --rock-soft: #9a7b55;
+  --rock-firm: #5e4a35;
+  --rock-hard: #2a1f16;
+  --rich: #c99a1e;
+  --hole: #6b3fa0;
+
+  /* spacing scale (4px grid) */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  /* radii */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+  --radius: var(--r-md);
+
+  /* shadows */
+  --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 18px 48px rgba(0, 0, 0, 0.55);
+  --glow-gold: 0 0 18px rgba(242, 183, 5, 0.45);
+
+  /* type scale */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-md: 1rem;
+  --t-lg: 1.25rem;
+  --t-xl: 1.75rem;
+  --t-2xl: 2.5rem;
+
+  /* motion */
+  --fast: 120ms;
+  --med: 220ms;
+  --slow: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  /* fonts (set by theme/fonts.ts applyFonts) */
+  --font-display: "Lilita One", system-ui, sans-serif;
+  --font-display-weight: 400;
+  --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* rarity helpers: `.tier-N` sets --tier to that tier's colour, so frames, badges and glows use one variable */
+.tier-1 { --tier: var(--r1); }
+.tier-2 { --tier: var(--r2); }
+.tier-3 { --tier: var(--r3); }
+.tier-4 { --tier: var(--r4); }
+.tier-5 { --tier: var(--r5); }
+.tier-6 { --tier: var(--r6); }
+.tier-7 { --tier: var(--r7); }
+.tier-quest { --tier: var(--quest); }
