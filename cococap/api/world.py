@@ -164,8 +164,8 @@ async def tools(player: Player = Depends(current_user)) -> dict:
 
 
 @router.get("/coco")
-async def coco_offer(skill: str, player: Player = Depends(current_user)) -> dict:
-    return await coco.offer(player.user, skill)
+async def coco_offers(player: Player = Depends(current_user)) -> dict:
+    return {"offers": await coco.offers(player.user)}
 
 
 class CocoBuy(BaseModel):

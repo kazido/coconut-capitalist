@@ -625,8 +625,9 @@ select { padding-right: 30px; background-position: right 8px center; }
 .tool-card-held { font-family: var(--font-display); color: var(--accent); height: 36px; display: flex; align-items: center; }
 .tool-card .primary { justify-self: start; }
 
-/* Coco's tool window (world/CocoTools.tsx): a small card over the island */
-.coco-window { width: min(340px, 100%); display: grid; gap: var(--s3); text-align: center; justify-items: center; }
-.coco-offer { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-md); }
-.coco-offer-emoji { font-size: 28px; }
-.coco-actions { display: grid; gap: var(--s2); width: 100%; }
+/* Coco's tool window (world/CocoTools.tsx): a small card over the island, one row per starter tool */
+.coco-window { width: min(380px, 100%); display: grid; gap: var(--s3); text-align: center; justify-items: center; }
+.coco-offers { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: var(--s2); }
+.coco-offer { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: var(--s2); text-align: left; font-size: var(--t-md); }
+.coco-offer.focus .coco-offer-name { color: var(--accent); }
+.coco-offer-emoji { font-size: 26px; text-align: center; }

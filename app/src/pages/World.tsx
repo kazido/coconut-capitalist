@@ -119,9 +119,9 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const [legend, setLegend] = useState<Legend | null>(null);
   const [title, setTitle] = useState("Exploring");
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
-  const [toolFor, setToolFor] = useState<string | null>(null); // a skill you hold no tool for: Coco's window offers one
+  const [toolFor, setToolFor] = useState<{ focus: string | null } | null>(null); // Coco's window: a skill you hold no tool for (or talking to her: focus null)
   const [log, setLog] = useState<{ id: number; text: string; rare?: boolean }[]>([]);
-  const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number; portrait: string } | null>(null);
+  const [talk, setTalk] = useState<{ name: string; lines: string[]; i: number; portrait: string; coco: boolean } | null>(null);
   const [soon, setSoon] = useState<string | null>(null);
   const [fishing, setFishing] = useState<"" | "waiting" | "bite" | "combo">("");
   const [combo, setCombo] = useState<Combo | null>(null);
@@ -393,7 +393,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       if (s.work && s.work.kind !== "fish" && e instanceof GameError && e.message.startsWith("Easy there")) { /* (just early: carry on) */ }
       else {
         s.work = null;
-        if (e instanceof GameError && e.noTool) { setToolFor(e.noTool); setNote(null); }
+        if (e instanceof GameError && e.noTool) { setToolFor({ focus: e.noTool }); setNote(null); }
         else if (e instanceof GameError) setNote({ text: e.message, bad: true });
         else fail(e);
       }
@@ -451,7 +451,7 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
   const opened = (r: ActView) => {
     const v = g.current.visit!;
     g.current.work = null; // (a swirl, a station, a person: whatever opens, you stop)
-    if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0, portrait: `npc_${r.npc.id}` });
+    if (r.opens === "npc" && r.npc) setTalk({ name: r.npc.name, lines: r.npc.lines, i: 0, portrait: `npc_${r.npc.id}`, coco: r.npc.id === "coco" });
     else if (r.opens === "dock") go("map"); // the sea map: sail from here
     else if (r.opens.startsWith("wild:")) enter(r.opens);
     else if (r.opens === "exit") enter("hub", `wild:${v.wild}`);
@@ -948,11 +948,16 @@ export function World({ active = true, mouse = false, onBanked, onLoggedOut }: {
       {talkShown && (
         <Dialogue key={talkShown.name} leaving={talkLeaving} name={talkShown.name} portrait={talkShown.portrait}
           line={talkShown.lines[talkShown.i]} last={talkShown.i + 1 >= talkShown.lines.length} typing={!lowEffects}
-          onNext={() => setTalk((t) => (t && t.i + 1 < t.lines.length ? { ...t, i: t.i + 1 } : null))} onClose={() => setTalk(null)} />
+          onNext={() => {
+            if (talk && talk.i + 1 < talk.lines.length) return setTalk({ ...talk, i: talk.i + 1 });
+            setTalk(null);
+            if (talk?.coco) setToolFor({ focus: null }); // Coco's last line opens her tools, every time you talk to her
+          }}
+          onClose={() => setTalk(null)} />
       )}
       {toolFor && (
-        <CocoTools skill={toolFor} onLoggedOut={onLoggedOut} onClose={() => setToolFor(null)}
-          onBought={(name) => { setToolFor(null); setNote({ text: `Coco gave you a ${name}.` }); get<{ tools: ToolSlot[] }>("/world/tools").then((r) => setTools(r.tools)).catch(() => {}); }} />
+        <CocoTools focus={toolFor.focus} onLoggedOut={onLoggedOut} onClose={() => setToolFor(null)}
+          onBought={(name) => { setNote({ text: `Coco gave you a ${name}.` }); get<{ tools: ToolSlot[] }>("/world/tools").then((r) => setTools(r.tools)).catch(() => {}); }} />
       )}
       {soonShown && (
         <StationPanel kind={soonShown} leaving={soonLeaving} onClose={() => setSoon(null)} onLoggedOut={onLoggedOut}

@@ -17,7 +17,7 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field, replace
 
-from cococap.errors import GameRuleError
+from cococap.errors import GameRuleError, NoToolError
 from cococap.models.skills.mining import Mining
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
@@ -834,7 +834,7 @@ async def start_run(user: User, rng: random.Random, registry: Registry | None = 
     d = rules.descent
     tool = await equipped_stats(user, "mining", reg)
     if tool is None:
-        raise MiningError("You need a pickaxe. Buy a Rookie Pickaxe in the shop (it's equipped for you).")
+        raise NoToolError("You need a pickaxe. Coco sells one.", "mining")
     mining, level = await _mining_state(user)
     drain = rules.magnet.drain_per_row * (1 - min(0.9, tool.stats.get("magnet_save", 0.0)))
     magnet = mining.magnet_on and await areas.is_open(user, "magnet", reg) and mining.magnet_meter >= max(1.0, drain)  # (the magnet is a fuel meter: it keeps what it did not use)

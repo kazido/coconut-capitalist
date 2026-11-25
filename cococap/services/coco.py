@@ -21,12 +21,16 @@ def _starter(skill: str, reg: Registry) -> Item:
     raise GameRuleError("Coco doesn't sell tools for that.")
 
 
-async def offer(user: User, skill: str, registry: Registry | None = None) -> dict:
-    """What Coco would sell for this skill (the window's text and price)."""
+async def offers(user: User, registry: Registry | None = None) -> list[dict]:
+    """Every starter tool Coco sells, one per skill, with whether you already hold one (the window's rows)."""
     reg = registry or get_registry()
-    item = _starter(skill, reg)
-    return {"skill": skill, "name": item.name, "emoji": item.emoji, "price": reg.world.coco_price,
-            "owned": await equipment.equipped_stats(user, skill, reg) is not None}
+    out = []
+    for item_id in STARTER_TOOLS:
+        item = reg.item(item_id)
+        skill = equipment.skill_for_tool(item.tool.kind)
+        out.append({"skill": skill, "name": item.name, "emoji": item.emoji, "price": reg.world.coco_price,
+                    "owned": await equipment.equipped_stats(user, skill, reg) is not None})
+    return out
 
 
 async def buy_tool(user: User, skill: str, registry: Registry | None = None) -> str:

@@ -237,7 +237,7 @@ async def test_starter_tools_are_free_not_for_sale(db):
 @pytest.mark.bare_hands
 async def test_you_cannot_mine_without_a_pickaxe(db):
     user = await User.get(1)
-    with pytest.raises(mining.MiningError, match="pickaxe"):
+    with pytest.raises(mining.NoToolError, match="pickaxe"):
         await mining.start_run(user, Random(1))
     inst = await user.give_instance("tool_pickaxe_rookie")
     await equip(user, "mining", inst.id)

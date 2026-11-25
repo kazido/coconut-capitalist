@@ -493,7 +493,7 @@ async def test_watering_needs_a_can(db):
     user = await User.get(1)
     await user.add_item("seed_apple", 1)
     await f.plant(user, 1, "seed_apple", now=T0, registry=REG)
-    with pytest.raises(f.FarmingError, match="watering can"):
+    with pytest.raises(f.NoToolError, match="watering can"):
         await f.water(user, T0, REG)
 
 

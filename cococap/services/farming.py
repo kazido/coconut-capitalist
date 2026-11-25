@@ -18,7 +18,7 @@ import time
 from collections import Counter
 from dataclasses import dataclass, field
 
-from cococap.errors import GameRuleError
+from cococap.errors import GameRuleError, NoToolError
 from cococap.models.skills.farming import Farming, Plot
 from cococap.models.instance import ItemInstance
 from cococap.registry import Registry, get_registry
@@ -315,7 +315,7 @@ class WaterReport:
 async def can_stats(user: User, registry: Registry | None = None) -> EffectiveStats:
     stats = await equipped_stats(user, "farming", registry)
     if stats is None:
-        raise FarmingError("You need a watering can. Buy a Tin Watering Can in the shop (it's equipped for you).")
+        raise NoToolError("You need a watering can. Coco sells one.", "farming")
     return stats
 
 
