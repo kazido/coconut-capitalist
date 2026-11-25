@@ -48,7 +48,7 @@ def _view(player: Player, b: TacticalBattle) -> dict:
     skills = []
     for i, sid in enumerate(p.skills):
         s = b.rules.skills[sid]
-        skills.append({"id": sid, "name": s.name, "description": s.description, "ready": p.ready(sid), "cooldown": p.cooldowns.get(sid, 0),
+        skills.append({"id": sid, "name": s.name, "short": s.short or s.name[:8], "description": s.description, "ready": p.ready(sid), "cooldown": p.cooldowns.get(sid, 0),
                        "pattern": [list(t) for t in tactics.skill_pattern(s)], "move": s.move, "power": s.power,
                        "shape": s.shape, "range": s.range, "area": [list(t) for t in (s.area or [(0, 0)])], "through": s.through,
                        "chain": s.chain, "charged": s.charged})

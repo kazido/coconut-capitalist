@@ -362,6 +362,7 @@ class CombatSkill(_Data):
     # Ranged and targeted shapes (tile combat). "facing" = `pattern` rotated to the facing; "ray" = a straight line forward up to `range`
     # tiles (hits the first unit on it, or every unit if `through`); "target" = you pick a centre tile within `range` and `area`
     # (offsets around the centre, not rotated) is hit; `chain` jumps from the hit unit to that many nearest other foes.
+    short: str | None = Field(default=None, max_length=8)  # the label on a fight button (the app shows the full name on hover)
     shape: Literal["facing", "ray", "target"] = "facing"
     range: int = Field(default=0, ge=0, le=9)
     area: list[tuple[int, int]] | None = None

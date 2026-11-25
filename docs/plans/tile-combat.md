@@ -1,4 +1,4 @@
-Status: approved design (owner interview 2026-11-25); slice 1 built (single battle from Slime Hill's combat zones: services/tactics.py, api/tactics.py, pages/Battle.tsx); slice 2 begun: hover-aim, bow (rays, 2x2 volley) and staff (line, plus blast, chain, diamond, charged Meteor) patterns, Weapon slot in the Tools tab; more weapon kinds and bigger boards not started; slices 3-4 not started
+Status: approved design (owner interview 2026-11-25); slice 1 built (single battle from Slime Hill's combat zones: services/tactics.py, api/tactics.py, pages/Battle.tsx); slice 2 begun (the board is a Phaser scene, scenes/battle/; plan freely then READY; effects): hover-aim, bow (rays, 2x2 volley) and staff (line, plus blast, chain, diamond, charged Meteor) patterns, Weapon slot in the Tools tab; more weapon kinds and bigger boards not started; slices 3-4 not started
 
 # Tile combat
 

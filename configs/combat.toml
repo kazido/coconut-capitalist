@@ -55,6 +55,7 @@ pattern = [[1, -1], [1, 0], [1, 1]]  # a wide arc: three tiles in front
 
 [skills.guard_break]
 name = "Guard Break"
+short = "Break"
 description = "A heavy blow that leaves the enemy's guard down for 2 turns."
 power = 1.3
 cooldown = 4
@@ -72,6 +73,7 @@ move = 2
 
 [skills.guard_stance]
 name = "Guard Stance"
+short = "Guard"
 description = "Plant your feet: double your defense for 2 turns. Builds rage."
 target = "self"
 cooldown = 2
@@ -94,6 +96,7 @@ effects = [{ kind = "attack_up", on = "self", turns = 3, value = 0.5 }, { kind =
 
 [skills.quick_step]
 name = "Quick Step"
+short = "Step"
 description = "Move faster for 2 turns and take a step toward your next turn."
 target = "self"
 cooldown = 4
@@ -110,6 +113,7 @@ effects = [{ kind = "defense_up", on = "self", turns = 2, value = 3.0 }]
 
 [skills.sanguine_priming]
 name = "Sanguine Priming"
+short = "Prime"
 description = "Prime the blade: your next damaging skill deals double."
 target = "self"
 cooldown = 4
@@ -140,6 +144,7 @@ pattern = [[1, -1], [1, 0], [1, 1], [0, -1], [0, 1], [-1, -1], [-1, 0], [-1, 1]]
 
 [skills.quick_shot]
 name = "Quick Shot"
+short = "Quick"
 description = "A fast arrow. Builds focus."
 power = 1.0
 gain = 5
@@ -157,6 +162,7 @@ effects = [{ kind = "speed_up", on = "self", turns = 2, value = 0.2 }, { kind = 
 
 [skills.power_shot]
 name = "Power Shot"
+short = "Power"
 description = "A heavy arrow. Spends focus."
 power = 1.9
 cooldown = 2
@@ -180,6 +186,7 @@ close_mult = 0.5
 
 [skills.frost_bolt]
 name = "Frost Bolt"
+short = "Frost"
 description = "A bolt of ice that slows the target."
 power = 1.0
 element = "frost"
@@ -190,6 +197,7 @@ through = true
 
 [skills.fireball]
 name = "Fireball"
+short = "Fire"
 description = "Burns the target for 3 turns. Shatters a chilled target; Ignites a burning one."
 power = 1.2
 cooldown = 2
@@ -202,6 +210,7 @@ area = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]
 
 [skills.chain_lightning]
 name = "Chain Lightning"
+short = "Chain"
 description = "Lightning that arcs on to a second enemy. Shatters a chilled target."
 power = 1.1
 target = "enemy"
@@ -214,6 +223,7 @@ chain = 2
 
 [skills.blizzard]
 name = "Blizzard"
+short = "Blizz"
 description = "A freezing storm: hits everyone and slows them."
 power = 0.5
 target = "all_enemies"

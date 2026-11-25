@@ -323,7 +323,7 @@ class TacticalBattle:
         self._fire(actor, skill, tiles, target)
 
     def _fire(self, actor: Unit, skill, tiles: list[Tile], target: Tile | None, press: bool = True) -> None:
-        self.events.append({"t": "swing", "unit": actor.id, "tiles": [list(t) for t in tiles]})
+        self.events.append({"t": "swing", "unit": actor.id, "skill": skill.id, "tiles": [list(t) for t in tiles]})
         for e in skill.effects:
             if e.kind in SELF_BUFFS and (e.on == "self" or skill.target == "self"):
                 actor.effects.append(ActiveEffect(e.kind, e.turns, e.value, fresh=True))
@@ -384,7 +384,7 @@ class TacticalBattle:
             self.facing[foe.id] = charge.facing
             skill = self.rules.skills[charge.skill_id]
             self.events.append({"t": "skill", "unit": foe.id, "skill": skill.id})
-            self.events.append({"t": "swing", "unit": foe.id, "tiles": [list(t) for t in charge.tiles]})
+            self.events.append({"t": "swing", "unit": foe.id, "skill": skill.id, "tiles": [list(t) for t in charge.tiles]})
             if self.pos[player.id] in charge.tiles:
                 damage = self._damage(foe, player, skill.power)
                 self.pending = Press("block", damage=damage, source=foe.id)
