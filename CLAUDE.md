@@ -68,6 +68,7 @@ server clamps them and decides. No client number may mint loot. Player-facing er
 ## Style
 
 - Plain, readable code; comments say WHY. Tests read numbers from the registry, never hard-code a configured value.
+- **Any UI work: use the `ui-design` skill and `docs/UI.md` first** (fixed centred grid, equal controls, expandables, 16-colour palette, pixel fonts).
 - App pages: uncluttered, one concept per page, every action has a key (shown on screen), big readable art. Tiers as TX, no rarity names in
   item labels ('Base Part (T1)'). Use the Phase 0 kit (SceneFrame, PhaserView + bridge, useKeys, Icon, motion, tokens); effects must be
   skippable with Low effects.

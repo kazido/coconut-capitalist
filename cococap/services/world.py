@@ -34,6 +34,8 @@ class Node:
     max_hits: int = 0
     cell: tuple[str, int] | None = None  # mining: the ore inside (None: plain rock)
     gone: bool = False  # mining: broken for good (cave rock does not grow back): you can walk there now
+    wear: list[float] = field(default_factory=list)  # foraging: how worn each spot on the trunk is (0 fresh .. 1)
+    worn_at: float = 0.0  # when the wear was last brought up to date (it heals with time)
 
     def up(self, now: float) -> bool:
         return not self.gone and now >= self.down_until
@@ -52,7 +54,7 @@ class Visit:
     line_at: tuple[int, int] | None = None
     run: mining.MineRun | None = None  # the cave or a hub's quarry: the mine run under it (its pack, pressure and ore tables)
     stood: tuple[int, int] | None = None  # where the player last acted from (nothing grows back on top of them)
-    last_hit: float = 0.0  # when a node last took a hit (the tick limit)
+    last_hit: float = 0.0  # when a node last took a hit (the hits-per-second cap)
     floor: int = 0
 
 
@@ -82,6 +84,7 @@ def _roll_node(v: Visit, node: Node, rng: random.Random, reg: Registry) -> None:
     elif node.kind.skill == "foraging":
         tree = foraging.roll_tree(v.zone, rng, reg.foraging)
         tree.max_hp = tree.hp = max(1, round(tree.max_hp * node.kind.size))
+        node.wear, node.worn_at = [0.0] * reg.world.spots.count, 0.0
         if node.rare:
             tree.bonus += reg.world.rare_bonus
         node.tree = tree
@@ -217,13 +220,14 @@ class ActResult:
     mined: mining.DigResult | None = None  # a cave tile broke (what it gave, or the collapse)
     banked: mining.RunSummary | None = None  # you climbed out (or the roof came down): what the cave paid
     moved: bool = False  # you are in a different map now (a ladder, a collapse): fetch the visit again
-    good: bool = False  # the hit landed on the beat (the timing bonus applied)
+    crit: bool = False  # luck: this hit counted crit_mult times
 
 
 async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: random.Random, now: float | None = None,
-              registry: Registry | None = None, quality: float = 0.0) -> ActResult:
-    """Act on the tile next to you: hit a node, or open what the object opens. `quality` is the hit's timing (0..1) as the app saw it:
-    clamped here, it only ever adds a capped bonus, and hits faster than the tick are refused (the skill-check rule)."""
+              registry: Registry | None = None, quality: float = 0.0, spot: int = 0) -> ActResult:
+    """Act on the tile next to you: hit a node, or open what the object opens. For a tree, `spot` is where on the trunk the axe is;
+    for a rock, `quality` is how close to the timing bar's centre the swing landed (0..1, clamped here: it only ever adds a capped
+    bonus). Hits sooner than `min_gap` after the last are refused (the skill-check rule: no client can outrun it)."""
     reg = registry or get_registry()
     now = time.time() if now is None else now
     v = visit_of(user.id)
@@ -257,28 +261,31 @@ async def act(user: User, pos: tuple[int, int], target: tuple[int, int], rng: ra
         return ActResult("nothing", target)
     if not node.up(now):
         raise WorldError("It's still growing back.")
-    if now - v.last_hit < reg.world.tick * 0.75:
+    if now - v.last_hit < reg.world.min_gap:
         raise WorldError("Easy there: one swing at a time.")
     v.last_hit = now
     quality = min(1.0, max(0.0, float(quality))) if quality == quality else 0.0  # (NaN counts as a miss)
+    crit = rng.random() < reg.world.crit_chance
     if node.kind.skill == "foraging":
-        return await _chop(user, v, node, target, rng, now, reg, quality)
+        return await _chop(user, v, node, target, rng, now, reg, spot, crit)
     if node.kind.skill == "mining":
         if v.run is None:  # a hub's quarry: your first swing starts the run (the pack, the pressure)
             await _hold(user, "mining", reg)
             v.run = await mining.start_run(user, rng, reg, any_site=True)
-        return await _mine(user, v, node, target, rng, now, reg, quality)
+        return await _mine(user, v, node, target, rng, now, reg, quality, crit)
     raise WorldError("Nothing happens (yet).")
 
 
 async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry,
-                quality: float = 0.0) -> ActResult:
-    """One swing of the pick (two on the beat). The last hit breaks the tile: the roof may come down, then its ore goes in the pack and
-    the pressure rises."""
-    good = quality >= reg.world.good_from
-    node.hits -= 2 if good else 1
+                quality: float = 0.0, crit: bool = False) -> ActResult:
+    """One swing of the pick: 1 hit, 2 on a good bar, 3 on a perfect one (a crit multiplies). The last hit breaks the tile: the roof may
+    come down, then its ore goes in the pack and the pressure rises."""
+    bar = reg.world.bar
+    hits = 3 if quality >= bar.perfect else 2 if quality >= bar.good else 1
+    hits = round(hits * (reg.world.crit_mult if crit else 1))
+    node.hits -= hits
     if node.hits > 0:
-        return ActResult("hit", at, node=node, damage=2 if good else 1, good=good)
+        return ActResult("hit", at, node=node, damage=hits, crit=crit)
     cave, run = reg.world.cave, v.run
     if node.kind.id == "ore":
         node.cell = run.vein(run.depth)
@@ -290,13 +297,13 @@ async def _mine(user: User, v: Visit, node: Node, at: tuple[int, int], rng: rand
         banked = await bank_cave(user, reg)  # the pack takes the loss, what is left is banked
         if v.wild == "cave":  # out of the cave, by its mouth
             await enter(user, "hub", rng, came_from="cave", registry=reg)
-            return ActResult("hit", at, node=node, damage=1, mined=dug, banked=banked, moved=True)
-        return ActResult("hit", at, node=node, damage=1, mined=dug, banked=banked)
+            return ActResult("hit", at, node=node, damage=hits, mined=dug, banked=banked, moved=True, crit=crit)
+        return ActResult("hit", at, node=node, damage=hits, mined=dug, banked=banked, crit=crit)
     node.gone = True
     node.down_until = now + node.kind.respawn if not v.wild else float("inf")  # (cave rock stays broken; a hub's grows back)
     if not v.wild:  # a hub's quarry digs a row deeper every few tiles broken
         run.depth = min(run.floor - 1, run.cells_mined // reg.world.quarry.breaks_per_row)
-    return ActResult("hit", at, node=node, damage=1, mined=dug)
+    return ActResult("hit", at, node=node, damage=hits, mined=dug, crit=crit)
 
 
 async def _ladder(user: User, v: Visit, opens: str, at: tuple[int, int], rng: random.Random, reg: Registry) -> ActResult:
@@ -316,35 +323,92 @@ async def _hold(user: User, skill: str, reg: Registry) -> None:
         await equipment.auto_equip(user, skill, reg)
 
 
+def heal_wear(node: Node, now: float, reg: Registry) -> None:
+    """Bring a tree's spot wear up to date: it heals with time."""
+    if node.worn_at:
+        healed = (now - node.worn_at) * reg.world.spots.recover
+        node.wear = [max(0.0, w - healed) for w in node.wear]
+    node.worn_at = now
+
+
+def freshness(node: Node, spot: int, reg: Registry) -> float:
+    return max(reg.world.spots.min_fresh, 1.0 - node.wear[spot])
+
+
 async def _chop(user: User, v: Visit, node: Node, at: tuple[int, int], rng: random.Random, now: float, reg: Registry,
-                quality: float = 0.0) -> ActResult:
+                spot: int = 0, crit: bool = False) -> ActResult:
+    """One chop on a spot of the trunk: axe power x the spot's freshness (x crit_mult on a crit); the spot wears."""
     await _hold(user, "foraging", reg)
     stats = await foraging.axe_stats(user, reg)
     tree = node.tree
-    power = foraging.swing_power(stats, tree.zone, reg.foraging)
-    damage = tree.chop(max(1, round(power * (1 + reg.world.timing_bonus * quality))))  # (on the beat: up to +timing_bonus)
-    result = ActResult("hit", at, node=node, damage=damage, good=quality >= reg.world.good_from)
+    if not node.wear:
+        node.wear = [0.0] * reg.world.spots.count
+    spot = min(max(0, int(spot)), len(node.wear) - 1)
+    heal_wear(node, now, reg)
+    power = foraging.swing_power(stats, tree.zone, reg.foraging) * freshness(node, spot, reg) * (reg.world.crit_mult if crit else 1)
+    damage = tree.chop(max(1, round(power)))
+    node.wear[spot] = min(1.0, node.wear[spot] + reg.world.spots.wear_per_hit)
+    result = ActResult("hit", at, node=node, damage=damage, crit=crit)
     if tree.felled:
         result.reward = await foraging.fell_private(user, tree, rng, reg)
         node.down_until = now + node.kind.respawn
     return result
 
 
-async def reel(user: User, now: float | None = None, rng: random.Random | None = None,
+async def hook(user: User, now: float | None = None) -> ff.Line:
+    """Space on the bite: the fish is on and its reel shows. Too early and it swims off; too late and it got away."""
+    now = time.time() if now is None else now
+    v = visit_of(user.id)
+    line = v.line
+    if line is None or line.done:
+        raise WorldError("Your line isn't in the water.")
+    if now < line.cast.bite_at:
+        line.done, v.line = True, None
+        await fishing.lose_streak(user)
+        raise WorldError("Too early: it swam off.")
+    try:
+        await ff.hook(user, line, now)  # (too late: "Too slow: it got away.")
+    except fishing.FishingError:
+        v.line = None
+        raise
+    return line
+
+
+def combo_seconds(line: ff.Line, registry: Registry | None = None) -> float:
+    rules = (registry or get_registry()).world.fishing
+    return rules.combo_base + rules.combo_per_step * len(line.cast.pattern)
+
+
+PRESSES = {"left": fishing.LEFT, "right": fishing.RIGHT, "reel": fishing.REEL}
+
+
+async def land(user: User, presses: list[str], now: float | None = None, rng: random.Random | None = None,
                registry: Registry | None = None) -> fishing.Catch:
-    """Pull up the quick line: in its bite window the fish comes straight in; too early or too late and it swims off."""
+    """The reel combo is done: replay the presses against the cast (each in turn; a wrong one spends slack, out of slack it escapes)
+    and land the fish if every step was pressed in time. Pays once."""
     reg = registry or get_registry()
     now = time.time() if now is None else now
     v = visit_of(user.id)
     line, v.line = v.line, None
-    if line is None or line.done:
-        raise WorldError("Your line isn't in the water.")
-    if now < line.cast.bite_at:
-        line.done = True
+    if line is None or line.hooked_at is None or line.done:
+        raise WorldError("Nothing is on the line.")
+    line.done = True
+    c = line.cast
+    if now - line.hooked_at > combo_seconds(line, reg) + 0.5:  # (+ a little for the trip to the server)
         await fishing.lose_streak(user)
-        raise WorldError("Too early: it swam off.")
-    await ff.hook(user, line, now)  # (too late: "Too slow: it got away.")
-    return await ff.land_unfought(user, line, now, rng, reg)
+        raise WorldError("Too slow: it threw the hook.")
+    t, gap = line.hooked_at, c.echo_window + 0.05  # (spaced out so no press is taken for an echo of the last)
+    result = ""
+    for press in presses[: len(c.pattern) * 3]:
+        t += gap
+        result = c.press(PRESSES.get(press, "?"), t)
+        if result in ("landed", "escaped"):
+            break
+    if result != "landed":
+        c.escaped = True
+        await fishing.lose_streak(user)
+        raise WorldError("It slipped the hook!")
+    return await fishing.land(user, c, reg, now, rng or random.Random())
 
 
 def leave(user_id: int) -> None:

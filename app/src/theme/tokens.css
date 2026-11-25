@@ -1,43 +1,49 @@
+/* THE PALETTE: the whole app is these 16 colours (docs/UI.md). Pages never write a hex; they use the semantic tokens below, which
+   point here. A new colour means changing this list, on purpose. */
+:root {
+  --c0: #0b0d10; --c1: #111418; --c2: #191d23; --c3: #29303a; --c4: #3d4651; --c5: #5c6672; --c6: #8c96a3; --c7: #e8ecf1;
+  --c8: #f2b705; --c9: #e07a2e; --c10: #e2574c; --c11: #5cc56a; --c12: #4a9ae0; --c13: #b06be0; --c14: #7ad0e0; --c15: #d8b26a;
+}
 /* The design tokens: EVERY colour, space, radius, shadow and speed the app uses lives here. Change one and every page follows.
    Pages never write a raw colour; they use these variables. */
 :root {
   /* surfaces (slate: cool blue-grey neutrals, so the art and the rarity colours carry the warmth) */
-  --bg: #111418;
-  --bg-deep: #0b0d10;
-  --panel: #191d23;
-  --panel-2: #20262d;
-  --panel-3: #29303a;
-  --line: #2c333c;
-  --line-strong: #3d4651;
+  --bg: var(--c1);
+  --bg-deep: var(--c0);
+  --panel: var(--c2);
+  --panel-2: var(--c3);
+  --panel-3: var(--c4);
+  --line: var(--c3);
+  --line-strong: var(--c4);
 
   /* text */
-  --text: #e8ecf1;
-  --muted: #8c96a3;
-  --faint: #5c6672;
+  --text: var(--c7);
+  --muted: var(--c6);
+  --faint: var(--c5);
 
   /* the overlay dims (a panel over the island) and glass (a box over a scene) */
   --scrim: rgba(8, 10, 13, 0.55);
   --glass: rgba(17, 20, 24, 0.9);
-  --glass-line: #3d4651;
+  --glass-line: var(--c4);
 
   /* meaning */
-  --accent: #f2b705; /* gold: the main action, the player's own things */
-  --accent-hi: #ffc81f;
-  --accent-ink: #241a05; /* text on gold */
-  --accent-2: #e07a2e;
-  --good: #5cc56a;
-  --bad: #e2574c;
-  --info: #4a9ae0;
+  --accent: var(--c8); /* gold: the main action, the player's own things */
+  --accent-hi: var(--c8);
+  --accent-ink: var(--c0); /* text on gold */
+  --accent-2: var(--c9);
+  --good: var(--c11);
+  --bad: var(--c10);
+  --info: var(--c12);
 
   /* rarity T1..T7 (tiers, never names on labels) */
-  --r1: #a3a3a3;
-  --r2: #5cc56a;
-  --r3: #4a9ae0;
-  --r4: #b06be0;
-  --r5: #f2b705;
-  --r6: #f07b2e;
-  --r7: #ff4d6d;
-  --quest: #d8b26a;
+  --r1: var(--c6);
+  --r2: var(--c11);
+  --r3: var(--c12);
+  --r4: var(--c13);
+  --r5: var(--c8);
+  --r6: var(--c9);
+  --r7: var(--c10);
+  --quest: var(--c15);
 
   /* area tints (Map hub, top bar, scene grades) */
   --area-slime_hill: #6cc04a;

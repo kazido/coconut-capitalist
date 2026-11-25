@@ -2513,8 +2513,26 @@ class ForestWild(_Data):
     clearings: int = Field(default=3, ge=0, le=12)
 
 
+class TreeSpots(_Data):
+    """Foraging's spots on the trunk: each chop wears the one it hits; A / D moves the axe to another."""
+
+    count: int = Field(default=3, ge=1, le=5)
+    wear_per_hit: float = Field(default=0.18, ge=0, le=1)
+    min_fresh: float = Field(default=0.15, gt=0, le=1)
+    recover: float = Field(default=0.25, ge=0)  # wear healed a second
+
+
+class MiningBar(_Data):
+    """Mining's timing bar: how close to the centre Space landed (0..1) decides how many hits the swing takes off."""
+
+    good: float = Field(default=0.5, ge=0, le=1)
+    perfect: float = Field(default=0.85, ge=0, le=1)
+
+
 class WorldFishing(_Data):
     quick_power: float = Field(default=0.0, ge=0, le=1)  # a plain cast's throw (0..1): its reach, so which fish it can catch
+    combo_base: float = Field(default=2.0, gt=0)  # seconds the reel combo always gets...
+    combo_per_step: float = Field(default=0.9, gt=0)  # ...plus this many a step
     swirls: int = Field(default=2, ge=0, le=20)  # glowing swirls a map keeps on its water
     swirl_seconds: float = Field(default=90.0, gt=0)  # a swirl moves after this long
 
@@ -2544,9 +2562,12 @@ class WorldRules(_Data):
     cave: CaveWild | None = None
     fishing: WorldFishing = Field(default_factory=WorldFishing)
     rare_bonus: float = Field(default=1.0, ge=0)
-    tick: float = Field(default=0.6, gt=0)  # seconds between the hits of an auto-repeating action
-    timing_bonus: float = Field(default=0.5, ge=0)  # a perfect beat: a tree takes this much more damage
-    good_from: float = Field(default=0.75, ge=0, le=1)  # a beat this good: a rock takes two hits
+    auto_swing: float = Field(default=1.5, gt=0)  # seconds between the slow automatic swings on an engaged node
+    min_gap: float = Field(default=0.12, gt=0)  # the fastest hits can come (mashing): sooner is refused
+    crit_chance: float = Field(default=0.08, ge=0, le=1)  # luck: a hit counts crit_mult times
+    crit_mult: float = Field(default=2.0, ge=1)
+    spots: "TreeSpots" = Field(default_factory=lambda: TreeSpots())
+    bar: "MiningBar" = Field(default_factory=lambda: MiningBar())
     forest: ForestWild | None = None
     npcs: dict[str, Npc] = Field(default_factory=dict)
     maps: dict[str, HandMap] = Field(default_factory=dict)

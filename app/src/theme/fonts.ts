@@ -1,6 +1,9 @@
 // Bundled fonts (@fontsource, latin only): the app never fetches a font from the internet, so it looks the same offline and in
 // the Mac app. A "pairing" is one display font (titles, big numbers, buttons) + one body font (everything you read).
 // The owner picks one on the type sheet (Settings > Type sheet); the choice is the `fonts` setting.
+import "@fontsource/silkscreen/latin-400.css";
+import "@fontsource/silkscreen/latin-700.css";
+import "@fontsource/pixelify-sans/latin-400.css";
 import "@fontsource/pixelify-sans/latin-500.css";
 import "@fontsource/pixelify-sans/latin-700.css";
 import "@fontsource/lilita-one/latin-400.css";
@@ -25,6 +28,8 @@ export interface Pairing {
 }
 
 export const PAIRINGS: Pairing[] = [
+  { id: "silkscreen-pixelify", name: "Silkscreen + Pixelify Sans", feel: "All pixel: Silkscreen for titles and labels, Pixelify Sans for everything you read",
+    display: '"Silkscreen"', displayWeight: 700, body: '"Pixelify Sans"' },
   { id: "pixelify-nunito", name: "Pixelify Sans + Nunito", feel: "Cozy pixel: titles match the pixel art, body text stays soft and easy",
     display: '"Pixelify Sans"', displayWeight: 700, body: '"Nunito"' },
   { id: "lilita-nunito", name: "Lilita One + Nunito", feel: "Chunky cartoon: loud, bold titles, friendly rounded body",
@@ -35,7 +40,7 @@ export const PAIRINGS: Pairing[] = [
     display: '"Baloo 2"', displayWeight: 800, body: '"Inter"' },
 ];
 
-export const DEFAULT_PAIRING = "lilita-nunito"; // best guess: readable and chunky (Pixelify's C and 2 read like O and Z at small sizes)
+export const DEFAULT_PAIRING = "silkscreen-pixelify"; // the owner chose this pair (docs/UI.md)
 
 export const pairing = (id: string): Pairing => PAIRINGS.find((p) => p.id === id) ?? PAIRINGS[0];
 

@@ -93,7 +93,7 @@ async def test_a_tree_falls_after_the_hits_its_hp_needs_and_pays_once(db):
         if r.reward is not None:
             break
         assert r.kind == "hit" and hits < 1000
-    assert node.tree.felled and r.reward.xp > 0 and hits == -(-node.tree.max_hp // REG.item("tool_axe_starter").tool.power)
+    assert node.tree.felled and r.reward.xp > 0
     with pytest.raises(world.WorldError, match="growing back"):
         await world.act(user, stand, tree_at, Random(2), now=100.0 + hits)
     # it grows back after its respawn time, as a fresh tree
@@ -135,23 +135,44 @@ async def _at_the_shore(uid: int):
     raise AssertionError("no shore on the hub")
 
 
-async def test_a_quick_cast_lands_a_fish_on_the_bite_without_a_fight(db, monkeypatch):
+def _answer(cast) -> list[str]:
+    """The right press for every step of a cast's reel (what a player who reads it perfectly presses)."""
+    names = {v: k for k, v in world.PRESSES.items()}
+    return [names[cast.wanted(i)] for i in range(len(cast.pattern))]
+
+
+async def test_a_quick_cast_is_hooked_on_the_bite_and_landed_with_its_combo(db, monkeypatch):
     monkeypatch.setattr(world, "_refill_swirls", lambda *a: None)  # no swirl may land on our water
     user, v, stand, water = await _at_the_shore(1)
     r = await world.act(user, stand, water, Random(3), now=100.0)
     assert r.kind == "cast" and r.line is not None
-    catch = await world.reel(user, now=r.line.cast.bite_at, rng=Random(3))
+    line = await world.hook(user, now=r.line.cast.bite_at)
+    catch = await world.land(user, _answer(line.cast), now=line.hooked_at + 1, rng=Random(3))
     assert await user.item_quantity(catch.fish.id) >= 1
-    with pytest.raises(world.WorldError, match="isn't in the water"):
-        await world.reel(user, now=r.line.cast.bite_at)  # once
+    with pytest.raises(world.WorldError, match="Nothing is on the line"):
+        await world.land(user, _answer(line.cast), now=line.hooked_at + 1)  # once
 
 
-async def test_pulling_up_before_the_bite_loses_the_fish(db, monkeypatch):
+async def test_a_combo_with_more_slips_than_the_slack_loses_the_fish(db, monkeypatch):
     monkeypatch.setattr(world, "_refill_swirls", lambda *a: None)
     user, v, stand, water = await _at_the_shore(1)
     r = await world.act(user, stand, water, Random(3), now=100.0)
+    line = await world.hook(user, now=r.line.cast.bite_at)
+    wrong = {"left": "right", "right": "left", "reel": "left"}
+    with pytest.raises(world.WorldError, match="slipped the hook"):
+        await world.land(user, [wrong[p] for p in _answer(line.cast)], now=line.hooked_at + 1)
+
+
+async def test_a_combo_too_slow_loses_the_fish_and_hooking_early_scares_it(db, monkeypatch):
+    monkeypatch.setattr(world, "_refill_swirls", lambda *a: None)
+    user, v, stand, water = await _at_the_shore(1)
+    r = await world.act(user, stand, water, Random(3), now=100.0)
+    line = await world.hook(user, now=r.line.cast.bite_at)
+    with pytest.raises(world.WorldError, match="Too slow"):
+        await world.land(user, _answer(line.cast), now=line.hooked_at + world.combo_seconds(line) + 5)
+    r = await world.act(user, stand, water, Random(4), now=200.0)
     with pytest.raises(world.WorldError, match="Too early"):
-        await world.reel(user, now=r.line.cast.bite_at - 0.5)
+        await world.hook(user, now=r.line.cast.bite_at - 0.5)
 
 
 async def test_a_swirl_opens_the_fight(db):
@@ -264,15 +285,56 @@ async def test_hub_stone_grows_back_but_not_under_your_feet(db, monkeypatch):
 
 
 
-async def test_hits_faster_than_the_tick_are_refused_and_a_beat_hits_harder(db):
+class _Dice(Random):
+    """Rigged luck: random() always says `roll` (0: every crit lands; 0.99: none does)."""
+
+    def __init__(self, roll: float):
+        super().__init__(1)
+        self.roll = roll
+
+    def random(self) -> float:
+        return self.roll
+
+
+async def test_chops_wear_their_spot_and_a_fresh_spot_hits_full_again(db):
     user = await chopper(1)
     v = await world.enter(user, "wild:forest", Random(1))
     stand, at = _beside(v, "tree")
-    plain = await world.act(user, stand, at, Random(1), now=500.0)
+    node = v.nodes[at]
+    node.tree.hp = node.tree.max_hp = 100_000  # (it must not fall)
+    no_crit = _Dice(0.99)
+    first = await world.act(user, stand, at, no_crit, now=500.0, spot=0)
+    for n in range(1, 4):
+        await world.act(user, stand, at, no_crit, now=500.0 + n * REG.world.min_gap * 1.01, spot=0)
+    worn = await world.act(user, stand, at, no_crit, now=500.0 + 4 * REG.world.min_gap * 1.01, spot=0)
+    fresh = await world.act(user, stand, at, no_crit, now=500.0 + 5 * REG.world.min_gap * 1.01, spot=1)
+    assert worn.damage < first.damage and fresh.damage == first.damage
+    # worn spots heal with time
+    world.heal_wear(node, 500.0 + 1000, REG)
+    assert node.wear[0] == 0
+
+
+async def test_hits_faster_than_the_cap_are_refused_and_crits_count_more(db):
+    user = await chopper(1)
+    v = await world.enter(user, "wild:forest", Random(1))
+    stand, at = _beside(v, "tree")
+    v.nodes[at].tree.hp = v.nodes[at].tree.max_hp = 100_000
+    plain = await world.act(user, stand, at, _Dice(0.99), now=500.0, spot=0)
     with pytest.raises(world.WorldError, match="one swing at a time"):
-        await world.act(user, stand, at, Random(1), now=500.0 + REG.world.tick * 0.5)
-    v.nodes[at].tree.hp = v.nodes[at].tree.max_hp = 10_000  # (big enough that both hits land in full)
-    beat = await world.act(user, stand, at, Random(1), now=500.0 + REG.world.tick, quality=1.0)
-    assert beat.good and beat.damage == round(plain.damage * (1 + REG.world.timing_bonus))
-    over = await world.act(user, stand, at, Random(1), now=500.0 + 2 * REG.world.tick, quality=99)  # (clamped to a perfect beat)
-    assert over.damage == beat.damage
+        await world.act(user, stand, at, _Dice(0.99), now=500.0 + REG.world.min_gap * 0.5, spot=1)
+    crit = await world.act(user, stand, at, _Dice(0.0), now=500.0 + REG.world.min_gap * 2, spot=1)  # (a fresh spot, like the first)
+    assert crit.crit and not plain.crit and crit.damage == round(plain.damage * REG.world.crit_mult)
+
+
+async def test_the_mining_bar_takes_more_hits_the_closer_to_its_centre(db, monkeypatch):
+    monkeypatch.setattr(mining.MineRun, "risk", property(lambda self: 0.0))
+    user = await User.get(1)
+    await user.give_instance(PICK)
+    v = await world.enter(user, "hub", Random(5))
+    stand, at = _beside(v, "ore")
+    node = v.nodes[at]
+    node.hits = node.max_hits = 100
+    miss = await world.act(user, stand, at, _Dice(0.99), now=600.0, quality=0.0)
+    good = await world.act(user, stand, at, _Dice(0.99), now=601.0, quality=REG.world.bar.good)
+    perfect = await world.act(user, stand, at, _Dice(0.99), now=602.0, quality=5.0)  # (clamped: no more than perfect)
+    assert (miss.damage, good.damage, perfect.damage) == (1, 2, 3)

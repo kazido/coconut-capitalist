@@ -7,7 +7,7 @@ import time
 from collections import defaultdict
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from cococap.api import live
 from cococap.api.fishing import _catch_view
@@ -16,7 +16,7 @@ from cococap.api.views import item_view, plain_text, stack_views
 from cococap.errors import GameRuleError
 from cococap.registry import get_registry
 from cococap.registry.models import HandMap
-from cococap.services import accessories, equipment, pets, smithing, world
+from cococap.services import accessories, equipment, fishing, pets, smithing, world
 from cococap.user import User
 
 router = APIRouter(prefix="/world", tags=["world"])
@@ -40,8 +40,17 @@ def map_view(m: HandMap) -> dict:
 
 def node_view(at: tuple[int, int], node: world.Node, now: float) -> dict:
     hp, max_hp = (node.tree.hp, node.tree.max_hp) if node.tree else (node.hits, node.max_hits) if node.max_hits else (1, 1)
+    if node.wear:  # (a tree: how fresh each spot on the trunk is, healed to now)
+        world.heal_wear(node, now, get_registry())
     return {"x": at[0], "y": at[1], "kind": node.kind.id, "rare": node.rare, "hp": hp, "max_hp": max_hp, "gone": node.gone,
+            "fresh": [round(world.freshness(node, i, get_registry()), 3) for i in range(len(node.wear))],
             "down_for": -1 if node.down_until == float("inf") else max(0.0, node.down_until - now)}  # (-1: never grows back)
+
+
+def rules_view() -> dict:
+    """The numbers the app's key games run on (configs/world.toml): the server checks every hit against them anyway."""
+    w = get_registry().world
+    return {"auto_swing": w.auto_swing, "min_gap": w.min_gap, "spots": w.spots.model_dump(), "bar": w.bar.model_dump()}
 
 
 def cave_view(v: world.Visit) -> dict | None:
@@ -74,6 +83,7 @@ def visit_view(v: world.Visit, now: float) -> dict:
         "people": {k: npcs[i].name for k, i in v.map.npcs.items() if i in npcs},
         "swirls": [list(at) for at in v.swirls],
         "cave": cave_view(v),
+        "rules": rules_view(),
     }
 
 
@@ -113,7 +123,12 @@ class Enter(BaseModel):
 class Act(BaseModel):
     pos: tuple[int, int]
     target: tuple[int, int]
-    quality: float = 0.0  # the hit's timing on the beat ring, 0..1 (clamped by the service)
+    quality: float = 0.0  # mining: how close to the timing bar's centre the swing landed, 0..1 (clamped by the service)
+    spot: int = 0  # foraging: where on the trunk the axe is
+
+
+class Land(BaseModel):
+    presses: list[str] = Field(default_factory=list, max_length=64)  # the reel combo, in order: "left", "right", "reel"
 
 
 @router.get("/legend")
@@ -152,8 +167,8 @@ async def tools(player: Player = Depends(current_user)) -> dict:
 async def act(body: Act, player: Player = Depends(current_user)) -> dict:
     async with _locks[player.user.id]:
         now = _now()
-        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now, quality=body.quality)
-        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "good": r.good, "tick": get_registry().world.tick, "node": None, "reward": None, "npc": None,
+        r = await world.act(player.user, body.pos, body.target, random.Random(), now=now, quality=body.quality, spot=body.spot)
+        out: dict = {"kind": r.kind, "at": list(r.at), "opens": r.opens, "damage": r.damage, "crit": r.crit, "node": None, "reward": None, "npc": None,
                      "line": None, "swirls": None, "mined": None, "banked": None, "visit": None}
         if r.line is not None:  # when it bites and how long the bite lasts (never which fish: that shows once it is landed)
             c = r.line.cast
@@ -181,11 +196,23 @@ async def act(body: Act, player: Player = Depends(current_user)) -> dict:
         return out
 
 
-@router.post("/reel")
-async def reel(player: Player = Depends(current_user)) -> dict:
-    """Pull up the quick line (Space on the bite)."""
+SHOWN = {fishing.LEFT: "left", fishing.RIGHT: "right", fishing.REEL: "reel", fishing.MYSTERY: "?"}
+
+
+@router.post("/hook")
+async def hook(player: Player = Depends(current_user)) -> dict:
+    """Space on the bite: the fish is on. Its reel combo shows (a ❓ stays hidden until you press it) with the time you have."""
     async with _locks[player.user.id]:
-        catch = await world.reel(player.user, _now(), random.Random())
+        line = await world.hook(player.user, _now())
+        c = line.cast
+        return {"combo": [SHOWN.get(step, "?") for step in c.pattern], "slack": c.slips_left, "seconds": world.combo_seconds(line)}
+
+
+@router.post("/land")
+async def land(body: Land, player: Player = Depends(current_user)) -> dict:
+    """The combo is done: the server replays it and lands the fish (or it slips the hook)."""
+    async with _locks[player.user.id]:
+        catch = await world.land(player.user, body.presses, _now(), random.Random())
         view = _catch_view(catch)
         await live.announce_drops(player.username, view["haul"])
         return {"catch": view}

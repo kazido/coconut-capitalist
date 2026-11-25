@@ -14,19 +14,38 @@
 
 [rules]
 rare_bonus = 1.0  # a glowing node pays this much more (+100%) until its own minigame is built. TODO(balance)
-# Working a node repeats by itself on a steady tick (click it once: you chop until it falls). A beat ring pulses on the node each tick;
-# hitting Space in its sweet spot reports a timing `quality` (0..1, clamped here): a tree takes up to `timing_bonus` more damage
-# (+50% at a perfect beat), a rock takes two hits instead of one at `good_from` or better. A hit sooner than `tick` x 0.75 after the
-# last is refused, so a client can't speed the loop up. TODO(balance)
-tick = 0.6
-timing_bonus = 0.5
-good_from = 0.75
+# Working a node (docs/plans/app-world.md, "each skill gets its own key game"): click it to walk up and engage it. A slow AUTO-SWING
+# (every `auto_swing` seconds) keeps working while you only chat; the keys are much faster (Space). A hit sooner than `min_gap`
+# seconds after the last is refused, so mashing (or a client) can't outrun it. Every hit may CRIT (`crit_chance`, luck): it counts
+# `crit_mult` times. TODO(balance)
+auto_swing = 1.5
+min_gap = 0.12
+crit_chance = 0.08
+crit_mult = 2.0
 
-# Fishing on the grid: face a water tile and press to cast. A plain cast is short (low reach: the common fish of the best water open
-# here) and a tap on the bite lands it, no fight. A glowing SWIRL on the water opens the full fishing scene (the fight reaches the rare
-# fish). `swirls` = how many a map keeps; each moves after `swirl_seconds`. TODO(balance)
+# Foraging: the trunk has `count` spots (left, middle, right). Every chop wears the spot it hits by `wear_per_hit` (its freshness is
+# 1 - wear, never under `min_fresh`), and a chop does axe power x freshness. Wear heals by `recover` a second. A / D moves the axe to
+# the next spot (a short pause in the app). TODO(balance)
+[spots]
+count = 3
+wear_per_hit = 0.18
+min_fresh = 0.15
+recover = 0.25
+
+# Mining: a small timing bar per swing. The app reports how close to the bar's centre Space landed (`quality`, 0..1, clamped here):
+# `good` or better takes 2 hits off the rock, `perfect` or better 3; the auto-swing (and a miss) takes 1. TODO(balance)
+[bar]
+good = 0.5
+perfect = 0.85
+
+# Fishing on the grid: click the water for a short, low-reach cast (the common fish of the best water open here) and a short wait. On
+# the bite, Space hooks it and its reel shows (the cast's real pattern: Left, Right, Reel, and ❓ for tougher fish): press it in order
+# within `combo_base` + `combo_per_step` x steps seconds; the rod's slack forgives a slip or two. A glowing SWIRL opens the full
+# fishing scene (the fight reaches the rare fish). `swirls` = how many a map keeps; each moves after `swirl_seconds`. TODO(balance)
 [fishing]
 quick_power = 0.0
+combo_base = 2.0
+combo_per_step = 0.9
 swirls = 2
 swirl_seconds = 90
 
@@ -58,8 +77,8 @@ width = 26
 height = 20
 rock = 0.55             # the share of the floor that starts as rock (then smoothed into caverns)
 ore = 0.14              # the share of rock tiles that are ore veins
-rock_hits = 2
-ore_hits = 3
+rock_hits = 4
+ore_hits = 6
 pressure_scale = 0.45
 risk_scale = 0.25
 rows_per_floor = 3
