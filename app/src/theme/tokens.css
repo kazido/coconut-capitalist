@@ -93,13 +93,14 @@
   /* a pixel frame: a 2px outline whose corners are notched (no rounding), set --frame to colour it */
   --pixel: 0 -2px 0 0 var(--frame, var(--line-strong)), 0 2px 0 0 var(--frame, var(--line-strong)), -2px 0 0 0 var(--frame, var(--line-strong)), 2px 0 0 0 var(--frame, var(--line-strong));
 
-  /* type scale: Monogram on its 16px grid (16/32/48) */
+  /* type scale: Monogram is small for its em size, so the scale starts at 16px and steps by 16px (whole multiples keep
+     its pixels crisp). Body (md) is 32px so it reads as big as the old fonts did at 16px. */
   --t-xs: 16px;
   --t-sm: 16px;
-  --t-md: 16px;
-  --t-lg: 32px;
-  --t-xl: 32px;
-  --t-2xl: 48px;
+  --t-md: 32px;
+  --t-lg: 48px;
+  --t-xl: 48px;
+  --t-2xl: 64px;
 
   /* motion */
   --fast: 120ms;
