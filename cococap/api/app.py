@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from cococap.api import auth, live, mining, player
 from cococap.errors import GameRuleError
 
 API_VERSION = 1  # bumped when a change would break an older client, so the client can say "please update"
@@ -35,6 +36,9 @@ def create_app() -> FastAPI:
         # The message is written for the player (see cococap/errors.py), so the client shows it as-is.
         # Anything else is a bug and falls through to FastAPI's plain 500.
         return JSONResponse(status_code=400, content={"error": str(exc)})
+
+    for router in (auth.router, player.router, mining.router, live.router):
+        app.include_router(router)
 
     @app.get("/health")
     async def health() -> dict:

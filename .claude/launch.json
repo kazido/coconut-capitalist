@@ -1,0 +1,27 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api-play",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DATABASE_PATH=data/app-play.db",
+        ".venv/bin/python",
+        "-m",
+        "cococap.api"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "../coconut-capitalist-app",
+        "run",
+        "dev"
+      ],
+      "port": 5173
+    }
+  ]
+}

@@ -215,3 +215,35 @@ class CommunityStateRow(Base):
 
     key: Mapped[str] = mapped_column(String, primary_key=True)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+# ---- the app's accounts (cococap/api/, services/app_accounts.py) ------------------------------------------------------------
+class AppAccountRow(Base):
+    """A log-in for the standalone app, tied to one player's save (their Discord id: the app and the bot share one save)."""
+
+    __tablename__ = "app_accounts"
+
+    username: Mapped[str] = mapped_column(String, primary_key=True)  # stored lower-case, so "Bry" and "bry" are the same account
+    password_hash: Mapped[str] = mapped_column(String)  # argon2; the password itself is never stored
+    discord_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.discord_id", ondelete="CASCADE"), unique=True)
+    created: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class AppSessionRow(Base):
+    """One logged-in device. Only a hash of the token is kept, so a copy of the database cannot log anyone in."""
+
+    __tablename__ = "app_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    discord_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.discord_id", ondelete="CASCADE"), index=True)
+    expires: Mapped[float] = mapped_column(Float)
+
+
+class AppLinkCodeRow(Base):
+    """A one-time code from /applink that proves an app sign-up owns this Discord save. Hashed like a session token."""
+
+    __tablename__ = "app_link_codes"
+
+    code_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    discord_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.discord_id", ondelete="CASCADE"), index=True)
+    expires: Mapped[float] = mapped_column(Float)

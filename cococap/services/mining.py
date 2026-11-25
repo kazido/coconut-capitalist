@@ -89,6 +89,11 @@ _LIVE_RUNS: dict[int, tuple["MineRun", float]] = {}
 LIVE_RUN_SECONDS = 900
 
 
+def live_run(user_id: int) -> "MineRun | None":
+    """The player's mine in progress (started from Discord or the app), or None. The app's API uses this to pick a run back up."""
+    return _LIVE_RUNS[user_id][0] if in_a_mine(user_id) else None
+
+
 def in_a_mine(user_id: int, now: float | None = None) -> bool:
     entry = _LIVE_RUNS.get(user_id)
     if entry is None:
@@ -485,9 +490,12 @@ class MineRun:
                 del self.haul[item_id]
         return +lost
 
-    def dig(self) -> DigResult:
+    def dig(self, strike: float = 0.0) -> DigResult:
+        """Dig the row under the cursors. `strike` is the app's timing quality, 0 (a miss, and every Discord dig) to 1 (perfect): it takes up to
+        `descent.strike_shave` off this dig's pressure. It is clamped here, so a client can never send more than a perfect strike."""
         self._require_live()
         d = self.rules.descent
+        strike = min(1.0, max(0.0, float(strike)))
         self.row(self.depth)
         if any(col in self._holes[self.depth] for col in self.cursors):
             self.outcome = "wyrmhole"  # you broke into a wyrmhole: the mine ends and the haul is yours
@@ -529,7 +537,7 @@ class MineRun:
         # the echoed tile pays its loot but adds no pressure: take its hardness back off
         hardness -= sum(self.hardness(self._rows[self.depth][c]) * self.site.hardness_mult for c in echo)
         self.auto_counter += 1
-        vault = self._descend(d.creak + hardness, vents)
+        vault = self._descend((d.creak + hardness) * (1 - d.strike_shave * strike), vents)
         return DigResult(found, vented=vents, caches=caches, vault=vault, multi=tuple(extra), echo=tuple(echo), milestone=self.passed,
                          milestone_haul=self.passed_haul, lifeline=saved is not None, lifeline_lost=saved or Counter())
 

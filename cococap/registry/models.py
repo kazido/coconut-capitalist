@@ -798,6 +798,11 @@ class DescentRules(_Data):
     soft_below: float = Field(default=5, ge=0)  # a cell whose hardness is under this FEELS soft from above (copper, empty cells, vents and caches)...
     hard_from: float = Field(default=9, ge=0)  # ...and from this up it feels hard (gold): in between is firm (iron). Harder rock is where the better ore is
     milestones: list[Milestone] = Field(default_factory=list)  # landmark rows (10, 20...) that reward you; the vault is the last one
+    # The app's strike bar (a timing press on each dig). A perfect strike takes `strike_shave` of that dig's pressure off; a miss (and every
+    # Discord dig) adds the normal amount, so timing is a bonus, never a penalty. The client draws the bar from the other two numbers.
+    strike_shave: float = Field(default=0.3, ge=0, le=1)
+    strike_window: float = Field(default=0.2, gt=0, le=1)  # the sweet spot's width, as a share of the bar
+    strike_seconds: float = Field(default=1.2, gt=0)  # how long the marker takes to cross the bar once
 
     @model_validator(mode="after")
     def _milestones_fit(self):

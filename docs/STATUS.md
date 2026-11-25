@@ -23,7 +23,7 @@ Screens are consolidated into tab pages (33 registered). Item ids are prefixed (
 - `pet-sidekicks.md`: APPROVED, built on master: loadouts, score, tank, Collect/Fuel UI, food buff, foods, guard test. Open: Mythical + Celestial pets and their traits, lend-tool screen (on hold) + equipped check, haul drop tables, balance pass, pet-food art.
 - Combat follow-ups: icons for the 6 zone emoji (🪦🏛️🏭🌥️⛈️☄️) and the dungeon map glyphs (art, fixes `test_glyphs`); party-size boss scaling and dungeon run xp; refresh the combat rows in `scripts/balance.py`.
 - `notes-2026-11-18.md`: bigger ideas (fuels, recipe rebalance, tutorial/lore, screen streamlining).
-- `standalone-app.md`: APPROVED. A TypeScript/Phaser client (new repo) for Mac, Windows and phones, sharing one server and save with the bot via a FastAPI layer in `cococap/api/`. First slice: log in, inventory, a mine with a timing minigame, live drop feed + chat. API skeleton built (`API_ENABLED=1` serves it from the bot); next: accounts.
+- `standalone-app.md`: APPROVED. Playable slice BUILT: `cococap/api/` (FastAPI in the bot's process when `API_ENABLED=1`, or `python -m cococap.api` alone), accounts + `/applink`, mining with a strike bar, inventory, live chat/drop feed; client in `../coconut-capitalist-app`. Next: packaging + hosting, fishing, Map/ship in the app.
 
 - `area-mechanics.md`: BUILT: skill mechanics (radar, reactor, magnet, pots, quests, books, market, Releaf, party tree, pet house, hard shipments) open by area, plus the Pet Dealer in Star Kingdom. Open: dealer prices, balance, art.
 

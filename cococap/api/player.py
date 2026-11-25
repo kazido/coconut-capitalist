@@ -1,0 +1,38 @@
+"""The logged-in player: profile, wallet, skill levels and inventory."""
+
+from fastapi import APIRouter, Depends
+
+from cococap.api.auth import Player, current_user
+from cococap.api.views import stack_views
+from cococap.user import SKILL_MODELS, User
+
+router = APIRouter(tags=["player"])
+
+
+async def skill_levels(user: User) -> list[dict]:
+    skills = []
+    for name in SKILL_MODELS:
+        xp = (await user.skill(name)).xp
+        level = User.xp_to_level(xp)
+        floor, nxt = User.level_to_xp(level), User.level_to_xp(level + 1)
+        skills.append({"skill": name, "level": level, "xp": xp, "progress": round((xp - floor) / max(1, nxt - floor), 3)})
+    return skills
+
+
+@router.get("/me")
+async def me(player: Player = Depends(current_user)) -> dict:
+    user = player.user
+    await user.refresh()  # (the bot may have changed the save since this handle was made)
+    return {
+        "username": player.username,
+        "name": user.name,
+        "bits": user.purse,
+        "tokens": user.tokens,
+        "luckbucks": user.luckbucks,
+        "skills": await skill_levels(user),
+    }
+
+
+@router.get("/inventory")
+async def inventory(player: Player = Depends(current_user)) -> dict:
+    return {"items": stack_views(await player.user.items())}
