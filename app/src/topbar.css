@@ -9,7 +9,7 @@ header.topbar .stats .stat.bits { padding-bottom: 5px; }
 .tb-icon { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 var(--s1, 4px); border: 0; background: none; color: inherit; border-radius: 0; }
 .tb-icon:hover { background: var(--panel-3); }
 header.topbar .topbar-end { gap: var(--s2); align-items: center; justify-self: end; }
-.chat-mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.chat-mark { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-xs); }
 /* Pills: no border or box, just icon, level and a thin stepped bar. */
 .skill-pill { border: 0; background: none; }
 .skill-pill .level-bar { left: 8px; right: 8px; bottom: 2px; height: 3px; border-radius: 0; background: var(--line); }
