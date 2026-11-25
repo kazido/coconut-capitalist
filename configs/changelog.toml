@@ -11,6 +11,18 @@
 
 [[entry]]
 date = "2026-11-24"
+title = "Weapon pictures, the Tome, and smaller pages"
+major = false
+body = """
+- Every smithed **weapon** now has its own picture, coloured by the tiers of its parts.
+- The Orb is now the **Tome**. Your weapons keep working; only the name and picture changed.
+- **Mastery** paths show as a picture, with one upgrade's full text at a time.
+- **Nits** have their own icon.
+- The Map loads faster when you click around it.
+"""
+
+[[entry]]
+date = "2026-11-24"
 title = "Special features now open in areas"
 major = true
 body = """

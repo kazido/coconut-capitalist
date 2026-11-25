@@ -2506,7 +2506,6 @@ sell_price = 100  # TODO(balance)
 tier = 1
 
 # ---- Nits (plan: docs/plans/forge-imbuing.md). ONE material every skill action and won fight drops a few of; forging a weapon costs them.
-# TODO(art): a real nit emoji.
 [material_nit]
 name = "Nit"
 emoji = "🔩"
