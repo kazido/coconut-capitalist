@@ -90,9 +90,9 @@ function Money({ run, me }: { run: Run; me: Me }) {
     <>
       <div class="dev-form cols-2">
         <select value={currency} onChange={(e) => setCurrency(e.currentTarget.value)}>
-          <option value="bits">💸 Bits</option>
-          <option value="tokens">🎟️ Tokens</option>
-          <option value="luckbucks">🍀 Luckbucks</option>
+          <option value="bits">Bits</option>
+          <option value="tokens">Tokens</option>
+          <option value="luckbucks">Luckbucks</option>
         </select>
         <div class="dev-readout">Have <b class="num">{have.toLocaleString()}</b></div>
       </div>
@@ -198,9 +198,9 @@ function Scenes() {
       {scenes.map((s) => (
         <button onClick={() => go(s.page!)}><Icon art={s.art} icon={{ url: null, text: s.glyph }} size={22} /> {s.name}</button>
       ))}
-      <button onClick={() => go("inventory")}>🎒 Inventory</button>
-      <button onClick={() => go("editor")}>🗺️ Map Editor</button>
-      <button onClick={() => go("scene")} title="The painted island scene (retired as the home screen)">🖼️ Island scene</button>
+      <button onClick={() => go("inventory")}><Icon art={["ui_bag"]} size={24} /> Inventory</button>
+      <button onClick={() => go("editor")}><Icon art={["ui_world"]} size={24} /> Map Editor</button>
+      <button onClick={() => go("scene")} title="The painted island scene (retired as the home screen)"><Icon art={["ui_wave"]} size={24} /> Island scene</button>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import * as fight from "../scenes/fishing/fight";
 import { fishingScene, PHASE } from "../scenes/fishing/FishingScene";
 import { useSettings } from "../settings";
 import type { Fight, FishingWaters, FishLine, Landed, Water } from "../types";
-import { ItemChip, ItemIcon } from "../ui/Icon";
+import { Icon, ItemChip, ItemIcon } from "../ui/Icon";
 import { KeyButton, useKeys } from "../ui/keys";
 import { floatUp, popIn, shake } from "../ui/motion";
 
@@ -242,7 +242,7 @@ export function Fishing({ onBanked, onLoggedOut }: { onBanked: () => void; onLog
             : <LostCard why={lostWhy} out={result} />)}
         </div>
         <aside class="fishing-side">
-          {info && info.waters.length === 0 && <p class="banner info">🧭 {info.hint ?? "No water is open to you yet."}</p>}
+          {info && info.waters.length === 0 && <p class="banner info">{info.hint ?? "No water is open to you yet."}</p>}
           {water && (
             <div class="card">
               <div class="fishing-water-head">
@@ -257,7 +257,7 @@ export function Fishing({ onBanked, onLoggedOut }: { onBanked: () => void; onLog
                   </div>
                 ))}
               </div>
-              {info?.radar && <p class="muted small">📡 Radar {info.radar.on ? `on (${info.radar.batteries} batteries)` : "off"}: not set up in the app yet</p>}
+              {info?.radar && <p class="muted small"><Icon art={["ui_radar"]} size={20} /> Radar {info.radar.on ? `on (${info.radar.batteries} batteries)` : "off"}: not set up in the app yet</p>}
             </div>
           )}
           {info && info.quests.length > 0 && (
@@ -265,7 +265,7 @@ export function Fishing({ onBanked, onLoggedOut }: { onBanked: () => void; onLog
               <h3>Quests</h3>
               {info.quests.map((q) => (
                 <div class={`fishing-quest ${q.done ? "done" : ""}`}>
-                  <ItemChip item={q.fish} /> <span>{q.text}</span> <span class="muted small">{q.done ? "✓" : `${q.progress}/${q.count}`}</span>
+                  <ItemChip item={q.fish} /> <span>{q.text}</span> <span class="muted small">{q.done ? <Icon art={["ui_check"]} size={16} /> : `${q.progress}/${q.count}`}</span>
                 </div>
               ))}
             </div>
@@ -364,8 +364,8 @@ function CatchCard({ out, flashing, offer }: { out: Landed; flashing: boolean; o
       {c.haul.length > 1 && <div class="fishing-haul">{c.haul.map((i) => <span class="fishing-haul-item"><ItemChip item={i} /> {i.quantity}× {i.name}</span>)}</div>}
       {c.notes.map((n) => <p class="note">{n}</p>)}
       {out.reveals.map((r) => <p class="note muted">The hidden run went {r.was} (after {r.before}).</p>)}
-      {c.hallucination && <p class="note">🌀 {flashing ? <>You see numbers: <b class="display">{c.hallucination}</b> (remember them)</> : "The numbers fade… something shiny may be down there."}</p>}
-      {offer > 0 && <p class="note good">🪝 Double Hook! Press <b>Q</b> for a quick cast ({Math.ceil(offer)} s)</p>}
+      {c.hallucination && <p class="note"><Icon art={["ui_swirl"]} size={20} /> {flashing ? <>You see numbers: <b class="display">{c.hallucination}</b> (remember them)</> : "The numbers fade… something shiny may be down there."}</p>}
+      {offer > 0 && <p class="note good"><Icon art={["ui_hook"]} size={20} /> Double Hook! Press <b>Q</b> for a quick cast ({Math.ceil(offer)} s)</p>}
       <p class="muted small">Hold <b>Space</b> to cast again</p>
     </div>
   );

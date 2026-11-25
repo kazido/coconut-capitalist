@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { get, LoggedOut, post } from "../api";
 import type { InfoLine, ItemDetail } from "../types";
-import { ItemIcon, Stars } from "../ui/Icon";
+import { Icon, ItemIcon, Stars } from "../ui/Icon";
 import { Key, KeyButton, useKeys } from "../ui/keys";
 import { floatUp, glowPulse, popIn } from "../ui/motion";
 
 const KIND_ICON: Record<string, string> = {
-  mining: "⛏️", fishing: "🎣", foraging: "🪓", farming: "🌾", combat: "⚔️", shop: "🛒", craft: "🛠️", quest: "📜", ship: "⛵",
-  upgrade: "⬆️", other: "✨",
+  mining: "ui_skill_mining", fishing: "ui_skill_fishing", foraging: "ui_skill_foraging", farming: "ui_skill_farming",
+  combat: "ui_skill_combat", shop: "ui_shop", craft: "ui_craft", quest: "ui_quest", ship: "ui_ship", upgrade: "ui_upgrade", other: "ui_sparkle",
 };
 
 export function ItemCard({ id, selling, onSelling, onSold, onLoggedOut }: {
@@ -82,7 +82,7 @@ function Section({ title, open, children }: { title: string; open?: boolean; chi
 }
 
 function Line({ line }: { line: InfoLine }) {
-  return <div class="info-line"><span class="info-kind" title={line.kind}>{KIND_ICON[line.kind] ?? "•"}</span><span>{line.text}</span></div>;
+  return <div class="info-line"><span class="info-kind" title={line.kind}><Icon art={[KIND_ICON[line.kind] ?? "ui_sparkle"]} size={20} /></span><span>{line.text}</span></div>;
 }
 
 /** "Sell how many?": 1, half, all, or a number. Enter sells, Esc cancels. */

@@ -13,22 +13,21 @@ interface Category {
   id: string;
   label: string;
   art: string[];
-  glyph: string;
   test: (i: Item) => boolean;
 }
 
 // The categories, in order. An item lands in the first whose test it passes (there is no "All").
 const CATEGORIES: Category[] = [
-  { id: "ores", label: "Ores", art: ["ui_skill_mining"], glyph: "⛏️", test: (i) => i.category === "material" && i.skill === "mining" },
-  { id: "fish", label: "Fish", art: ["ui_skill_fishing"], glyph: "🐟", test: (i) => i.category === "fish" },
-  { id: "wood", label: "Wood", art: ["ui_skill_foraging"], glyph: "🪵", test: (i) => i.category === "material" && i.skill === "foraging" },
-  { id: "crops", label: "Crops", art: ["ui_skill_farming"], glyph: "🌾", test: (i) => i.category === "crop" || i.category === "seed" },
-  { id: "parts", label: "Parts", art: ["ui_box"], glyph: "🔩", test: (i) => i.category === "part" },
-  { id: "tools", label: "Tools", art: ["ui_dig"], glyph: "🛠️", test: (i) => i.category === "tool" || i.category === "accessory" },
-  { id: "scrolls", label: "Scrolls", art: [], glyph: "📜", test: (i) => i.category === "scroll" },
-  { id: "food", label: "Bait & food", art: ["ui_paw"], glyph: "🪱", test: (i) => i.category === "bait" || i.category === "pet_food" },
-  { id: "quest", label: "Quest", art: ["ui_quest"], glyph: "📌", test: (i) => i.category === "quest_item" || i.category === "key_item" },
-  { id: "other", label: "Other", art: ["ui_crate"], glyph: "📦", test: () => true },
+  { id: "ores", label: "Ores", art: ["ui_skill_mining"], test: (i) => i.category === "material" && i.skill === "mining" },
+  { id: "fish", label: "Fish", art: ["ui_skill_fishing"], test: (i) => i.category === "fish" },
+  { id: "wood", label: "Wood", art: ["ui_skill_foraging"], test: (i) => i.category === "material" && i.skill === "foraging" },
+  { id: "crops", label: "Crops", art: ["ui_skill_farming"], test: (i) => i.category === "crop" || i.category === "seed" },
+  { id: "parts", label: "Parts", art: ["ui_box"], test: (i) => i.category === "part" },
+  { id: "tools", label: "Tools", art: ["ui_dig"], test: (i) => i.category === "tool" || i.category === "accessory" },
+  { id: "scrolls", label: "Scrolls", art: ["ui_scroll"], test: (i) => i.category === "scroll" },
+  { id: "food", label: "Bait & food", art: ["ui_paw"], test: (i) => i.category === "bait" || i.category === "pet_food" },
+  { id: "quest", label: "Quest", art: ["ui_quest"], test: (i) => i.category === "quest_item" || i.category === "key_item" },
+  { id: "other", label: "Other", art: ["ui_crate"], test: () => true },
 ];
 const categoryOf = (i: Item) => CATEGORIES.find((c) => c.test(i))!.id;
 
@@ -102,7 +101,7 @@ export function Inventory({ selected, onWallet, onLoggedOut }: { selected: strin
       <nav class="inv-rail" aria-label="Categories">
         {rail.map((c) => (
           <button class={`inv-rail-btn ${active?.id === c.id ? "on" : ""}`} onClick={() => setCat(c.id)} title={c.label}>
-            <Icon art={c.art} icon={{ url: null, text: c.glyph }} size={30} />
+            <Icon art={c.art} size={30} />
             <span class="inv-rail-label">{c.label}</span>
           </button>
         ))}

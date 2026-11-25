@@ -14,10 +14,10 @@ interface OwnedTool extends Item {
 }
 
 const SLOTS = [
-  { skill: "foraging", label: "Axe", art: ["ui_skill_foraging"], glyph: "🪓" },
-  { skill: "mining", label: "Pickaxe", art: ["ui_skill_mining"], glyph: "⛏️" },
-  { skill: "fishing", label: "Rod", art: ["ui_skill_fishing"], glyph: "🎣" },
-  { skill: "farming", label: "Can", art: ["ui_skill_farming"], glyph: "🌾" },
+  { skill: "foraging", label: "Axe", art: ["ui_skill_foraging"] },
+  { skill: "mining", label: "Pickaxe", art: ["ui_skill_mining"] },
+  { skill: "fishing", label: "Rod", art: ["ui_skill_fishing"] },
+  { skill: "farming", label: "Can", art: ["ui_skill_farming"] },
 ];
 
 /** A tool's picture: its own two-tier colours when it is smithed, else the item's art. */
@@ -78,7 +78,7 @@ export function Tools({ onLoggedOut }: { onLoggedOut: () => void }) {
           return (
             <button class={`tool-slot ${i === slot ? "on" : ""}`} role="tab" aria-selected={i === slot} onClick={() => setSlot(i)}>
               <span class="tool-slot-head">{s.label}</span>
-              <span class="tool-slot-art">{t ? <ToolArt tool={t} size={64} /> : <Icon art={s.art} icon={{ url: null, text: s.glyph }} size={32} />}</span>
+              <span class="tool-slot-art">{t ? <ToolArt tool={t} size={64} /> : <Icon art={s.art} size={32} />}</span>
               <span class="tool-slot-parts num">{t ? t.parts : "Empty"}</span>
             </button>
           );
